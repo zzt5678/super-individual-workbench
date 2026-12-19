@@ -1,0 +1,13 @@
+# Local configuration
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Workbench exports and private working files
+全案工作台_*.json
+全案工作台_*.txt
+/backups/
+/private/
+/upload/
+/tmp/
