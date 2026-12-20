@@ -8,7 +8,7 @@ export const Dispatch=(()=>{
  const specs={
   feedback:{label:'核实反馈',icon:'notebook-pen',cue:'沟通后，把实际情况和准备怎么处理告诉我。',fields:[['result','实际情况','对方遇到了什么？核实后有什么不同？'],['next','处理结果或下一步','已经解决了什么，还有什么要跟进？'],['proof','依据或原话','例如回访日期、单号或脱敏原话。',true]]},
   improve:{label:'改进流程',icon:'refresh-cw',cue:'找出容易返工的一步，给一个下次能直接照做的办法。',fields:[['issue','哪里最费事','说一个实际遇到的例子。'],['result','你建议下次怎么做','具体到哪个环节、谁做什么、如何检查。'],['edge','哪些情况不要照搬','反例、限制，或需要补充的条件。',true]]},
-  asset:{label:'整理资料',icon:'layers',cue:'请整理最终版本，说明能复用什么、文件在哪里。',fields:[['name','资料名称和版本','例如接待区长桌模型 v03'],['result','用途和限制','适用场景、可复用部分和需要重新核对的地方。'],['proof','文件位置或交付方式','共享盘位置、交付编号，或说明文件会另发微信。',true]]},
+  asset:{label:'整理资料',icon:'layers',cue:'请整理最终版本，说明能复用什么、文件在哪里。',fields:[['name','资料名称和版本','例如接待区长桌模型 v03'],['result','用途和限制','适用场景、可复用部分和需要重新核对的地方。'],['proof','文件位置或交付方式','共享盘位置、交付编号，或说明文件会单独发送。',true]]},
   task:{label:'交付工作',icon:'clipboard-check',cue:'完成后请把结果发我，遇到困难也可以直接说明。',fields:[['result','做完了什么','写下实际结果，例如约好的日期或交付版本。'],['proof','交付依据','文件名、编号或需要再核对的内容。',true]]}
  }
  const blocked=[['result','现在卡在哪里','说明原因和当前进展。'],['next','需要什么帮助','需要谁配合或老板决定什么。',true]]
@@ -99,7 +99,7 @@ export const Dispatch=(()=>{
  function broadcast(s,x,url=''){
   const personName=x.owner==='self'?'':get(s.people,x.owner).name+'，'
   const due=Number(x.due.slice(5,7))+'月'+Number(x.due.slice(8))+'日'
-  const footer=url?'请打开填写页交回，遇到困难直接在里面说。\n'+url:'可以用配套的填写页，也可以直接在微信按下面几项回我。'
+  const footer=url?'请打开填写页交回，遇到困难直接在里面说。\n'+url:'可以用配套的填写页，也可以按下面几项直接回复我。'
   const short=x.kind==='task'&&x.title===x.body,subject=short?cleanRequest(s,x,x.body):x.title
   const line=short?personName+(/^(请|麻烦)/.test(subject)?'':'麻烦你')+subject+'，最晚'+due+'交给我。':personName+'麻烦帮我处理一下「'+x.title+'」，最晚'+due+'回复。'
   return [line,x.title===x.body?'':x.body,x.correct?'这次请补充：'+x.correct:'',footer,...(url?[]:['【回单 '+code(x)+'】',...fields(x.kind,false).map(a=>a[1]+(a[3]?'（选填）':'')+'：')])].filter(Boolean).join('\n')

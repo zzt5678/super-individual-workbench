@@ -9,7 +9,7 @@ let k=0
 const doIt=(s,c,date=d)=>change(s,c,date,'trial'+(++k))
 const act=(type,params={},state=s)=>doIt(state,{type,...params})
 const attach=(asset,project='p0',state=s)=>act('link',{asset,project},state)
-test('日期按北京时间自然日，含今天和前29天，排除未来',()=>{assert.equal(in30(shift(d,-29),d),true);assert(!in30(shift(d,-30),d));assert(!in30(shift(d,1),d))})
+test('日期按设备本地自然日，含今天和前29天，排除未来',()=>{assert.equal(in30(shift(d,-29),d),true);assert(!in30(shift(d,-30),d));assert(!in30(shift(d,1),d))})
 test('完整群列出未发言者，跨群按稳定 ID 去重，同名分开',()=>{
  const list=candidates(s,input,['a','b','d'],d)
  assert.equal(list.length,8);assert.equal(list.filter(v=>v.nick==='林深').length,2)
@@ -55,7 +55,7 @@ test('任务包不含参考限制条目、路径、员工名单或附件数据',
  const a=attach('a1','p0',attach('a3'))
  const pkt=knowledge(a,'p0','Blender 建模','餐桌')
  assert.equal(pkt.sources.length,1);assert.equal(pkt.sources[0].id,'a1')
- assert(!/林知夏|table\.obj|微信|庭院客厅定稿/.test(JSON.stringify(pkt)))
+ assert(!/林知夏|table\.obj|demo\/staff|群内昵称|庭院客厅定稿/.test(JSON.stringify(pkt)))
  assert.throws(()=>knowledge(a,'p0','Blender 建模','餐桌',['a3']))
  assert.throws(()=>knowledge(a,'p0','设计方案','茶室',['a4']))
 })

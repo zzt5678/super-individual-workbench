@@ -21,14 +21,14 @@ test('只填项目名可开工，不造面积、人员、风格或公司知识',
  assert.throws(()=>act(s,'entry',{body:'   '}))
 })
 test('一句话匹配人名、项目和自然日，保留原话并进入员工与项目记录',()=>{
- const s=start(),body='陈屿明天把西山庭院的餐厅图给我'
+ const s=start(),body='陈屿明天把光影庭院的餐厅图给我'
  const args=O.infer(s,body,d)
  assert.deepEqual(args,{owner:'u1',project:'p0',due:shift(d,1),issue:''})
  const next=act(s,'entry',{body,...args})
  assert.equal(next.tasks[0].description,body);assert.equal(next.tasks[0].state,'待接单')
  assert.equal(stats(next,'u1',d).today.length,1)
- assert.equal(next.changes[0].project,'p0');assert.match(next.changes[0].msg,/未发微信/)
- assert.equal(O.infer(s,'西山庭院下周三提醒我复核',d).due,'2026-12-23')
+ assert.equal(next.changes[0].project,'p0');assert.match(next.changes[0].msg,/消息尚未发送/)
+ assert.equal(O.infer(s,'光影庭院下周三提醒我复核',d).due,'2026-12-23')
  assert.equal(O.infer(s,'12月24日复尺',d).due,'2026-12-24')
  assert.equal(O.infer(s,'陈屿大后天交稿',d).due,shift(d,3))
 })
@@ -36,7 +36,7 @@ test('重名、多位员工、多个项目、取消和存在歧义的日期不�
  const s=start();s.people.push({...s.people[1],id:'repeat'})
  assert.equal(O.infer(s,'陈屿明天交稿',d).owner,'')
  for(const body of ['周然和许宁处理','许宁明天不用来','沈禾已经交稿','提醒我找沈禾'])assert.equal(O.infer(s,body,d).owner,'')
- assert.equal(O.infer(s,'西山庭院和望京公寓的报价',d).project,'')
+ assert.equal(O.infer(s,'光影庭院和原木公寓的报价',d).project,'')
  assert.equal(O.infer(s,'明天或后天来',d).due,'')
  assert.equal(O.infer(s,'2月30日',d).due,'')
  assert.throws(()=>act(s,'entry',{owner:'u1',body:'新安排'}))

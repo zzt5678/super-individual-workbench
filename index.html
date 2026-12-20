@@ -476,9 +476,9 @@ const sym=n=>'<svg aria-hidden="true" class="sym" viewBox="0 0 24 24"><path d="'
 const logo='<svg aria-hidden="true" class="emblem" viewBox="0 0 42 38"><path fill="currentColor" d="M0 11 14 3v27L0 38zM17 8l14-8v27l-14 8zM34 3l8 4.5v26L34 29z"/></svg>'
 const tool=(n,t,call,kind='')=>'<button aria-label="'+t+'" title="'+t+'" class="util '+kind+'" onclick="'+call+'">'+sym(n)+'</button>'
 
-const titles=['今天','项目档案','我的跟进','资料索引','工作日报'],groups=['待我处理','等回复','待我核对','已办结','仅归档'],sources=['现场补记','微信摘录','电话纪要','会议纪要','文件记录','个人备忘'],areas=['项目协调','设计图纸','施工进度','软装选品','内容运营','经营收支','其他']
+const titles=['今天','项目档案','我的跟进','资料索引','工作日报'],groups=['待我处理','等回复','待我核对','已办结','仅归档'],sources=['现场补记','消息摘录','电话纪要','会议纪要','文件记录','个人备忘'],areas=['项目协调','设计图纸','施工进度','软装选品','内容运营','经营收支','其他']
 const prefix='studio-owner-only.v1.',getVal=id=>$(id).value.trim()
-const clock=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()).replace(',','')
+const clock=(now=new Date())=>{const pad=v=>String(v).padStart(2,'0');return [String(now.getFullYear()).padStart(4,'0'),pad(now.getMonth()+1),pad(now.getDate())].join('-')+' '+[now.getHours(),now.getMinutes(),now.getSeconds()].map(pad).join(':')}
 const day=()=>demo?'2026-12-21':clock().slice(0,10),stamp=()=>demo?new Date(Date.parse(day()+'T16:30:00Z')+Math.min(26000,++ticks)*1000).toISOString().slice(0,19).replace('T',' '):clock()
 const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10)
 const weekday=d=>'星期'+'日一二三四五六'[new Date(d+'T00:00Z').getUTCDay()]
@@ -490,15 +490,15 @@ const stateKey=()=>prefix+(demo?'example':'personal')
 
 function example(){
   let data=blank()
-  data.projects=[{name:'西山庭院',phase:'设计深化'},{name:'望京公寓',phase:'工程落地'}]
+  data.projects=[{name:'光影庭院',phase:'设计深化'},{name:'原木公寓',phase:'工程落地'}]
   function add(p,title,person,status,due,source,a,body,tm,link=''){
     data.items.push({p,title,person,status,due,area:a,logs:[{when:'2026-12-21 '+tm+':00',body,source,link,status,due,person,title,action:'记录'}]})
   }
-  add(0,'餐厅平面图 v03 已发给业主','设计师',4,'',4,1,'餐厅布局以本次发出的 v03 版为准。','14:20','西山庭院 / 设计 / 餐厅平面图_v03.dwg')
+  add(0,'餐厅平面图 v03 已发给业主','设计师',4,'',4,1,'餐厅布局以本次发出的 v03 版为准。','14:20','光影庭院 / 设计 / 餐厅平面图_v03.dwg')
   add(0,'联系施工方，确认复尺时间','施工方',0,'2026-12-21',1,0,'图纸已发。业主想改到周三，施工方还没确认。我答应今天联系。','14:28')
   add(1,'明天还安排地板师傅进场吗？','工程管家',0,'2026-12-21',0,2,'基层还没干。先联系工程管家复验，再决定周二能否进场。','15:40')
   add(0,'等供应商确认餐椅的报价和交期','布艺乙',1,'2026-12-22',2,3,'已电话询问 B-08 餐椅 6 把的报价，对方答应明天回复。','15:55')
-  add(1,'核对厨房石材的新报价','石材供应商',2,'',4,3,'新版报价已到，需核对台面开孔和磨边是否另计。','16:10','望京公寓 / 报价 / 厨房台面_v02.pdf')
+  add(1,'核对厨房石材的新报价','石材供应商',2,'',4,3,'新版报价已到，需核对台面开孔和磨边是否另计。','16:10','原木公寓 / 报价 / 厨房台面_v02.pdf')
   add(0,'现场确认木作收口','木作师傅',0,'2026-12-23',2,2,'约好周四现场碰面，提前一天带样板。','16:15')
   data.items.at(-1).appt=data.items.at(-1).logs[0].appt='2026-12-24'
   data.inbox.push({body:'廊灯想换成暖光，等业主发参考图。',when:'2026-12-21 16:20:00',source:0,p:1})
@@ -661,7 +661,7 @@ function settings(){
   (stale?B('重新载入','start(demo)'):picker)+(canUndo()?B('撤销上次修改','undoChange()'):'')+'</div>'+
   (soloBeforeRestore?'<div class="wrap pad">'+B('导出恢复前的副本','soloDownload(soloBeforeRestore,true)','text')+'</div>'+sub('恢复前的副本仅保留到刷新、切换空间或再次恢复前。'):'')+
   label('备份与隐私','样例和私人记录各自独立。备份含明文、联系对象和资料路径，不包含原件。请存放在本人专用目录。')+
-  label('提醒与同步','按北京时间整理。页面关闭后没有后台提醒，微信、NAS 与其他设备不会自动同步。')+
+  label('提醒与同步','按本机时区整理。页面关闭后没有后台提醒，聊天记录、NAS 与其他设备不会自动同步。')+
   sub('本机试用没有账号隔离或加密保护，请优先使用脱敏资料。'),
   B('返回','closepop()')+B(demo?'进入我的工作台':'查看样例空间','start('+(!demo)+')'))
 }
@@ -755,7 +755,7 @@ function digestState(d){
   const inbox=now&&Array.isArray(s.inbox)?s.inbox.length:0
   const touched=new Set(changed.map(r=>r.p)).size
   const latest=changed[0]?.when.slice(11,16)
-  const scope=(now?'截至当前':'截至所选日末')+'，按北京时间录入的记录整理。'+(latest?'当日最后一项进展登记于 '+latest+'。':'当日没有录入新进展。')+'微信、电话及文件仅覆盖已补记的内容。'
+  const scope=(now?'截至当前':'截至所选日末')+'，按本机日期整理已录入的记录。'+(latest?'当日最后一项进展登记于 '+latest+'。':'当日没有录入新进展。')+'聊天、电话及文件仅覆盖已补记的内容。'
   return {d,now,tomorrow,changed,pending,buckets,sections,inbox,touched,scope}
 }
 function digestDates(r){
@@ -932,7 +932,7 @@ function deck(){
  if(!html){
   let first=!s.projects.length
   if(first&&tab===0)html=firstNote()
-  else html='<section class="empty"><h2>'+(['眼下没有需要处理的事','没有在等的回复','还没有需要核对的结果','随手记已经整理完'][tab])+'</h2>'+sub(first?'直接粘贴一句微信或用系统听写，稍后再归到项目。':'想起一件事可以先记下，稍后再定提醒。')+'<div class="wrap pad">'+B('随手记','capture()','primary')+(first?'':B('查看全部跟进','go(2)'))+'</div></section>'
+  else html='<section class="empty"><h2>'+(['眼下没有需要处理的事','没有在等的回复','还没有需要核对的结果','随手记已经整理完'][tab])+'</h2>'+sub(first?'直接粘贴一条消息或用系统听写，稍后再归到项目。':'想起一件事可以先记下，稍后再定提醒。')+'<div class="wrap pad">'+B('随手记','capture()','primary')+(first?'':B('查看全部跟进','go(2)'))+'</div></section>'
  }
  return '<nav class="worktabs" aria-label="工作分类">'+tabs+'</nav>'+html+(rows.length>limited?B('还有 '+(rows.length-limited)+' 项，继续查看','limited+=8;render()','text pad'):'')
 }
@@ -1040,7 +1040,7 @@ function organize(k,i=-1,mode){
 function newProject(back=null,id=-1){
  projectReturn=back
  let rec=s.projects[id]
- modal(rec?'项目设置':'新建项目',input('name','项目名或代号',rec?.name||'','例如，西山庭院',70)+
+ modal(rec?'项目设置':'新建项目',input('name','项目名或代号',rec?.name||'','例如，光影庭院',70)+
  input('phase','当前阶段',rec?.phase||'前期沟通','',60)+sub(demo?'当前是样例空间，请填写虚构内容。':'可用简称，便于快速检索。'),
  B('取消','closepop()')+B(rec?'保存设置':'建立项目','saveProject('+id+')','primary'))
  $('name').focus()
@@ -1328,7 +1328,7 @@ function coverage(m){
  if(!m.now)return m.scope+' 未登记的时段无法判断。'
  const noted=new Set(m.changed.map(r=>r.p))
  const absent=s.projects.filter((r,p)=>!noted.has(p)).map(r=>r.name)
- return m.scope+' '+(absent.length?'今天没有事项更新的项目有「'+absent.join('」「')+'」。':'')+'未接入微信，未登记的时段无法判断。'
+ return m.scope+' '+(absent.length?'今天没有事项更新的项目有「'+absent.join('」「')+'」。':'')+'未连接聊天账号，未登记的时段无法判断。'
 }
 function messageFor(r){
  const project=s.projects[r.p].name
@@ -1348,7 +1348,7 @@ function messageFor(r){
 function firstNote(){
  const n=inbox().length
  return '<section class="firstNote"><h2>记下刚发生的事</h2>'+
-  '<textarea id="quickFirst" maxlength="4000" aria-label="第一条随手记" placeholder="粘贴微信原话或用系统听写。例如，业主想改到周三复尺，我答应今天联系施工方。" oninput="stashFirst()">'+textSafe(stash?.body||'')+'</textarea>'+
+  '<textarea id="quickFirst" maxlength="4000" aria-label="第一条随手记" placeholder="粘贴消息原文或用系统听写。例如，业主想改到周三复尺，我答应今天联系施工方。" oninput="stashFirst()">'+textSafe(stash?.body||'')+'</textarea>'+
   line('<select id="firstSource" aria-label="记录来源" onchange="stashFirst()">'+opts(sources,stash?.source||0)+'</select>',B('先收下','captureSave(false,-1,true)','primary'))+
   (n?B('还有 '+n+' 条待整理'+sym('next'),'switchQueue(3)','text pad'):sub('先收进待整理。建好项目后，随时可以再设提醒。'))+'</section>'
 }

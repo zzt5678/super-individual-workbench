@@ -8,7 +8,17 @@ export const phases=['需求沟通','概念设计','设计深化','施工落地'
 export const statuses=['待接单','进行中','待验收','已完成','受阻']
 export const modes=['内部复用','仅供参考','禁止复用']
 export const shift=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
-export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+// A day is a calendar label. Date arithmetic above stays independent of DST.
+export function today(now=new Date(),zone){
+ if(typeof zone==='string'&&zone.length<=80&&/^[A-Za-z][A-Za-z0-9_.+\/-]*$/.test(zone)){
+  try{
+   const parts=new Intl.DateTimeFormat('en-US',{timeZone:zone,calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now)
+   const byType=Object.fromEntries(parts.map(({type,value})=>[type,value]))
+   return [byType.year.padStart(4,'0'),byType.month,byType.day].join('-')
+  }catch(e){if(!(e instanceof RangeError))throw e}
+ }
+ return [String(now.getFullYear()).padStart(4,'0'),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+}
 export const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&shift(d,0)===d
 export const in30=(date,day)=>isDate(date)&&date>=shift(day,-29)&&date<=day
 export function ensure(ok,text){if(!ok)throw Error(text)}
@@ -24,12 +34,12 @@ export function demoData(d){
  ['林知夏','知夏 Lin','主案设计师'],['陈屿','陈屿·深化','深化设计师'],['沈禾','小禾','软装设计师'],['周然','阿然','工程管家'],['许宁','Ning','视觉设计师']
  ].map(([name,nick,role],i)=>({id:'u'+i,name,nick,role,wx:'demo/staff'+i,groups:['设计所 · 全员'],added:date(-54)}))
  s.projects=[
- ['西山庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
- ['望京公寓','施工落地','平层住宅',218,'温暖极简',1,'餐厨联通，减少吊顶压低感。定制木作与机电先核对尺寸。','烟熏橡木、米色石材、漫射光','木作收口与地板复验'],
- ['北新桥书宅','概念设计','旧宅改造',156,'自然中古',2,'两人常住，保留旧梁。沿窗布置餐桌与阅读位置，避免深色压暗北侧空间。','旧木梁、亚麻、长桌','首轮空间提案'],
- ['槐荫里','已交付','庭院住宅',320,'当代东方',3,'借景入室，以低家具保留庭院焦点。深色格栅集中在一面墙。','深木、米白织物、庭院借景','',-45],
- ['云栖茶室','已交付','茶室改造',92,'东方留白',4,'用半透隔扇处理私密和采光。保留侧窗坐席，弱化顶部照明。','白橡、和纸、柔光','',-98],
- ['梧桐公馆','已交付','平层住宅',246,'自然中古',5,'复古色彩只放在一件主要家具上，保持背景低饱和。','苔绿、黄铜、胡桃木','',-182]
+ ['光影庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
+ ['原木公寓','施工落地','平层住宅',218,'温暖极简',1,'餐厨联通，减少吊顶压低感。定制木作与机电先核对尺寸。','烟熏橡木、米色石材、漫射光','木作收口与地板复验'],
+ ['书墙小宅','概念设计','旧宅改造',156,'自然中古',2,'两人常住，保留旧梁。沿窗布置餐桌与阅读位置，避免深色压暗北侧空间。','旧木梁、亚麻、长桌','首轮空间提案'],
+ ['借景小院','已交付','庭院住宅',320,'当代东方',3,'借景入室，以低家具保留庭院焦点。深色格栅集中在一面墙。','深木、米白织物、庭院借景','',-45],
+ ['柔光茶室','已交付','茶室改造',92,'东方留白',4,'用半透隔扇处理私密和采光。保留侧窗坐席，弱化顶部照明。','白橡、和纸、柔光','',-98],
+ ['弧线公寓','已交付','平层住宅',246,'自然中古',5,'复古色彩只放在一件主要家具上，保持背景低饱和。','苔绿、黄铜、胡桃木','',-182]
  ].map(([name,phase,type,size,style,art,brief,palette,next,end],i)=>({id:'p'+i,name,phase,type,size,style,art,brief,palette,next,owner:'u'+[0,3,0,0,1,2][i],closed:end?date(end):'',refs:[],created:date(end?end-100:-[41,88,9][i]),updated:date(end||0)}))
  const add=(i,title,kind,room,ver,rights,body,avoid,path='',file='',cover=null)=>{
   s.assets.push({id:'a'+s.assets.length,project:'p'+i,title,kind,room,ver,rights,body,avoid,path,file,art:cover??i,created:s.projects[i].closed||date(-1),prev:''})
@@ -39,12 +49,12 @@ export function demoData(d){
  add(3,'餐桌与椅位平面','设计图','餐厅','04',modes[0],'六人位餐桌和椅位关系，图形单位为毫米。可参考桌椅布局。','示意图不含现场尺寸，不可作为施工图。','', 'dining.dxf',2)
  add(3,'庭院客厅定稿','效果图','客厅','05',modes[1],'沙发与窗外树冠形成前后两层。午后侧光压低室内亮度。','仅供所内查看。不能带出原图。')
  add(4,'借柔光分隔空间','风格笔记','茶室','01',modes[0],'半透隔扇分区，保留坐席后侧的光。先定光线方向，再排灯。','对隔音和夜间隐私有明确要求时，另设封闭隔断。')
- add(4,'茶室隔扇节点','设计图','茶室','07',modes[2],'客户专属节点，只能在原项目内查阅。','不得跨项目使用。','示例目录 / 云栖茶室 / 节点_v07.dwg')
+ add(4,'茶室隔扇节点','设计图','茶室','07',modes[2],'客户专属节点，只能在原项目内查阅。','不得跨项目使用。','示例目录 / 柔光茶室 / 节点_v07.dwg')
  add(4,'白橡与亚麻样板','材料','茶室','03',modes[0],'白橡细直纹与自然色亚麻搭配，保留布料肌理。','色号请以同批次实物样为准。')
  add(5,'中古色彩的主次','风格笔记','客厅','03',modes[0],'大面积低饱和暖白，苔绿只留给沙发，铜制灯具小面积点缀。','已有多件彩色家具时，先降低背景对比。')
  add(5,'客厅软装定稿','效果图','客厅','06',modes[0],'圆几与弧形沙发相互呼应，落地灯向阅读侧倾斜。','需实测阳光和屏幕反光。')
  add(5,'弧形沙发组合','模型','客厅','02',modes[0],'Blender 资产路径示例。应核对单位、依赖、贴图和授权。','当前样例未附 .blend 原件。','示例目录 / 公馆 / sofa_v02.blend')
- add(0,'西山客厅概念稿','效果图','客厅','02',modes[2],'本项目内部讨论版，等复尺后校正。','审批前不跨项目使用。')
+ add(0,'光影客厅概念稿','效果图','客厅','02',modes[2],'本项目内部讨论版，等复尺后校正。','审批前不跨项目使用。')
  add(1,'餐厅吊灯高度','风格笔记','餐厅','01',modes[0],'灯光集中在桌面，避免视线高度出现直射光。','需要实际试灯。')
  for(const item of s.assets)if(['风格笔记','材料'].includes(item.kind))item.colors={
   p3:['#eee5d3','#b6a087','#52372c','#a25430','#424732'],p4:['#f2e7d7','#d7b78e','#b48c64','#865735','#645940'],p5:['#e8dbc6','#a7815b','#604132','#545733','#bf853d'],p1:['#e8dfd0','#caaf90','#967552','#48382c']
@@ -58,7 +68,7 @@ export function demoData(d){
  addTask(0,0,'确认餐厅复尺时间','待接单',0,0,'业主只提议周三，施工方还没确认。请先核实并留下下一步。')
  addTask(1,3,'地板进场前复验','受阻',-3,-1,'现场基层还没干，周然尚未交复验结果。')
  addTask(0,1,'复核餐厅平面图 v03','待验收',-2,0,'请对照现场记录检查拉椅空间。','陈屿交了第 3 版平面图，请确认长桌两侧各 3 个座位的排布。')
- addTask(2,4,'准备首轮材质意向板','进行中',0,2,'参考梧桐公馆，突出木梁和亚麻。')
+ addTask(2,4,'准备首轮材质意向板','进行中',0,2,'参考弧线公寓，突出木梁和亚麻。')
  addTask(1,2,'核对石材增项报价','进行中',0,1,'分列开孔和磨边费用，保留报价版本。')
  addTask(0,2,'补齐餐椅面料样卡','待接单',0,null,'核对供应商样卡，收齐后请主案确认。')
  addTask(2,0,'完成书墙初稿','进行中',-3,1,'整理可选方案，排除遮挡自然光的做法。')

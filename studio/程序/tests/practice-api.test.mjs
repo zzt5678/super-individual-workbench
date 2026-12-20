@@ -218,3 +218,18 @@ test('已授权手动的材料不进定期复盘，只有单独授权且目标�
  state=step(state,{type:'sk-consent',record:'e0',allowAI:false})
  assert.equal(P.digestPlan(state,0,key),null);assert.equal(P.digestPlan(state),null)
 })
+
+test('后台复盘采用工作站本地日期与小时，跨年也只运行一次',async t=>{
+ const old=process.env.TZ
+ t.after(()=>{if(old===undefined)delete process.env.TZ;else process.env.TZ=old})
+ process.env.TZ='Pacific/Kiritimati'
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T10:59:00Z')})
+ let calls=0
+ const engine=isolated(t,authorizeBatch(),async()=>{calls++;return JSON.stringify({...draft,reason:'E1 E2'})},{...optIn,hour:1})
+ assert.equal(await engine.due(),false)
+ t.mock.timers.setTime(Date.parse('2026-12-31T11:00:00Z'))
+ assert.equal(await engine.due(),true)
+ assert.equal(engine.read().practice.lastCheck,'2027-01-01')
+ assert.equal(await engine.due(),false)
+ assert.equal(calls,1)
+})

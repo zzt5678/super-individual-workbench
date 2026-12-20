@@ -157,7 +157,7 @@ function reviewPage(){
  return '<div class="split"><div>'+bar('模型对照',b('选择技能','skTab:0','link','arrow-right'))+
  hint('同一题的输出会随机排序。先按事先写下的验收标准评分，提交后再看哪个版本赢。')+
  (r.exams.map(ex=>b(cut(ex.goal,55)+' · '+(ex.grade?'已揭晓':'待评分'),'skJudge:'+ex.id,'hit','activity')).join('')||blank('暂无实测结果。打开技能详情开始验证。'))+
- bar('复盘队列',b('配置说明','skSchedule','link','settings'))+hint(reviewSchedule?'每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.model+' · '+P.batches(s,reviewSchedule.modelKey).length+' 组可定期处理':reviewBlocked?'定期复盘已暂停，请检查授权和模型版本。':'未开启定期复盘。可在工作站版手动预览单次请求。')+
+ bar('复盘队列',b('配置说明','skSchedule','link','settings'))+hint(reviewSchedule?'按工作站时间每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.model+' · '+P.batches(s,reviewSchedule.modelKey).length+' 组可定期处理':reviewBlocked?'定期复盘已暂停，请检查授权和模型版本。':'未开启定期复盘。可在工作站版手动预览单次请求。')+
  (batches.map((g,i)=>'<div class="batch">'+row(g.project?p(g.project).name:'公司通用',(g.v?.title||g.purpose)+' · '+g.refs.length+' 条材料')+b('核对复盘输入','skDigest:'+i,'link','eye')+'</div>').join('')||hint('没有获准且未处理的材料。'))+
  (pending.length?b(pending.length+' 条材料待人工核实','skTab:1','link','circle-alert'):'')+'</div><div>'+
  bar('复盘结果')+(r.reviews.map(x=>row(x.on+' · '+x.mode,x.msg+' / '+x.refs.length+' 条依据')).join('')||hint('模型可以建议增补、删减或暂不修改，不能发布。'))+
@@ -279,7 +279,7 @@ async function practiceAction(kind,a,z){
     row('转交的进行中项目',projects.map(p=>p.name).join('、')||'无')+
     row('转交的未完成任务',tasks.map(t=>t.title+' · '+t.state).join('\n')||'无')+
     row('保留在公司的记录',materials.length+' 条个人反馈与案例。已完成任务、原稿、技能、验证和历史版本全部保留。')+
-    select('接手人','next',listU().filter(([k])=>k!==id),'self')+hint('旧填写页会失效。交给在岗员工时需转发新单，选主理人时未完的独立分派会回到待分派。不会改变微信或文件服务权限。'))+
+    select('接手人','next',listU().filter(([k])=>k!==id),'self')+hint('旧填写页会失效。交给在岗员工时需转发新单，选主理人时未完的独立分派会回到待分派。不会改变聊天工具或文件服务的权限。'))+
     tick('confirm','我已核对以上范围','yes',false,true),'skTransfer:'+id,a.left?'确认恢复':'确认交接并归档');break
   }
   case 'skTab':skNav(+a);break

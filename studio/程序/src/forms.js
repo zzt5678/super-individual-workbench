@@ -3,7 +3,7 @@ const formSection=(title,icon,markup,summary='')=>'<section class="formSection" 
 const formNote=(text,icon='info')=>'<div class="formNote">'+ic(icon)+'<span>'+h(text)+'</span></div>'
 const formFold=(title,content,icon='settings-2',open=false)=>'<details class="formFold" '+(open?'open':'')+'><summary>'+ic(icon)+'<span>'+h(title)+'</span></summary><div class="foldBody">'+content+'</div></details>'
 const fieldExamples={
- 'oProject.name':'例如，青禾茶室', 'project.name':'例如，青禾茶室','project.size':'如 120','project.style':'例如，自然原木、暖灰色调',
+ 'oProject.name':'例如，格栅茶室', 'project.name':'例如，格栅茶室','project.size':'如 120','project.style':'例如，自然原木、暖灰色调',
  'project.brief':'空间怎么用？有哪些尺寸、动线或现场条件需要保留？','project.palette':'例如，白橡木、亚麻，尽量保留侧窗柔光','project.next':'例如，周五前确认餐区平面',
  'oProject.brief':'例如，保留窗外的树景，一家六口能围桌用餐','staff.name':'填写常用姓名或工作昵称','staff.role':'例如，主案设计师、项目经理',
  'oAsset.body':'例如，柜体颜色以现场签样为准，效果图只用作参考。','oAsset.title':'留空时使用文件名或第一句内容','oAsset.room':'例如，客餐厅','oAsset.avoid':'例如，换项目时需要重新核对尺寸和版权。',
@@ -12,13 +12,13 @@ const fieldExamples={
  'oBrief.goal':'例如，复核餐桌和柜门的使用空间，给出两套调整思路。','slComment.fix':'说说实际采用的做法，或遇到的一个具体问题。','slApply.goal':'说说当前项目需要解决的问题。',
  'skQuote.text':'问题：当时发生了什么\n修改：做了哪些调整\n结果：最后采用了哪一版\n反例：什么情况不能照搬',
  'skQuick.fix':'例如，核对出了开柜冲突，但需要补画开启轨迹。','skCreate.title':'例如，柜门与就座空间核对','skCreate.match':'餐桌落位、开柜冲突','skCreate.exclude':'只看配色、风格灵感','skCreate.method':'列出判断的依据、具体步骤和需要复核的条件。','skCreate.trigger':'描述适用的业务场景和必要条件。','skCreate.guard':'说明不能套用的情况，或信息不足时应如何处理。','skCreate.verify':'完成后，用什么依据判断结果是否可用？','skCreate.reason':'根据哪次经历做了哪些调整？',
- 'skPast.name':'例如，春山住宅','skPast.style':'例如，浅木色与自然织物','skPast.summary':'记录这次交付中，团队最值得保留的一条做法。','skRecord.problem':'一句话说明当时要解决的问题。','skRecord.fix':'为什么改？具体改了哪一处？','skRecord.result':'最终用了什么方案，哪些地方还需核实？','skRecord.edge':'例如，门扇和座椅错开时，需要另外核对。','skRecord.locator':'例如，现场复尺单 A17 / 第 3 页',
+ 'skPast.name':'例如，双厅住宅','skPast.style':'例如，浅木色与自然织物','skPast.summary':'记录这次交付中，团队最值得保留的一条做法。','skRecord.problem':'一句话说明当时要解决的问题。','skRecord.fix':'为什么改？具体改了哪一处？','skRecord.result':'最终用了什么方案，哪些地方还需核实？','skRecord.edge':'例如，门扇和座椅错开时，需要另外核对。','skRecord.locator':'例如，现场复尺单 A17 / 第 3 页',
  'asset.path':'只登记位置，不读取外部目录','asset.room':'例如，客厅','asset.title':'例如，双柱胡桃木长桌','asset.body':'写下可以借鉴的设计决定和理由。','asset.avoid':'哪些条件变化后需要重新确认？','asset.colors':'例如 #E1D2B9 #5A473B','asset.ver':'例如 03',
  'answer.answer':'粘贴 AI 的完整回复，保存后仍可核对。','note.body':'例如，客户已确认哑光样板，现场复核时间另约。','skVerify.verified':'填写实际核实人的姓名','skVerify.verifiedResult':'写下已经核实的实际结果。','task.title':'一句话说明这次交付','task.description':'说明要求、参考和完成标准。'
 }
 const visualKind=(title,key)=>{
  if(/^(?:staff|members|groups|skTransfer)$/.test(key)||!key&&/员工|成员|离岗|岗位/.test(title))return 'users-round'
- if(/^(?:txAssign|task|oEntry|txTransfer)$/.test(key)||!key&&/交给|微信派活|发给/.test(title))return 'send'
+ if(/^(?:txAssign|task|oEntry|txTransfer)$/.test(key)||!key&&/交给|派活消息|发给/.test(title))return 'send'
  if(/(?:Feedback|Comment|Quick|Reply)/.test(key)||/反馈|意见/.test(title))return 'notebook-pen'
  if(/^(?:oAsset|asset|link|bundle|unlink)/.test(key)||!key&&/资料|原件|图纸/.test(title))return 'folder-open'
  if(/^(?:project|oProject|skPast|deliver|reopen)$/.test(key)||!key&&/项目/.test(title))return 'folder-kanban'
@@ -279,7 +279,7 @@ function formInlineError(message){
  const form=$('form'),kit=form?.studioFields
  if(!kit)return false
  const key=form.dataset.form.split(':')[0]
- const names=/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴微信|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
+ const names=/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
  for(const name of names){
   const el=form.elements.namedItem(name)
   if(el&&el.nodeType===1&&!el.closest('[hidden]')&&kit.feedback(el,message))return true

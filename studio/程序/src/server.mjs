@@ -8,7 +8,7 @@ import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto'
 import {readFileSync,mkdirSync,chmodSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {demoData,emptyState,today,ensure,change,byId,clean,instructions} from './domain.mjs'
+import {demoData,emptyState,today,isDate,ensure,change,byId,clean,instructions} from './domain.mjs'
 import {callProvider} from './transport.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const maxBlob=100*1024*1024
@@ -28,7 +28,17 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  chmodSync(join(folder,'studio.sqlite'),0o600)
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS snapshots(space TEXT PRIMARY KEY,rev INTEGER,data TEXT); CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,space TEXT,bytes BLOB)')
  for(const [k,v] of [['demo',demoData(today())],['private',emptyState()]])db.prepare('INSERT OR IGNORE INTO snapshots VALUES(?,0,?)').run(k,JSON.stringify(v))
- const get=k=>Dispatch.init(Practice.init(JSON.parse(db.prepare('SELECT data FROM snapshots WHERE space=?').get(k).data),today(),k==='demo'),today(),k==='demo')
+ const get=(k,on=today())=>{
+  const {data,rev}=db.prepare('SELECT data,rev FROM snapshots WHERE space=?').get(k)
+  const value=JSON.parse(data)
+  // Only the untouched, exact demo fixture is relative to the viewer's calendar.
+  // Never rebase an edited ledger, imported records or a private workspace.
+  if(k==='demo'&&rev===0){
+   const original=value.tasks?.[0]?.assigned
+   if(original!==on&&isDate(original)&&data===JSON.stringify(demoData(original)))return demoData(on)
+  }
+  return Dispatch.init(Practice.init(value,on,k==='demo'),on,k==='demo')
+ }
  const engine=service({db,get,models,transport,review})
  ensure(!staffOrigin||staffOrigin!==publicOrigin,'员工填写入口需与管理地址分开')
  const field=staffPort!==null?createReceiver({db,get,engine,port:staffPort,origin:staffOrigin}):null
@@ -63,10 +73,13 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
    }else if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return send(401,{error:'请使用主理人访问密钥'})
    const scope=req.headers['x-studio-space']
    if(!['demo','private'].includes(scope))return send(400,{error:'空间无效'})
-   if(method==='GET'&&path==='/api/v1/revision')return send(200,{rev:db.prepare('SELECT rev FROM snapshots WHERE space=?').get(scope).rev,day:today()})
-   const s=get(scope)
+   // Use the authenticated owner's device zone for calendar dates, never a client-supplied timestamp.
+   const ownerDay=(now=new Date())=>today(now,req.headers['x-studio-time-zone'])
+   const day=ownerDay()
+   if(method==='GET'&&path==='/api/v1/revision')return send(200,{rev:db.prepare('SELECT rev FROM snapshots WHERE space=?').get(scope).rev,day})
+   const s=get(scope,day)
    if(method==='POST'&&path==='/api/v1/receipt-link'){ensure(field,'本实例未配置独立填写服务');const c=JSON.parse((await body(req,512)).toString());return send(200,field.link(scope,c.id))}
-   if(method==='GET'&&path==='/api/v1/state')return send(200,{state:s,day:today(),receiver:field?.info()||null,models:engine.info,review:scope==='private'?engine.scheduled:null,reviewBlocked:scope==='private'&&!!review&&!engine.scheduled})
+   if(method==='GET'&&path==='/api/v1/state')return send(200,{state:s,day,receiver:field?.info()||null,models:engine.info,review:scope==='private'?engine.scheduled:null,reviewBlocked:scope==='private'&&!!review&&!engine.scheduled})
    if(method==='GET'&&/^\/api\/v1\/files\/blob_[a-z0-9_-]+$/i.test(path)){
     const key=path.split('/').at(-1)
     const f=db.prepare('SELECT bytes FROM files WHERE id=? AND space=?').get(key,scope)
@@ -81,10 +94,12 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
    }
    if(method==='POST'&&['/api/v1/run','/api/v1/exam','/api/v1/digest','/api/v1/extract'].includes(path)){
     const cmd=JSON.parse((await body(req)).toString())
-    return send(200,await engine.work(scope,path.split('/').at(-1),cmd))
+    const now=new Date()
+    return send(200,await engine.work(scope,path.split('/').at(-1),cmd,false,ownerDay(now),today(now)))
    }
    if(method==='POST'&&['/api/v1/change','/api/v1/draft'].includes(path)){
-    const input=JSON.parse((await body(req)).toString()),current=get(scope)
+    const input=JSON.parse((await body(req)).toString())
+    const now=new Date(),on=ownerDay(now),current=get(scope,on)
     if(input.rev!==current.rev)return send(409,{error:'其他设备已更新，当前操作未写入。请先复制输入，再刷新。'})
     if(path.endsWith('/draft')){
       const job=byId(current.jobs,input.job),model=byId(models,input.provider)
@@ -100,10 +115,12 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     if(c.type==='sk-deploy')ensure(engine.info.some(m=>m.key===c.model&&m.revision),'仅允许为配置有明确修订号的模型启用')
     if(engine.lock.has(scope))return send(409,{error:'模型正在处理当前版本，请稍后再保存'})
     for(const file of [c.file,c.preview,c.cover,c.avatar].filter(Boolean))ensure(db.prepare('SELECT 1 FROM files WHERE space=? AND id=?').get(scope,file),'附件不属于本空间')
-    const next=change(current,c,today(),'i'+randomUUID())
+    // An owner changing time zones cannot extend the lifetime of a reply link.
+    if(c.type==='d-reply')ensure(Dispatch.canReceive(Dispatch.lookup(current,c.id),today(now)),'回单已交回或已过期，请刷新')
+    const next=change(current,c,on,'i'+randomUUID())
     const result=db.prepare('UPDATE snapshots SET rev=?,data=? WHERE space=? AND rev=?').run(next.rev,JSON.stringify(next),scope,current.rev)
     if(!result.changes)return send(409,{error:'写入冲突，请刷新后重试'})
-    return send(200,{state:next,day:today()})
+    return send(200,{state:next,day:on})
    }
    send(404,{error:'接口不存在'})
   }catch(e){send(400,{error:/^[\u4e00-\u9fff]/.test(e.message)?e.message:'输入无效，未完成请求'})}

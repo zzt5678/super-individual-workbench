@@ -77,7 +77,7 @@ export const Owner=(()=>{
     const title=body.length>100?body.slice(0,99)+'…':body
     s.tasks.unshift({id,title,owner,project:pid,state:'待接单',assigned:d,description:body,finished:'',evidence:'',appt:'',due,
      logs:[{on:d,body,state:'待接单',owner,due,appt:'',action:'capture'}]})
-    who=owner;doc=id;msg=person?'已记到'+person.name+'名下，未发微信':'已加入我的待办'
+    who=owner;doc=id;msg=person?'已记到'+person.name+'名下，消息尚未发送':'已加入我的待办'
    }else{
     if(pid)s.notes.unshift({id,project:pid,body,source:'随手记',created:d})
     panel.jots.unshift({id,project:pid,body,on:d,closed:''})

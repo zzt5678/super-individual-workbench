@@ -23,7 +23,7 @@ function ownerItem(t){
  const key=approve?'clipboard-check':urgent?'circle-alert':'notebook-pen'
  const sub=[p(t.project).name,mine?'':u(t.owner).name,clockLabel(t)].filter(Boolean)
  const dispatch=D.forTask(s,t.id)
- const left=dispatch?b(dispatch.status==='review'?'验收回单':'查看分派','txDetail:'+dispatch.id,'doAccept','clipboard-check'):approve?(t.proof?b('查看交付','oProof:'+t.id,'lineAction','eye'):'')+b('验收通过','oAccept:'+t.id,'doAccept','check')+b('退回修改','oReturn:'+t.id,'quietAction'):mine?b('记下决定','oDone:'+t.id,'lineAction','pencil')+b('明天再看','oLater:'+t.id,'quietAction'):b(t.state==='待接单'?'复制微信派活':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(t.state==='待接单'?'txText:':'txFollow:')+t.id,'lineAction','copy')+b('明天再看','oLater:'+t.id,'quietAction')
+ const left=dispatch?b(dispatch.status==='review'?'验收回单':'查看分派','txDetail:'+dispatch.id,'doAccept','clipboard-check'):approve?(t.proof?b('查看交付','oProof:'+t.id,'lineAction','eye'):'')+b('验收通过','oAccept:'+t.id,'doAccept','check')+b('退回修改','oReturn:'+t.id,'quietAction'):mine?b('记下决定','oDone:'+t.id,'lineAction','pencil')+b('明天再看','oLater:'+t.id,'quietAction'):b(t.state==='待接单'?'复制派活消息':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(t.state==='待接单'?'txText:':'txFollow:')+t.id,'lineAction','copy')+b('明天再看','oLater:'+t.id,'quietAction')
  return '<article class="ownerItem '+color+'"><div class="itemSign">'+ic(key)+'</div><div class="itemMain"><button class="readItem" data-act="taskInfo:'+t.id+'"><span class="statusLine"><b>'+mainStatus(t)+'</b><span>'+h(sub.join(' · '))+'</span></span><strong>'+h(t.title)+'</strong><span class="why">'+h(cut(taskDesc(t),approve?200:132))+'</span>'+ic('chevron-right')+'</button><div class="itemButtons">'+(approve&&t.evidence.length>200?b('查看完整交付','taskInfo:'+t.id,'lineAction','eye'):left)+'</div></div></article>'
 }
 function ownerProjectStrip(){
@@ -84,7 +84,7 @@ function captureOne(pid='',person='',memoId=''){
  '<div id="entryDate" hidden>'+field('截止日（可留空）','due','','date',10,false)+'</div></div>'+
  '<p id="entryHint" class="hint">写出人名、项目和日期，会自动帮你填好。也可以只记一句话。</p></div>','oEntry','记下来')
  const el=$('form').elements.body
- el.placeholder=space==='demo'?'例如，陈屿明天把西山庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
+ el.placeholder=space==='demo'?'例如，陈屿明天把光影庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
  refreshEntry();el.focus({preventScroll:true})
 }
 function refreshEntry(){
@@ -99,9 +99,9 @@ function refreshEntry(){
  $('entryPicks').hidden=!body.value&&!entryDraft.project&&!entryDraft.owner&&!entryDraft.jot
  $('entryDate').hidden=!owner?.value
  const btn=el.querySelector('[type=submit]')
- btn.textContent=owner?.value?(owner.value==='self'?'加入我的待办':'记下并复制微信派活'):'记下来'
+ btn.textContent=owner?.value?(owner.value==='self'?'加入我的待办':'记下并复制派活消息'):'记下来'
  const unbound=owner?.value&&owner.value!=='self'&&!pj?.value
- if(unbound)btn.textContent='生成并复制微信派活'
+ if(unbound)btn.textContent='生成并复制派活消息'
  const note=unbound?'记为公司事务，'+(due.value?'按上面的日期交回。':'默认明天交回，可改日期。'):!owner?'现在会先收进随手记。也可以从员工页添加同事。':owner.value&&!pj.value?'请选择项目或只做随手记。':owner.value?owner.value==='self'?'保存在你的待办。':'记下后可直接粘贴给'+u(owner.value).name+'，由你发送。':pj.value?'保存在项目动态和随手记，不会派给员工。':'只保存在随手记。选好项目和负责人就可以派活。'
  $('entryHint').textContent=(parsed.issue&&!entryDraft.locks.size?parsed.issue:'')+(body.value||entryDraft.project||entryDraft.owner||!live().length?note:'写出人名、项目和日期，会自动帮你填好。也可以只记一句话。')
 }
@@ -119,7 +119,7 @@ function followText(t,sendTask=false){
 }
 async function ownerCopy(id,sendTask){
  const t=byId(s.tasks,id),body=followText(t,sendTask)
- try{await navigator.clipboard.writeText(body);ownerToast('已复制，可以粘贴到微信。没有自动发送。')}catch{openBox('复制给'+u(t.owner).name,hint('长按或选中文字复制，工作台不会代发。')+'<textarea readonly>'+h(body)+'</textarea>');$('form').querySelector('textarea').select()}
+ try{await navigator.clipboard.writeText(body);ownerToast('已复制，请粘贴到对话中发送。')}catch{openBox('复制给'+u(t.owner).name,hint('长按或选中文字复制，工作台不会代发。')+'<textarea readonly>'+h(body)+'</textarea>');$('form').querySelector('textarea').select()}
 }
 function ownerTask(id){
  const t=byId(s.tasks,id),can=!p(t.project).closed,lt=Owner.validLater(s,t)
@@ -289,7 +289,7 @@ async function managerSubmit(key,a,v){
     if(view===3)draw()
     const message=taskMessage(byId(s.tasks,item.task))
     directMessage('发给'+u(item.owner).name,message,b('让员工填结果','txTask:'+item.task,'plain','file-text'))
-    return clipForOwner(message,'已复制，去微信粘贴给'+u(item.owner).name+'。',selClipboard())
+    return clipForOwner(message,'已复制，请粘贴发送给'+u(item.owner).name+'。',selClipboard())
    }
    ownerToast(item.msg,b('查看',item.task?'taskInfo:'+item.task:'oList:jots'))
    return
@@ -316,7 +316,7 @@ function proofViewer(id){
  (t.state==='待验收'?toolsBar(b('验收通过','oAccept:'+id,'mainBtn','check'),b('退回修改','oReturn:'+id,'plain')):''),'','',true)
 }
 function firstProjectScreen(data){
- return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，西山庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先添加员工',ownerPeople().length?'txNew':'staffNew','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div></div><div class="quietScene">'+slHome()+photo(1)+'</div></div>'
+ return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，光影庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先添加员工',ownerPeople().length?'txNew':'staffNew','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div></div><div class="quietScene">'+slHome()+photo(1)+'</div></div>'
 }
 document.addEventListener('submit',async event=>{
  if(event.target.id!=='startStudio')return

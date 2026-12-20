@@ -10,7 +10,7 @@ function operateTicket(seed,root=document,preview=null){
  const rpc=async(path,body={})=>{
   let r
   try{r=await fetch('/'+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Receipt':token},body:JSON.stringify(body)})}
-  catch{throw Error('网络没有连接上。内容还在，请重试或复制回微信。')}
+  catch{throw Error('网络没有连接上。内容还在，请重试或复制回复单独发送。')}
   const data=await r.json()
   if(!r.ok)throw Error(data.error||'提交没有完成，请联系派活人。')
   return data
@@ -27,8 +27,8 @@ function operateTicket(seed,root=document,preview=null){
    item.append(el);list.append(item)
   }
   fields.scan(list)
-  by('primary').textContent=seed&&!preview?'复制回单，发回微信':issue?'提交困难说明':'交回结果'
-  by('offlineNote').textContent=preview?'本页模拟员工填写，仅在这次体验中交回。':seed?'此页面离线使用。复制后请粘贴到微信，或将下载的回单文件交回。没有自动发送。':'只会交回这项工作的内容。提交后由派活人核实。'
+  by('primary').textContent=seed&&!preview?'复制回单':issue?'提交困难说明':'交回结果'
+  by('offlineNote').textContent=preview?'本页模拟员工填写，仅在这次体验中交回。':seed?'此页面离线使用。复制后请粘贴给派活人，或将下载的回单文件交回。没有自动发送。':'只会交回这项工作的内容。提交后由派活人核实。'
   error('')
  }
  function collect(){
@@ -44,8 +44,8 @@ function operateTicket(seed,root=document,preview=null){
   const r=collect(),content=['【回单 '+card.code+'】',issue?'遇到困难':'已交回',...questions().map(([k,l])=>r.answers[k]?l+'：'+r.answers[k]:'')].filter(Boolean).join('\n')
   by('message').value=content
   by('copyArea').hidden=false
-  try{await navigator.clipboard.writeText(content);by('delivery').textContent='回单已复制。请打开微信粘贴发送。'}
-  catch{by('message').focus();by('message').select();by('delivery').textContent='长按下面的文字，全选复制后发回微信。'}
+  try{await navigator.clipboard.writeText(content);by('delivery').textContent='回单已复制，请粘贴发送给派活人。'}
+  catch{by('message').focus();by('message').select();by('delivery').textContent='长按下面的文字，全选复制后发给派活人。'}
   if(by('file').files[0])by('delivery').textContent+=' 附件请单独发，或随回单文件交回。'
   by('copyArea').scrollIntoView({block:'nearest'})
  }
@@ -176,7 +176,7 @@ const positiveMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stro
 const needHelpMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></svg>'
 export const ticketMarkup='<div class="ticketRoot"><div class="ticketBrand"><b>'+ticketMark+'工作回单</b><span id="number"></span></div><p id="loading">正在打开工作内容…</p><div id="studio" hidden><section class="ticketCard"><div class="ticketBand"><b id="kind"></b><span id="when"></span></div><h1 id="title"></h1><p id="brief"></p><p id="correction" hidden></p></section>'+
  '<form id="ticketForm" class="ticketContent" hidden><div class="ticketSwitch" role="group" aria-label="回复方式"><button type="button" id="ready">'+positiveMark+'交结果</button><button type="button" id="problem">'+needHelpMark+'遇到困难</button></div><div id="fields"></div><label>图片或文件（选填）<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.obj,.dxf,.dwg,.blend,.glb,.fbx,.skp"></label>'+
- '<small class="ticketNote">大文件请另发，并注明文件名。请勿填写无关的个人信息。</small><p id="error" role="alert" hidden></p><button type="submit" id="primary">交回结果</button><small id="offlineNote"></small><div class="ticketMore"><button type="button" id="plain">复制回微信</button><button type="button" id="save">下载回单文件</button></div><div id="copyArea" hidden><p id="delivery" aria-live="polite"></p><textarea aria-label="给派活人的回复" id="message" readonly></textarea></div></form><div id="thanks" hidden tabindex="-1" role="status"></div><div class="ticketEnd">此页只显示这一项工作</div></div></div>'
+ '<small class="ticketNote">大文件请另发，并注明文件名。请勿填写无关的个人信息。</small><p id="error" role="alert" hidden></p><button type="submit" id="primary">交回结果</button><small id="offlineNote"></small><div class="ticketMore"><button type="button" id="plain">复制回复</button><button type="button" id="save">下载回单文件</button></div><div id="copyArea" hidden><p id="delivery" aria-live="polite"></p><textarea aria-label="给派活人的回复" id="message" readonly></textarea></div></form><div id="thanks" hidden tabindex="-1" role="status"></div><div class="ticketEnd">此页只显示这一项工作</div></div></div>'
 export function ticketPage(data=null){
  const packet=JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')
  const csp="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src "+(data?"'none'":"'self'")

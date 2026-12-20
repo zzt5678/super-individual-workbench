@@ -28,9 +28,9 @@ export function service({db,get,models,transport,review=null}){
    return {output,ms:Date.now()-start,chars:prompt.length}
   }catch{throw Error('模型未返回可用结果，未自动切换服务。')}
  }
- const work=async(scope,kind,c,scheduled=false,on=today())=>{
+ const work=async(scope,kind,c,scheduled=false,on=today(),authorityDay=on)=>{
   ensure(!lock.has(scope),'该空间有请求正在运行，请勿重复提交')
-  const s=get(scope);ensure(c.rev===s.rev,'数据已更新，重新载入后再试')
+  const s=get(scope,on);ensure(c.rev===s.rev,'数据已更新，重新载入后再试')
   const m=byId(models,c.provider),meta=modelInfo(m)
   const id='i'+randomUUID(),r=s.practice
   ensure(c.confirm===true,'需逐次确认发送范围')
@@ -45,7 +45,7 @@ export function service({db,get,models,transport,review=null}){
    }else if(kind==='run'){
     const j=byId(s.jobs,c.job)
     ensure(!byId(s.projects,j.project).closed&&j.status!=='已采纳','只允许处理在做的任务')
-    P.canRun(s,j.packet,meta.key,on)
+    P.canRun(s,j.packet,meta.key,authorityDay)
     const prompt=instructions(j.packet)
     validatePlan(prompt,c.preview)
     const result=await invoke(m,prompt),x=j.packet.skill
@@ -88,7 +88,9 @@ export function service({db,get,models,transport,review=null}){
    throw error
   }finally{lock.delete(scope)}
  }
- const due=async(on=today(),hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',hour:'2-digit',hourCycle:'h23'}).format(new Date())))=>{
+ const due=async(on,hour)=>{
+  const now=new Date()
+  on??=today(now);hour??=now.getHours()
   if(!pinned||hour<review.hour||lock.has('private'))return false
   const s=get('private')
   if(s.practice.lastCheck>=on||!P.digestPlan(s,0,pinned.key))return false

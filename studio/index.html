@@ -1510,7 +1510,7 @@ function showcaseGuide(){
  b('查看项目和交付案例','nav:1','hit','folder-kanban')+
  b('查看团队工作','nav:3','hit','users-round')+
  b('试算专业技能','slLibrary','hit','sparkles')+
- hint('演示不连接真实微信、客户系统或外部 AI。可试用预置数据和本地功能。')+
+ hint('演示不连接聊天账号、客户系统或外部 AI。可试用预置数据和本地功能。')+
  toolsBar(b('恢复初始演示','demoReset','plain','refresh-cw')))
 }
 function showcaseReset(){
@@ -1559,7 +1559,7 @@ const demoExamples={
   blocked:{result:'旧版图只剩截图，尺寸标注不完整。',next:'请主案补一份带原尺寸的平面图，再核对通道。'}
  },
  asset_a9:{
-  normal:{name:'弧形沙发组合 v03',result:'保留分段弧度和布料参数。复用前先核对转角净宽，布料颜色以实际样板为准。',proof:'梧桐公馆交付目录 / 客厅 / 沙发组合 v03.blend'},
+  normal:{name:'弧形沙发组合 v03',result:'保留分段弧度和布料参数。复用前先核对转角净宽，布料颜色以实际样板为准。',proof:'弧线公寓交付目录 / 客厅 / 沙发组合 v03.blend'},
   blocked:{result:'找到了渲染图，没法确认配套模型是哪一版。',next:'请主案确认交付清单中的模型编号。'}
  },
  note_sample_revision:{
@@ -1679,7 +1679,7 @@ const Owner=(()=>{
     const title=body.length>100?body.slice(0,99)+'…':body
     s.tasks.unshift({id,title,owner,project:pid,state:'待接单',assigned:d,description:body,finished:'',evidence:'',appt:'',due,
      logs:[{on:d,body,state:'待接单',owner,due,appt:'',action:'capture'}]})
-    who=owner;doc=id;msg=person?'已记到'+person.name+'名下，未发微信':'已加入我的待办'
+    who=owner;doc=id;msg=person?'已记到'+person.name+'名下，消息尚未发送':'已加入我的待办'
    }else{
     if(pid)s.notes.unshift({id,project:pid,body,source:'随手记',created:d})
     panel.jots.unshift({id,project:pid,body,on:d,closed:''})
@@ -1759,7 +1759,7 @@ const Dispatch=(()=>{
  const specs={
   feedback:{label:'核实反馈',icon:'notebook-pen',cue:'沟通后，把实际情况和准备怎么处理告诉我。',fields:[['result','实际情况','对方遇到了什么？核实后有什么不同？'],['next','处理结果或下一步','已经解决了什么，还有什么要跟进？'],['proof','依据或原话','例如回访日期、单号或脱敏原话。',true]]},
   improve:{label:'改进流程',icon:'refresh-cw',cue:'找出容易返工的一步，给一个下次能直接照做的办法。',fields:[['issue','哪里最费事','说一个实际遇到的例子。'],['result','你建议下次怎么做','具体到哪个环节、谁做什么、如何检查。'],['edge','哪些情况不要照搬','反例、限制，或需要补充的条件。',true]]},
-  asset:{label:'整理资料',icon:'layers',cue:'请整理最终版本，说明能复用什么、文件在哪里。',fields:[['name','资料名称和版本','例如接待区长桌模型 v03'],['result','用途和限制','适用场景、可复用部分和需要重新核对的地方。'],['proof','文件位置或交付方式','共享盘位置、交付编号，或说明文件会另发微信。',true]]},
+  asset:{label:'整理资料',icon:'layers',cue:'请整理最终版本，说明能复用什么、文件在哪里。',fields:[['name','资料名称和版本','例如接待区长桌模型 v03'],['result','用途和限制','适用场景、可复用部分和需要重新核对的地方。'],['proof','文件位置或交付方式','共享盘位置、交付编号，或说明文件会单独发送。',true]]},
   task:{label:'交付工作',icon:'clipboard-check',cue:'完成后请把结果发我，遇到困难也可以直接说明。',fields:[['result','做完了什么','写下实际结果，例如约好的日期或交付版本。'],['proof','交付依据','文件名、编号或需要再核对的内容。',true]]}
  }
  const blocked=[['result','现在卡在哪里','说明原因和当前进展。'],['next','需要什么帮助','需要谁配合或老板决定什么。',true]]
@@ -1850,7 +1850,7 @@ const Dispatch=(()=>{
  function broadcast(s,x,url=''){
   const personName=x.owner==='self'?'':get(s.people,x.owner).name+'，'
   const due=Number(x.due.slice(5,7))+'月'+Number(x.due.slice(8))+'日'
-  const footer=url?'请打开填写页交回，遇到困难直接在里面说。\n'+url:'可以用配套的填写页，也可以直接在微信按下面几项回我。'
+  const footer=url?'请打开填写页交回，遇到困难直接在里面说。\n'+url:'可以用配套的填写页，也可以按下面几项直接回复我。'
   const short=x.kind==='task'&&x.title===x.body,subject=short?cleanRequest(s,x,x.body):x.title
   const line=short?personName+(/^(请|麻烦)/.test(subject)?'':'麻烦你')+subject+'，最晚'+due+'交给我。':personName+'麻烦帮我处理一下「'+x.title+'」，最晚'+due+'回复。'
   return [line,x.title===x.body?'':x.body,x.correct?'这次请补充：'+x.correct:'',footer,...(url?[]:['【回单 '+code(x)+'】',...fields(x.kind,false).map(a=>a[1]+(a[3]?'（选填）':'')+'：')])].filter(Boolean).join('\n')
@@ -2394,7 +2394,7 @@ function operateTicket(seed,root=document,preview=null){
  const rpc=async(path,body={})=>{
   let r
   try{r=await fetch('/'+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Receipt':token},body:JSON.stringify(body)})}
-  catch{throw Error('网络没有连接上。内容还在，请重试或复制回微信。')}
+  catch{throw Error('网络没有连接上。内容还在，请重试或复制回复单独发送。')}
   const data=await r.json()
   if(!r.ok)throw Error(data.error||'提交没有完成，请联系派活人。')
   return data
@@ -2411,8 +2411,8 @@ function operateTicket(seed,root=document,preview=null){
    item.append(el);list.append(item)
   }
   fields.scan(list)
-  by('primary').textContent=seed&&!preview?'复制回单，发回微信':issue?'提交困难说明':'交回结果'
-  by('offlineNote').textContent=preview?'本页模拟员工填写，仅在这次体验中交回。':seed?'此页面离线使用。复制后请粘贴到微信，或将下载的回单文件交回。没有自动发送。':'只会交回这项工作的内容。提交后由派活人核实。'
+  by('primary').textContent=seed&&!preview?'复制回单':issue?'提交困难说明':'交回结果'
+  by('offlineNote').textContent=preview?'本页模拟员工填写，仅在这次体验中交回。':seed?'此页面离线使用。复制后请粘贴给派活人，或将下载的回单文件交回。没有自动发送。':'只会交回这项工作的内容。提交后由派活人核实。'
   error('')
  }
  function collect(){
@@ -2428,8 +2428,8 @@ function operateTicket(seed,root=document,preview=null){
   const r=collect(),content=['【回单 '+card.code+'】',issue?'遇到困难':'已交回',...questions().map(([k,l])=>r.answers[k]?l+'：'+r.answers[k]:'')].filter(Boolean).join('\n')
   by('message').value=content
   by('copyArea').hidden=false
-  try{await navigator.clipboard.writeText(content);by('delivery').textContent='回单已复制。请打开微信粘贴发送。'}
-  catch{by('message').focus();by('message').select();by('delivery').textContent='长按下面的文字，全选复制后发回微信。'}
+  try{await navigator.clipboard.writeText(content);by('delivery').textContent='回单已复制，请粘贴发送给派活人。'}
+  catch{by('message').focus();by('message').select();by('delivery').textContent='长按下面的文字，全选复制后发给派活人。'}
   if(by('file').files[0])by('delivery').textContent+=' 附件请单独发，或随回单文件交回。'
   by('copyArea').scrollIntoView({block:'nearest'})
  }
@@ -2560,7 +2560,7 @@ const positiveMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stro
 const needHelpMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></svg>'
 const ticketMarkup='<div class="ticketRoot"><div class="ticketBrand"><b>'+ticketMark+'工作回单</b><span id="number"></span></div><p id="loading">正在打开工作内容…</p><div id="studio" hidden><section class="ticketCard"><div class="ticketBand"><b id="kind"></b><span id="when"></span></div><h1 id="title"></h1><p id="brief"></p><p id="correction" hidden></p></section>'+
  '<form id="ticketForm" class="ticketContent" hidden><div class="ticketSwitch" role="group" aria-label="回复方式"><button type="button" id="ready">'+positiveMark+'交结果</button><button type="button" id="problem">'+needHelpMark+'遇到困难</button></div><div id="fields"></div><label>图片或文件（选填）<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.obj,.dxf,.dwg,.blend,.glb,.fbx,.skp"></label>'+
- '<small class="ticketNote">大文件请另发，并注明文件名。请勿填写无关的个人信息。</small><p id="error" role="alert" hidden></p><button type="submit" id="primary">交回结果</button><small id="offlineNote"></small><div class="ticketMore"><button type="button" id="plain">复制回微信</button><button type="button" id="save">下载回单文件</button></div><div id="copyArea" hidden><p id="delivery" aria-live="polite"></p><textarea aria-label="给派活人的回复" id="message" readonly></textarea></div></form><div id="thanks" hidden tabindex="-1" role="status"></div><div class="ticketEnd">此页只显示这一项工作</div></div></div>'
+ '<small class="ticketNote">大文件请另发，并注明文件名。请勿填写无关的个人信息。</small><p id="error" role="alert" hidden></p><button type="submit" id="primary">交回结果</button><small id="offlineNote"></small><div class="ticketMore"><button type="button" id="plain">复制回复</button><button type="button" id="save">下载回单文件</button></div><div id="copyArea" hidden><p id="delivery" aria-live="polite"></p><textarea aria-label="给派活人的回复" id="message" readonly></textarea></div></form><div id="thanks" hidden tabindex="-1" role="status"></div><div class="ticketEnd">此页只显示这一项工作</div></div></div>'
 function ticketPage(data=null){
  const packet=JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')
  const csp="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src "+(data?"'none'":"'self'")
@@ -2710,7 +2710,7 @@ const Practice=(()=>{
   const built=[
    ['dining','', '餐桌落位与开柜冲突核对','设计方案','餐区净距','餐区净距、餐桌落位、开柜冲突、拉椅空间、餐厅复尺','只看配色、灯光、风格灵感','对餐桌、座椅与相邻柜门沿同一方向的重叠使用做初筛。','不从图片猜尺寸。柜门和椅子不同向或不会同时占用时，另画轨迹，不直接相减。','以实测桌边到柜面距离为基准，区分收椅、就座、开柜三种状态。分清就座投影和柜门开启投影，只有二者同时占用同一条通道时才求剩余净距。若冲突，分别比较移桌和更换开启方式对使用的影响。','列出已核实输入、缺项和与本项目约定值的差额。标明要在图纸或现场复核的点。','只看桌椅静态尺寸会漏掉柜门开启冲突。','p3','餐厅复尺单 A17 · 虚构','初稿只画收椅状态，开柜后椅背挡住通道。','现场重新放样后改为移门，业主确认使用方式。'],
    ['scale','', '跨项目模型导入尺度复核','Blender 建模','模型尺度','模型导入、导入比例、尺度、导入尺寸、复用家具','材质配色、仅做渲染','将旧模型导入当前项目，需要核对建模尺度。','没有核准实物尺寸时不要把旧项目尺寸当标准。单轴一致不能推断所有方向都正确。','先把实物和导入后的包围盒统一到毫米，再比较对应轴。单独记录轴向、父级缩放和引用方式。先查单位设置，再在副本中处理变换，保留原始资产。','写明核准尺寸、导入结果、误差和容差。核对贴图路径与另外两轴。','预览看起来正常，导入后尺寸仍可能错。','p5','家具复核表 M03 · 虚构','旧模型按错误单位读取，比例异常。','在副本中重导并比对实物和三轴记录。'],
-   ['garden','p0','西山庭院的坐姿借景','效果图','专业判断','庭院借景、庭院视线、坐姿、窗景','卧室、夜景、隐私遮挡','西山庭院客餐厅需要从常坐位置看见主树。','仅限本案。没有窗台和坐姿视点资料时不要凭空确定家具高度。','分别从入口和常坐位置检查窗框、树冠与家具遮挡。对比低靠背、调整摆位两种方案，标明谁的视线改善、谁的通行或私密性受影响。','保留同视角对照，注明现场复核点，不能只给站立视角。','业主关注坐下时能否看到庭院。','p0','客户会审纪要 W02 · 虚构','站立视角好看，坐下主树被挡。','主案保留两组视点，现场复核待完成。']
+   ['garden','p0','光影庭院的坐姿借景','效果图','专业判断','庭院借景、庭院视线、坐姿、窗景','卧室、夜景、隐私遮挡','光影庭院客餐厅需要从常坐位置看见主树。','仅限本案。没有窗台和坐姿视点资料时不要凭空确定家具高度。','分别从入口和常坐位置检查窗框、树冠与家具遮挡。对比低靠背、调整摆位两种方案，标明谁的视线改善、谁的通行或私密性受影响。','保留同视角对照，注明现场复核点，不能只给站立视角。','业主关注坐下时能否看到庭院。','p0','客户会审纪要 W02 · 虚构','站立视角好看，坐下主树被挡。','主案保留两组视点，现场复核待完成。']
   ]
   for(const [id,project,title,purpose,tool,match,exclude,trigger,guard,method,verify,reason,pid,locator,before,final]of built){
    if(!s.projects.some(a=>a.id===pid))continue
@@ -3118,7 +3118,17 @@ const phases=['需求沟通','概念设计','设计深化','施工落地','软�
 const statuses=['待接单','进行中','待验收','已完成','受阻']
 const modes=['内部复用','仅供参考','禁止复用']
 const shift=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+// A day is a calendar label. Date arithmetic above stays independent of DST.
+function today(now=new Date(),zone){
+ if(typeof zone==='string'&&zone.length<=80&&/^[A-Za-z][A-Za-z0-9_.+\/-]*$/.test(zone)){
+  try{
+   const parts=new Intl.DateTimeFormat('en-US',{timeZone:zone,calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now)
+   const byType=Object.fromEntries(parts.map(({type,value})=>[type,value]))
+   return [byType.year.padStart(4,'0'),byType.month,byType.day].join('-')
+  }catch(e){if(!(e instanceof RangeError))throw e}
+ }
+ return [String(now.getFullYear()).padStart(4,'0'),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+}
 const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&shift(d,0)===d
 const in30=(date,day)=>isDate(date)&&date>=shift(day,-29)&&date<=day
 function ensure(ok,text){if(!ok)throw Error(text)}
@@ -3134,12 +3144,12 @@ function demoData(d){
  ['林知夏','知夏 Lin','主案设计师'],['陈屿','陈屿·深化','深化设计师'],['沈禾','小禾','软装设计师'],['周然','阿然','工程管家'],['许宁','Ning','视觉设计师']
  ].map(([name,nick,role],i)=>({id:'u'+i,name,nick,role,wx:'demo/staff'+i,groups:['设计所 · 全员'],added:date(-54)}))
  s.projects=[
- ['西山庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
- ['望京公寓','施工落地','平层住宅',218,'温暖极简',1,'餐厨联通，减少吊顶压低感。定制木作与机电先核对尺寸。','烟熏橡木、米色石材、漫射光','木作收口与地板复验'],
- ['北新桥书宅','概念设计','旧宅改造',156,'自然中古',2,'两人常住，保留旧梁。沿窗布置餐桌与阅读位置，避免深色压暗北侧空间。','旧木梁、亚麻、长桌','首轮空间提案'],
- ['槐荫里','已交付','庭院住宅',320,'当代东方',3,'借景入室，以低家具保留庭院焦点。深色格栅集中在一面墙。','深木、米白织物、庭院借景','',-45],
- ['云栖茶室','已交付','茶室改造',92,'东方留白',4,'用半透隔扇处理私密和采光。保留侧窗坐席，弱化顶部照明。','白橡、和纸、柔光','',-98],
- ['梧桐公馆','已交付','平层住宅',246,'自然中古',5,'复古色彩只放在一件主要家具上，保持背景低饱和。','苔绿、黄铜、胡桃木','',-182]
+ ['光影庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
+ ['原木公寓','施工落地','平层住宅',218,'温暖极简',1,'餐厨联通，减少吊顶压低感。定制木作与机电先核对尺寸。','烟熏橡木、米色石材、漫射光','木作收口与地板复验'],
+ ['书墙小宅','概念设计','旧宅改造',156,'自然中古',2,'两人常住，保留旧梁。沿窗布置餐桌与阅读位置，避免深色压暗北侧空间。','旧木梁、亚麻、长桌','首轮空间提案'],
+ ['借景小院','已交付','庭院住宅',320,'当代东方',3,'借景入室，以低家具保留庭院焦点。深色格栅集中在一面墙。','深木、米白织物、庭院借景','',-45],
+ ['柔光茶室','已交付','茶室改造',92,'东方留白',4,'用半透隔扇处理私密和采光。保留侧窗坐席，弱化顶部照明。','白橡、和纸、柔光','',-98],
+ ['弧线公寓','已交付','平层住宅',246,'自然中古',5,'复古色彩只放在一件主要家具上，保持背景低饱和。','苔绿、黄铜、胡桃木','',-182]
  ].map(([name,phase,type,size,style,art,brief,palette,next,end],i)=>({id:'p'+i,name,phase,type,size,style,art,brief,palette,next,owner:'u'+[0,3,0,0,1,2][i],closed:end?date(end):'',refs:[],created:date(end?end-100:-[41,88,9][i]),updated:date(end||0)}))
  const add=(i,title,kind,room,ver,rights,body,avoid,path='',file='',cover=null)=>{
   s.assets.push({id:'a'+s.assets.length,project:'p'+i,title,kind,room,ver,rights,body,avoid,path,file,art:cover??i,created:s.projects[i].closed||date(-1),prev:''})
@@ -3149,12 +3159,12 @@ function demoData(d){
  add(3,'餐桌与椅位平面','设计图','餐厅','04',modes[0],'六人位餐桌和椅位关系，图形单位为毫米。可参考桌椅布局。','示意图不含现场尺寸，不可作为施工图。','', 'dining.dxf',2)
  add(3,'庭院客厅定稿','效果图','客厅','05',modes[1],'沙发与窗外树冠形成前后两层。午后侧光压低室内亮度。','仅供所内查看。不能带出原图。')
  add(4,'借柔光分隔空间','风格笔记','茶室','01',modes[0],'半透隔扇分区，保留坐席后侧的光。先定光线方向，再排灯。','对隔音和夜间隐私有明确要求时，另设封闭隔断。')
- add(4,'茶室隔扇节点','设计图','茶室','07',modes[2],'客户专属节点，只能在原项目内查阅。','不得跨项目使用。','示例目录 / 云栖茶室 / 节点_v07.dwg')
+ add(4,'茶室隔扇节点','设计图','茶室','07',modes[2],'客户专属节点，只能在原项目内查阅。','不得跨项目使用。','示例目录 / 柔光茶室 / 节点_v07.dwg')
  add(4,'白橡与亚麻样板','材料','茶室','03',modes[0],'白橡细直纹与自然色亚麻搭配，保留布料肌理。','色号请以同批次实物样为准。')
  add(5,'中古色彩的主次','风格笔记','客厅','03',modes[0],'大面积低饱和暖白，苔绿只留给沙发，铜制灯具小面积点缀。','已有多件彩色家具时，先降低背景对比。')
  add(5,'客厅软装定稿','效果图','客厅','06',modes[0],'圆几与弧形沙发相互呼应，落地灯向阅读侧倾斜。','需实测阳光和屏幕反光。')
  add(5,'弧形沙发组合','模型','客厅','02',modes[0],'Blender 资产路径示例。应核对单位、依赖、贴图和授权。','当前样例未附 .blend 原件。','示例目录 / 公馆 / sofa_v02.blend')
- add(0,'西山客厅概念稿','效果图','客厅','02',modes[2],'本项目内部讨论版，等复尺后校正。','审批前不跨项目使用。')
+ add(0,'光影客厅概念稿','效果图','客厅','02',modes[2],'本项目内部讨论版，等复尺后校正。','审批前不跨项目使用。')
  add(1,'餐厅吊灯高度','风格笔记','餐厅','01',modes[0],'灯光集中在桌面，避免视线高度出现直射光。','需要实际试灯。')
  for(const item of s.assets)if(['风格笔记','材料'].includes(item.kind))item.colors={
   p3:['#eee5d3','#b6a087','#52372c','#a25430','#424732'],p4:['#f2e7d7','#d7b78e','#b48c64','#865735','#645940'],p5:['#e8dbc6','#a7815b','#604132','#545733','#bf853d'],p1:['#e8dfd0','#caaf90','#967552','#48382c']
@@ -3168,7 +3178,7 @@ function demoData(d){
  addTask(0,0,'确认餐厅复尺时间','待接单',0,0,'业主只提议周三，施工方还没确认。请先核实并留下下一步。')
  addTask(1,3,'地板进场前复验','受阻',-3,-1,'现场基层还没干，周然尚未交复验结果。')
  addTask(0,1,'复核餐厅平面图 v03','待验收',-2,0,'请对照现场记录检查拉椅空间。','陈屿交了第 3 版平面图，请确认长桌两侧各 3 个座位的排布。')
- addTask(2,4,'准备首轮材质意向板','进行中',0,2,'参考梧桐公馆，突出木梁和亚麻。')
+ addTask(2,4,'准备首轮材质意向板','进行中',0,2,'参考弧线公寓，突出木梁和亚麻。')
  addTask(1,2,'核对石材增项报价','进行中',0,1,'分列开孔和磨边费用，保留报价版本。')
  addTask(0,2,'补齐餐椅面料样卡','待接单',0,null,'核对供应商样卡，收齐后请主案确认。')
  addTask(2,0,'完成书墙初稿','进行中',-3,1,'整理可选方案，排除遮挡自然光的做法。')
@@ -3693,7 +3703,7 @@ function dueReviews(){
 const reviewOptIn=()=>reviewSchedule?tick('scheduledFor','另允许定期发送给 '+modelLabel(reviewSchedule.modelKey)+' / '+reviewSchedule.host+'，可能产生费用',reviewSchedule.modelKey):''
 function reviewSettings(){
  const configured=models.filter(m=>m.revision)
- openBox('AI 复盘设置',row('当前',reviewSchedule?'每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.host+' / '+modelLabel(reviewSchedule.modelKey):reviewBlocked?'配置未通过校验，定期复盘已关闭':'当前空间未开启')+
+ openBox('AI 复盘设置',row('当前',reviewSchedule?'按工作站时间每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.host+' / '+modelLabel(reviewSchedule.modelKey):reviewBlocked?'配置未通过校验，定期复盘已关闭':'当前空间未开启')+
  (repo().lastCheck?row('上次处理尝试',repo().lastCheck+' · 成败请看复盘结果'):'')+
  hint('仅在服务运行且配置明确授权时，检查“我的设计所”中核实过、单独授权给指定模型的材料。每日最多一组 6 条。没有材料时不会调用。')+
  row('人工确认点','复盘可建议删除、补充或不改。需要主案检查候选，做同题验证，再单独授权。不能自动发布。')+
@@ -3861,7 +3871,7 @@ function reviewPage(){
  return '<div class="split"><div>'+bar('模型对照',b('选择技能','skTab:0','link','arrow-right'))+
  hint('同一题的输出会随机排序。先按事先写下的验收标准评分，提交后再看哪个版本赢。')+
  (r.exams.map(ex=>b(cut(ex.goal,55)+' · '+(ex.grade?'已揭晓':'待评分'),'skJudge:'+ex.id,'hit','activity')).join('')||blank('暂无实测结果。打开技能详情开始验证。'))+
- bar('复盘队列',b('配置说明','skSchedule','link','settings'))+hint(reviewSchedule?'每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.model+' · '+P.batches(s,reviewSchedule.modelKey).length+' 组可定期处理':reviewBlocked?'定期复盘已暂停，请检查授权和模型版本。':'未开启定期复盘。可在工作站版手动预览单次请求。')+
+ bar('复盘队列',b('配置说明','skSchedule','link','settings'))+hint(reviewSchedule?'按工作站时间每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.model+' · '+P.batches(s,reviewSchedule.modelKey).length+' 组可定期处理':reviewBlocked?'定期复盘已暂停，请检查授权和模型版本。':'未开启定期复盘。可在工作站版手动预览单次请求。')+
  (batches.map((g,i)=>'<div class="batch">'+row(g.project?p(g.project).name:'公司通用',(g.v?.title||g.purpose)+' · '+g.refs.length+' 条材料')+b('核对复盘输入','skDigest:'+i,'link','eye')+'</div>').join('')||hint('没有获准且未处理的材料。'))+
  (pending.length?b(pending.length+' 条材料待人工核实','skTab:1','link','circle-alert'):'')+'</div><div>'+
  bar('复盘结果')+(r.reviews.map(x=>row(x.on+' · '+x.mode,x.msg+' / '+x.refs.length+' 条依据')).join('')||hint('模型可以建议增补、删减或暂不修改，不能发布。'))+
@@ -3983,7 +3993,7 @@ async function practiceAction(kind,a,z){
     row('转交的进行中项目',projects.map(p=>p.name).join('、')||'无')+
     row('转交的未完成任务',tasks.map(t=>t.title+' · '+t.state).join('\n')||'无')+
     row('保留在公司的记录',materials.length+' 条个人反馈与案例。已完成任务、原稿、技能、验证和历史版本全部保留。')+
-    select('接手人','next',listU().filter(([k])=>k!==id),'self')+hint('旧填写页会失效。交给在岗员工时需转发新单，选主理人时未完的独立分派会回到待分派。不会改变微信或文件服务权限。'))+
+    select('接手人','next',listU().filter(([k])=>k!==id),'self')+hint('旧填写页会失效。交给在岗员工时需转发新单，选主理人时未完的独立分派会回到待分派。不会改变聊天工具或文件服务的权限。'))+
     tick('confirm','我已核对以上范围','yes',false,true),'skTransfer:'+id,a.left?'确认恢复':'确认交接并归档');break
   }
   case 'skTab':skNav(+a);break
@@ -4451,7 +4461,7 @@ function crewTabs(inbox=false){
 function teamView(){
  const active=ownerPeople(),all=D.state(s).work
  const open=activeTasks().filter(otherPerson).length+all.filter(x=>!x.task&&D.live(x)).length
- const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'添加员工后，就能把工作整理成微信消息派给对方。'
+ const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'添加员工后，就能把工作整理成消息发给对方。'
  return '<div class="crewHead">'+head('员工',b('从员工群导入','import','plain','users-round')+b('添加员工','staffNew','plain','user-plus')+b('派活','txNew','mainBtn crewGlobal','plus'),group)+crewTabs()+'</div>'+
  '<div class="teamView"><aside class="directory"><div class="crewSearch">'+ic('search')+'<input id="crewQuery" aria-label="查找员工" placeholder="搜姓名、项目或工作" type="search" value="'+h(crewSearch)+'"></div><div id="rosterTabs">'+teamFilters()+'</div><div class="roster" id="teamRoster">'+rosterRows()+'</div></aside><div id="teamDetail">'+crewDetails()+'</div></div>'
 }
@@ -4508,7 +4518,7 @@ function crewWorkRow(t,i){
  if(t.status==='review'||t.status==='blocked'&&wo)side=b(t.status==='blocked'?'看困难':'看结果',action,'workButton solid','eye')
  else if(!t.finished&&wo&&!D.canReceive(wo,d))side=b('更新填写页','txRenew:'+wo.id,'workButton','refresh-cw')
  else if(!t.finished&&wo)side=b('复制派活','txCopy:'+wo.id,'workButton copyWe','copy')
- else if(!t.finished)side=b(t.status==='ready'?'复制微信派活':t.t?.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',t.status==='ready'?'txText:'+t.id:'txFollow:'+t.id,'workButton copyWe','copy')
+ else if(!t.finished)side=b(t.status==='ready'?'复制派活消息':t.t?.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',t.status==='ready'?'txText:'+t.id:'txFollow:'+t.id,'workButton copyWe','copy')
  else side=ib('查看交付 '+title,action,'arrow-up-right')
  const due=t.finished?fmt(t.finished)+' 完成':t.due?dayName(t.due)+(late?' 已逾期':'到期'):'未约时间'
  return '<article class="workLine" style="--row:'+Math.min(i,5)+'"><button data-act="'+h(action)+'" class="workCore"><span class="workMark '+cls+'">'+ic(t.sub?D.specs[t.kind].icon:t.finished?'check-check':t.status==='blocked'?'circle-alert':t.status==='review'?'clipboard-check':'file-text')+'</span><span><strong>'+h(title)+'</strong><small><b class="'+cls+'">'+h(tag)+'</b>'+h(projectName(t.project))+' · '+h(due)+'</small></span></button><div class="lineRight">'+side+'</div></article>'
@@ -4535,7 +4545,7 @@ function updateCrew(mode){
 }
 function crewProfile(id){
  const a=u(id)
- openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('微信昵称',a.nick):'')+
+ openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('群内昵称',a.nick):'')+
  b('修改姓名与岗位','staffEdit:'+id,'hit','pencil')+b('工作和经验记录','oFullPerson:'+id,'hit','history')+
  b(a.left?'恢复在岗':'离岗与交接','skTransfer:'+id,'hit','users-round'))
 }
@@ -4543,8 +4553,8 @@ function teamReset(){
  crewId='';crewFilter='open';crewGroup='all';crewSearch='';dispatchSearch='';dispatchTab='avail';preferredAssignee=''
 }
 function directMessage(label,content,extra=''){
- openBox(label,'<label>发给员工的微信文字<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
- toolsBar(b('复制微信派活','txCopyDraft','mainBtn','copy'),extra)+hint('可先改字再复制。微信需要你自行粘贴发送。'))
+ openBox(label,'<label>发给员工的消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
+ toolsBar(b('复制派活消息','txCopyDraft','mainBtn','copy'),extra)+hint('可先改字再复制。请自行粘贴发送。'))
 }
 async function clipForOwner(body,success,button){
  const val=String(body||'').trim();ensure(val,'请先写下要发的内容')
@@ -4557,7 +4567,7 @@ async function clipForOwner(body,success,button){
    else notice('文字已选中，请手动复制。')
    return false
   }
-  openBox('长按或全选复制',hint('浏览器未能自动复制，选中下方内容后粘贴到微信。')+'<textarea id="manualCopy" rows="8" readonly>'+h(val)+'</textarea>')
+  openBox('长按或全选复制',hint('浏览器未能自动复制，请选中下方消息，手动复制。')+'<textarea id="manualCopy" rows="8" readonly>'+h(val)+'</textarea>')
   $('manualCopy').focus();$('manualCopy').select();return false
  }
  if(button?.isConnected){
@@ -4579,7 +4589,7 @@ function regularCopy(t){
  if(t.finished||t.owner==='self'||t.state==='待验收')return ''
  const x=D.forTask(s,t.id)
  const forward=t.state==='待接单'
- return x?b('查看填写页','txDetail:'+x.id,'link','file-text'):b(forward?'复制微信派活':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(forward?'txText:':'txFollow:')+t.id,'lineCopy','copy')
+ return x?b('查看填写页','txDetail:'+x.id,'link','file-text'):b(forward?'复制派活消息':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(forward?'txText:':'txFollow:')+t.id,'lineCopy','copy')
 }
 function crewOpen(id,metric='open'){
  if(id){crewId=id;crewGroup=teamMember(id)?.left?'left':'all';crewSearch=''}
@@ -4631,7 +4641,7 @@ function queueBody(r){
  const waiting=dispatchTab==='waiting',reviewing=dispatchTab==='review',park=dispatchTab==='parked',fresh=dispatchTab==='avail'||park
  const arr=r[dispatchTab].filter(x=>matches(dispatchSearch,x.title,x.body,projectName(x.project),x.owner?cardOwner(x.owner):'',x.from||'',typeName(x.kind)))
  const empty={avail:'现在没有堆积的反馈。以后有返工、待核实体验或缺少资料时，会出现在这里。',waiting:'准备好的工作单会留在这里，直到对方交回。',review:'还没收到需要验收的结果。',done:'验收后可在这里回看处理结果。',parked:'没有收起的反馈。',closed:'没有撤回的工作。'}
- const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'员工把回单发到了微信？</span>'+b('粘贴或导入回单','txImport','lineAction','arrow-down-to-line')+'</div>':''
+ const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'员工已经发回消息了？</span>'+b('粘贴或导入回单','txImport','lineAction','arrow-down-to-line')+'</div>':''
  return quick+(arr.length?'<div class="assignRows">'+arr.map((x,i)=>queueRow(x,i,fresh,park)).join('')+'</div>':blank(dispatchSearch?'没找到对应工作。':empty[dispatchTab]))+
  '<details class="finePrint"><summary>这些工作从哪来？</summary>'+hint('待分派包含你记下的反馈、未核实的经验、已验收的返工、新做法和缺文件的可复用资料。发出后不重复列出。可以收起不重要的条目，不删除原记录。')+hint('收到员工回复后由老板确认。提交次数不等于完成，验收后才计入。反馈不会自行变成全公司规则。')+'</details>'
 }
@@ -4670,8 +4680,8 @@ function assignmentForm(source='',taskId='',pref=''){
  (hasTarget?field('发给员工的标题','title',title,'text',120):'')+
  area('发给员工的要求','body',body,1500)+
  '<div class="askSource"><span>'+ic('clipboard-check')+'员工会填什么</span><small id="dispatchFields">'+h(D.specs[purpose].fields.filter(x=>!x[3]).map(x=>x[1]).join('、'))+'</small></div>'+
- hint(intro+(showcase?'生成后可以切换到员工视角，体验交回结果。':'复制后由你在微信里发送。')),
- 'txAssign:'+source+':'+taskId,showcase?'生成派活单':'生成并复制微信派活')
+ hint(intro+(showcase?'生成后可以切换到员工视角，体验交回结果。':'复制后请粘贴到对话中发送。')),
+ 'txAssign:'+source+':'+taskId,showcase?'生成派活单':'生成并复制派活消息')
  $('form').elements.body.placeholder='例如，整理本周收到的客户意见，说明哪些已经解决。'
  $('form').elements.due.min=d
 }
@@ -4692,7 +4702,7 @@ function localReplyLink(info){
 async function sendText(x,button){
  if(!D.canReceive(x,d))return workCard(x.id)
  const info=receiver?.external?await getFieldLink(x):null
- return clipForOwner(D.broadcast(s,x,info?.external?info.url:''),'已复制，去微信粘贴给'+cardOwner(x.owner)+'。',button)
+ return clipForOwner(D.broadcast(s,x,info?.external?info.url:''),'已复制，请粘贴发送给'+cardOwner(x.owner)+'。',button)
 }
 function fileCard(id){
  const x=assignment(id);ensure(D.canReceive(x,d),'填写页已失效，请先更新')
@@ -4706,16 +4716,16 @@ async function sharePanel(x,autocopy=false){
  const message=D.broadcast(s,x,online?info.url:'')
  openBox('交给'+cardOwner(x.owner),'<div class="shareTop">'+memberPhoto(u(x.owner))+'<div><strong>'+h(x.title)+'</strong><small>'+h(fmt(x.due)+'前 · '+typeName(x.kind)+' · '+D.code(x))+'</small></div></div>'+
  (showcase?demoNextStep(x):'')+
- '<label>微信派活消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(message)+'</textarea></label>'+
- toolsBar(b('复制微信派活','txCopyDraft','mainBtn','copy'),b('收回单','txImport:'+x.id,'plain','clipboard-check'))+
- '<div id="clipHint" role="status" class="hint">'+(showcase?'可复制体验文案，不会代发微信。':autocopy?'正在复制…':'复制后到微信粘贴发送。')+'</div>'+
+ '<label>派活消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(message)+'</textarea></label>'+
+ toolsBar(b('复制派活消息','txCopyDraft','mainBtn','copy'),b('收回单','txImport:'+x.id,'plain','clipboard-check'))+
+ '<div id="clipHint" role="status" class="hint">'+(showcase?'可复制体验文案，不会代发消息。':autocopy?'正在复制…':'复制后请粘贴到对话中发送。')+'</div>'+
  (showcase?'':'<div class="shipFile"><strong>'+(online?'员工可打开消息里的专属填写页':'员工在另一台设备？')+'</strong>'+
- hint(online?'本轮提交一次后关闭。请只发给指定员工。':'消息里已附回单格式，员工直接微信回复即可。想用单独网页，就把下面的文件一并发给他。对方在浏览器打开，填完复制回复或下载回单发回。')+
+ hint(online?'本轮提交一次后关闭。请只发给指定员工。':'消息里已附回单格式，员工直接回复消息即可。想用单独网页，就把下面的文件一并发给他。对方在浏览器打开，填完复制回复或下载回单发回。')+
  toolsBar(b('下载员工填写页','txFile:'+x.id,'plain','arrow-down-to-line'),localReplyLink(info))+
- (!online?hint('本机地址不放进微信。用微信文字或回单文件交回后，点「收回单」。'):'')+'</div>')+
+ (!online?hint('消息里不含本机地址。收到文字回复或回单文件后，点「收回单」。'):'')+'</div>')+
  '<details><summary>更换负责人或撤回</summary>'+manageButtons(x)+'</details>','','',true)
  $('changeMessage').dataset.receipt=x.id
- if(autocopy)await clipForOwner(message,'已复制，请在微信粘贴发送。',selClipboard())
+ if(autocopy)await clipForOwner(message,'已复制，请粘贴到对话中发送。',selClipboard())
 }
 const selClipboard=()=>$('form')?.querySelector('[data-act="txCopyDraft"]')
 function manageButtons(x){
@@ -4743,12 +4753,12 @@ function workCard(id){
 }
 function acceptBack(id){
  const x=assignment(id)
- openBox(x.status==='blocked'?'给'+cardOwner(x.owner)+'下一步建议':'退回补充',row('员工原话',D.brief(x))+area('需要补什么，或接下来怎么做','body','',800)+hint('旧回单会保留，只接受新一轮回复。'),'txBack:'+id,'更新并复制微信')
+ openBox(x.status==='blocked'?'给'+cardOwner(x.owner)+'下一步建议':'退回补充',row('员工原话',D.brief(x))+area('需要补什么，或接下来怎么做','body','',800)+hint('旧回单会保留，只接受新一轮回复。'),'txBack:'+id,'更新并复制消息')
 }
 function receiptInbox(id=''){
  const x=id?assignment(id):null
- openBox('收回单',(x?row(cardOwner(x.owner)+' · '+D.code(x),x.title):hint('粘贴微信回复或导入回单。有编号会自动匹配，没有编号也可以直接贴原话。'))+
- area('粘贴微信回复','reply','',10000,false)+
+ openBox('收回单',(x?row(cardOwner(x.owner)+' · '+D.code(x),x.title):hint('粘贴员工回复或导入回单。有编号会自动匹配，没有编号也可以直接贴原话。'))+
+ area('粘贴员工回复','reply','',10000,false)+
  (!x?'<div id="receiptChoice" hidden>'+select('没有回单编号，选一下是哪件事','which',[['','请选择工作'],...bagOfWork().waiting.filter(t=>D.canReceive(t,d)).map(t=>[t.id,cardOwner(t.owner)+' · '+cut(t.title,44)])])+'</div>':'')+
  '<label>或者导入回单文件<input type="file" accept=".json" name="receipt"></label>'+
  (x?b('对方没有按格式回复？直接记下','txManual:'+id,'link','pencil'):'')+
@@ -4795,7 +4805,7 @@ async function readReceipt(v,id){
   const x=assignment(id||v.which)
   return manualReturn(x,D.plain(x,text,d))
  }
- ensure(text.trim(),'请粘贴微信回复，或选择回单文件')
+ ensure(text.trim(),'请粘贴员工回复，或选择回单文件')
  let data=null
  if(text.trimStart().startsWith('{')){try{data=JSON.parse(text)}catch{throw Error('回单不是可识别的格式')}}
  const code=data?.code||text.match(/【回单 ([A-Z0-9-]+)】/)?.[1]
@@ -4861,10 +4871,10 @@ async function txAction(kind,a,z,node){
   const previous=receiptDraft?.id===a&&el.entry_result?receiptDraft.file:null
   return manualReturn(assignment(a),{blocked:z==='blocked',plain:true,answers:{result}},previous||el.binary?.files?.[0]||null)
  }
- case 'txText':case 'txFollow':await clipForOwner(taskMessage(task(),kind==='txFollow'),'已复制，去微信粘贴给'+u(task().owner).name+'。',node);break
+ case 'txText':case 'txFollow':await clipForOwner(taskMessage(task(),kind==='txFollow'),'已复制，请粘贴发送给'+u(task().owner).name+'。',node);break
  case 'txCopy':return sendText(assignment(a),node)
- case 'txCopyDraft':return clipForOwner($('changeMessage').value,'已复制，请在微信粘贴发送。',node)
- case 'txEdit':return directMessage('微信派活',taskMessage(task()),b('让员工填结果','txTask:'+a,'plain','file-text'))
+ case 'txCopyDraft':return clipForOwner($('changeMessage').value,'已复制，请粘贴到对话中发送。',node)
+ case 'txEdit':return directMessage('派活消息',taskMessage(task()),b('让员工填结果','txTask:'+a,'plain','file-text'))
  case 'txAccept':await save({type:'d-accept',id:a});ownerToast('验收通过，已留存结果',b('查看','txDetail:'+a));break
  case 'txBack':return acceptBack(a)
  case 'txTransfer':case 'txClose':case 'txRenew':return turnStatus(kind,a)
@@ -4926,7 +4936,14 @@ function activeShare(){
 function isOpenEditor(){return $('dlg').open&&!activeShare()||document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||$('startStudio')?.elements?.name?.value}
 let doingSync=false
 async function syncWork(force=false){
- if(!served||!s||document.hidden||saving||doingSync||!localSeat&&!token)return
+ if(!s||document.hidden||saving||doingSync)return
+ if(!served){
+  const next=today()
+  if(d===next||isOpenEditor()||document.querySelector('dialog[open]'))return
+  if(reportDate===d||reportDate>next)reportDate=next
+  d=next;draw();return
+ }
+ if(!localSeat&&!token)return
  const rev=s.rev,k=space
  if(!force&&(Date.now()-visibleSync<1200||isOpenEditor()))return
  doingSync=true;visibleSync=Date.now()
@@ -4936,6 +4953,7 @@ async function syncWork(force=false){
   const out=await api('state')
   if(saving||space!==k||s?.rev!==rev||isOpenEditor())return
   const watching=activeShare(),oldRound=watching?assignment(watching).round:null,before=new Set(D.inbox(s,d).review.map(a=>a.id))
+  if(reportDate===d||reportDate>out.day)reportDate=out.day
   s=out.state;d=out.day;receiver=out.receiver;models=out.models;reviewSchedule=out.review;reviewBlocked=out.reviewBlocked;signal=''
   const fresh=D.inbox(s,d).review.filter(x=>!before.has(x.id))
   if(view===8&&fresh.length)dispatchTab='review'
@@ -4956,10 +4974,11 @@ document.addEventListener('change',ev=>{
 window.addEventListener('focus',()=>syncWork())
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWork()})
 window.addEventListener('pageshow',()=>syncWork())
-if(served)setInterval(()=>{
+setInterval(()=>{
  if(!s||document.hidden)return
+ if(!served||d!==today()){syncWork();return}
  const daily=[0,9,10].includes(view)
- if((daily||[1,2,3,8].includes(view)||activeShare())&&(D.state(s).work.some(x=>x.status==='waiting')||d!==today()||daily&&Date.now()-visibleSync>=26000))syncWork()
+ if((daily||[1,2,3,8].includes(view)||activeShare())&&(D.state(s).work.some(x=>x.status==='waiting')||daily&&Date.now()-visibleSync>=26000))syncWork()
 },10000)
 function methodReturns(id){
  const rows=D.state(s).work.filter(x=>x.version===id&&x.status==='done')
@@ -5007,7 +5026,7 @@ function ownerItem(t){
  const key=approve?'clipboard-check':urgent?'circle-alert':'notebook-pen'
  const sub=[p(t.project).name,mine?'':u(t.owner).name,clockLabel(t)].filter(Boolean)
  const dispatch=D.forTask(s,t.id)
- const left=dispatch?b(dispatch.status==='review'?'验收回单':'查看分派','txDetail:'+dispatch.id,'doAccept','clipboard-check'):approve?(t.proof?b('查看交付','oProof:'+t.id,'lineAction','eye'):'')+b('验收通过','oAccept:'+t.id,'doAccept','check')+b('退回修改','oReturn:'+t.id,'quietAction'):mine?b('记下决定','oDone:'+t.id,'lineAction','pencil')+b('明天再看','oLater:'+t.id,'quietAction'):b(t.state==='待接单'?'复制微信派活':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(t.state==='待接单'?'txText:':'txFollow:')+t.id,'lineAction','copy')+b('明天再看','oLater:'+t.id,'quietAction')
+ const left=dispatch?b(dispatch.status==='review'?'验收回单':'查看分派','txDetail:'+dispatch.id,'doAccept','clipboard-check'):approve?(t.proof?b('查看交付','oProof:'+t.id,'lineAction','eye'):'')+b('验收通过','oAccept:'+t.id,'doAccept','check')+b('退回修改','oReturn:'+t.id,'quietAction'):mine?b('记下决定','oDone:'+t.id,'lineAction','pencil')+b('明天再看','oLater:'+t.id,'quietAction'):b(t.state==='待接单'?'复制派活消息':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(t.state==='待接单'?'txText:':'txFollow:')+t.id,'lineAction','copy')+b('明天再看','oLater:'+t.id,'quietAction')
  return '<article class="ownerItem '+color+'"><div class="itemSign">'+ic(key)+'</div><div class="itemMain"><button class="readItem" data-act="taskInfo:'+t.id+'"><span class="statusLine"><b>'+mainStatus(t)+'</b><span>'+h(sub.join(' · '))+'</span></span><strong>'+h(t.title)+'</strong><span class="why">'+h(cut(taskDesc(t),approve?200:132))+'</span>'+ic('chevron-right')+'</button><div class="itemButtons">'+(approve&&t.evidence.length>200?b('查看完整交付','taskInfo:'+t.id,'lineAction','eye'):left)+'</div></div></article>'
 }
 function ownerProjectStrip(){
@@ -5068,7 +5087,7 @@ function captureOne(pid='',person='',memoId=''){
  '<div id="entryDate" hidden>'+field('截止日（可留空）','due','','date',10,false)+'</div></div>'+
  '<p id="entryHint" class="hint">写出人名、项目和日期，会自动帮你填好。也可以只记一句话。</p></div>','oEntry','记下来')
  const el=$('form').elements.body
- el.placeholder=space==='demo'?'例如，陈屿明天把西山庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
+ el.placeholder=space==='demo'?'例如，陈屿明天把光影庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
  refreshEntry();el.focus({preventScroll:true})
 }
 function refreshEntry(){
@@ -5083,9 +5102,9 @@ function refreshEntry(){
  $('entryPicks').hidden=!body.value&&!entryDraft.project&&!entryDraft.owner&&!entryDraft.jot
  $('entryDate').hidden=!owner?.value
  const btn=el.querySelector('[type=submit]')
- btn.textContent=owner?.value?(owner.value==='self'?'加入我的待办':'记下并复制微信派活'):'记下来'
+ btn.textContent=owner?.value?(owner.value==='self'?'加入我的待办':'记下并复制派活消息'):'记下来'
  const unbound=owner?.value&&owner.value!=='self'&&!pj?.value
- if(unbound)btn.textContent='生成并复制微信派活'
+ if(unbound)btn.textContent='生成并复制派活消息'
  const note=unbound?'记为公司事务，'+(due.value?'按上面的日期交回。':'默认明天交回，可改日期。'):!owner?'现在会先收进随手记。也可以从员工页添加同事。':owner.value&&!pj.value?'请选择项目或只做随手记。':owner.value?owner.value==='self'?'保存在你的待办。':'记下后可直接粘贴给'+u(owner.value).name+'，由你发送。':pj.value?'保存在项目动态和随手记，不会派给员工。':'只保存在随手记。选好项目和负责人就可以派活。'
  $('entryHint').textContent=(parsed.issue&&!entryDraft.locks.size?parsed.issue:'')+(body.value||entryDraft.project||entryDraft.owner||!live().length?note:'写出人名、项目和日期，会自动帮你填好。也可以只记一句话。')
 }
@@ -5103,7 +5122,7 @@ function followText(t,sendTask=false){
 }
 async function ownerCopy(id,sendTask){
  const t=byId(s.tasks,id),body=followText(t,sendTask)
- try{await navigator.clipboard.writeText(body);ownerToast('已复制，可以粘贴到微信。没有自动发送。')}catch{openBox('复制给'+u(t.owner).name,hint('长按或选中文字复制，工作台不会代发。')+'<textarea readonly>'+h(body)+'</textarea>');$('form').querySelector('textarea').select()}
+ try{await navigator.clipboard.writeText(body);ownerToast('已复制，请粘贴到对话中发送。')}catch{openBox('复制给'+u(t.owner).name,hint('长按或选中文字复制，工作台不会代发。')+'<textarea readonly>'+h(body)+'</textarea>');$('form').querySelector('textarea').select()}
 }
 function ownerTask(id){
  const t=byId(s.tasks,id),can=!p(t.project).closed,lt=Owner.validLater(s,t)
@@ -5273,7 +5292,7 @@ async function managerSubmit(key,a,v){
     if(view===3)draw()
     const message=taskMessage(byId(s.tasks,item.task))
     directMessage('发给'+u(item.owner).name,message,b('让员工填结果','txTask:'+item.task,'plain','file-text'))
-    return clipForOwner(message,'已复制，去微信粘贴给'+u(item.owner).name+'。',selClipboard())
+    return clipForOwner(message,'已复制，请粘贴发送给'+u(item.owner).name+'。',selClipboard())
    }
    ownerToast(item.msg,b('查看',item.task?'taskInfo:'+item.task:'oList:jots'))
    return
@@ -5300,7 +5319,7 @@ function proofViewer(id){
  (t.state==='待验收'?toolsBar(b('验收通过','oAccept:'+id,'mainBtn','check'),b('退回修改','oReturn:'+id,'plain')):''),'','',true)
 }
 function firstProjectScreen(data){
- return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，西山庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先添加员工',ownerPeople().length?'txNew':'staffNew','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div></div><div class="quietScene">'+slHome()+photo(1)+'</div></div>'
+ return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，光影庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先添加员工',ownerPeople().length?'txNew':'staffNew','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div></div><div class="quietScene">'+slHome()+photo(1)+'</div></div>'
 }
 document.addEventListener('submit',async event=>{
  if(event.target.id!=='startStudio')return
@@ -5359,7 +5378,7 @@ const formSection=(title,icon,markup,summary='')=>'<section class="formSection" 
 const formNote=(text,icon='info')=>'<div class="formNote">'+ic(icon)+'<span>'+h(text)+'</span></div>'
 const formFold=(title,content,icon='settings-2',open=false)=>'<details class="formFold" '+(open?'open':'')+'><summary>'+ic(icon)+'<span>'+h(title)+'</span></summary><div class="foldBody">'+content+'</div></details>'
 const fieldExamples={
- 'oProject.name':'例如，青禾茶室', 'project.name':'例如，青禾茶室','project.size':'如 120','project.style':'例如，自然原木、暖灰色调',
+ 'oProject.name':'例如，格栅茶室', 'project.name':'例如，格栅茶室','project.size':'如 120','project.style':'例如，自然原木、暖灰色调',
  'project.brief':'空间怎么用？有哪些尺寸、动线或现场条件需要保留？','project.palette':'例如，白橡木、亚麻，尽量保留侧窗柔光','project.next':'例如，周五前确认餐区平面',
  'oProject.brief':'例如，保留窗外的树景，一家六口能围桌用餐','staff.name':'填写常用姓名或工作昵称','staff.role':'例如，主案设计师、项目经理',
  'oAsset.body':'例如，柜体颜色以现场签样为准，效果图只用作参考。','oAsset.title':'留空时使用文件名或第一句内容','oAsset.room':'例如，客餐厅','oAsset.avoid':'例如，换项目时需要重新核对尺寸和版权。',
@@ -5368,13 +5387,13 @@ const fieldExamples={
  'oBrief.goal':'例如，复核餐桌和柜门的使用空间，给出两套调整思路。','slComment.fix':'说说实际采用的做法，或遇到的一个具体问题。','slApply.goal':'说说当前项目需要解决的问题。',
  'skQuote.text':'问题：当时发生了什么\n修改：做了哪些调整\n结果：最后采用了哪一版\n反例：什么情况不能照搬',
  'skQuick.fix':'例如，核对出了开柜冲突，但需要补画开启轨迹。','skCreate.title':'例如，柜门与就座空间核对','skCreate.match':'餐桌落位、开柜冲突','skCreate.exclude':'只看配色、风格灵感','skCreate.method':'列出判断的依据、具体步骤和需要复核的条件。','skCreate.trigger':'描述适用的业务场景和必要条件。','skCreate.guard':'说明不能套用的情况，或信息不足时应如何处理。','skCreate.verify':'完成后，用什么依据判断结果是否可用？','skCreate.reason':'根据哪次经历做了哪些调整？',
- 'skPast.name':'例如，春山住宅','skPast.style':'例如，浅木色与自然织物','skPast.summary':'记录这次交付中，团队最值得保留的一条做法。','skRecord.problem':'一句话说明当时要解决的问题。','skRecord.fix':'为什么改？具体改了哪一处？','skRecord.result':'最终用了什么方案，哪些地方还需核实？','skRecord.edge':'例如，门扇和座椅错开时，需要另外核对。','skRecord.locator':'例如，现场复尺单 A17 / 第 3 页',
+ 'skPast.name':'例如，双厅住宅','skPast.style':'例如，浅木色与自然织物','skPast.summary':'记录这次交付中，团队最值得保留的一条做法。','skRecord.problem':'一句话说明当时要解决的问题。','skRecord.fix':'为什么改？具体改了哪一处？','skRecord.result':'最终用了什么方案，哪些地方还需核实？','skRecord.edge':'例如，门扇和座椅错开时，需要另外核对。','skRecord.locator':'例如，现场复尺单 A17 / 第 3 页',
  'asset.path':'只登记位置，不读取外部目录','asset.room':'例如，客厅','asset.title':'例如，双柱胡桃木长桌','asset.body':'写下可以借鉴的设计决定和理由。','asset.avoid':'哪些条件变化后需要重新确认？','asset.colors':'例如 #E1D2B9 #5A473B','asset.ver':'例如 03',
  'answer.answer':'粘贴 AI 的完整回复，保存后仍可核对。','note.body':'例如，客户已确认哑光样板，现场复核时间另约。','skVerify.verified':'填写实际核实人的姓名','skVerify.verifiedResult':'写下已经核实的实际结果。','task.title':'一句话说明这次交付','task.description':'说明要求、参考和完成标准。'
 }
 const visualKind=(title,key)=>{
  if(/^(?:staff|members|groups|skTransfer)$/.test(key)||!key&&/员工|成员|离岗|岗位/.test(title))return 'users-round'
- if(/^(?:txAssign|task|oEntry|txTransfer)$/.test(key)||!key&&/交给|微信派活|发给/.test(title))return 'send'
+ if(/^(?:txAssign|task|oEntry|txTransfer)$/.test(key)||!key&&/交给|派活消息|发给/.test(title))return 'send'
  if(/(?:Feedback|Comment|Quick|Reply)/.test(key)||/反馈|意见/.test(title))return 'notebook-pen'
  if(/^(?:oAsset|asset|link|bundle|unlink)/.test(key)||!key&&/资料|原件|图纸/.test(title))return 'folder-open'
  if(/^(?:project|oProject|skPast|deliver|reopen)$/.test(key)||!key&&/项目/.test(title))return 'folder-kanban'
@@ -5635,7 +5654,7 @@ function formInlineError(message){
  const form=$('form'),kit=form?.studioFields
  if(!kit)return false
  const key=form.dataset.form.split(':')[0]
- const names=/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴微信|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
+ const names=/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
  for(const name of names){
   const el=form.elements.namedItem(name)
   if(el&&el.nodeType===1&&!el.closest('[hidden]')&&kit.feedback(el,message))return true
@@ -5764,9 +5783,17 @@ const stored=()=>{try{return localStorage.getItem(groupKey())}catch{return null}
 const errorText=e=>e.message==='Failed to fetch'?'连接中断，请检查工作站后刷新。':e.message
 function notice(t){clearTimeout(notice.timer);$('toast').textContent=t;$('toast').hidden=false;notice.timer=setTimeout(()=>$('toast').hidden=true,3400)}
 function showError(e){const t=errorText(e);if($('dlg').open){if(formInlineError(t))return;$('alert').textContent=t;$('alert').hidden=false;$('alert').scrollIntoView({block:'nearest'})}else notice(t)}
+// Re-read the system zone for every request, including after travel or a clock change.
+function deviceZoneHeaders(){
+ try{
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
+  if(zone&&zone.length<=80&&/^[A-Za-z][A-Za-z0-9_.+\/-]*$/.test(zone))return {'X-Studio-Time-Zone':zone}
+ }catch{}
+ return {}
+}
 async function api(path,payload,file=false){
  if(showcase)throw Error('客户体验版只在本页运行。')
- const r=await fetch('/api/v1/'+path,{method:payload?'POST':'GET',headers:{...(localSeat?{'X-Studio-Local':'owner-ui'}:{Authorization:'Bearer '+token}),'X-Studio-Space':space,...(payload?{'Content-Type':file?'application/octet-stream':'application/json'}:{})},body:payload?file?payload:JSON.stringify(payload):undefined,cache:'no-store'})
+ const r=await fetch('/api/v1/'+path,{method:payload?'POST':'GET',headers:{...(localSeat?{'X-Studio-Local':'owner-ui'}:{Authorization:'Bearer '+token}),'X-Studio-Space':space,...(file?{}:deviceZoneHeaders()),...(payload?{'Content-Type':file?'application/octet-stream':'application/json'}:{})},body:payload?file?payload:JSON.stringify(payload):undefined,cache:'no-store'})
  if(!r.ok)throw Error((await r.json()).error||'请求未完成')
  return !payload&&file?r.blob():r.json()
 }
@@ -6030,7 +6057,7 @@ function reportPage(){
  const dt=reportDate,rows=D.ledger(s).tasks.map(t=>{let l=t.logs.find(l=>l.on<=dt);return l?{...t,...l,finished:l.state==='已完成'?l.on:'',appt:l.appt||'',mark:l.on}:null}).filter(Boolean)
  const changed=rows.filter(t=>t.mark===dt),open=rows.filter(t=>!t.finished)
  return head('工作简报','<input id="reportDay" type="date" aria-label="简报日期" max="'+d+'" value="'+dt+'">'+b('回到今天','dayNow','plain'),dt+'　·　'+changed.length+' 件有进展，'+open.length+' 件未完成')+
- hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部微信或现场进展。')+
+ hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部聊天记录或现场进展。')+
  '<div class="split"><div>'+bar('当天有变化')+taskList(changed)+bar('现场与会议')+(s.notes.filter(v=>v.created===dt).map(n=>row(p(n.project).name,n.body)).join('')||hint('当天没有补记。'))+'</div><div>'+bar('当日仍未完成')+taskList(sorted(open))+'</div></div>'
 }
 function staffPage(){
@@ -6056,7 +6083,7 @@ function personInfo(id,tab='0'){
  const a=u(id),st=stats(D.ledger(s),id,d)
  const arr=[st.open,st.today,st.all,st.done,st.late,st.review]
  openBox('员工详情','<div class="line">'+
- '<div class="identity">'+initials(a)+'<div><h3>'+h(a.name)+'</h3><small>'+h(a.role)+(a.nick?' · 微信昵称 '+h(a.nick):'')+'</small></div></div><div class="tools">'+ib('修改姓名与岗位','staffEdit:'+a.id,'pencil')+(a.left?'':b('派活','assign:'+id,'mainBtn','plus'))+'</div></div>'+
+ '<div class="identity">'+initials(a)+'<div><h3>'+h(a.name)+'</h3><small>'+h(a.role)+(a.nick?' · 群内昵称 '+h(a.nick):'')+'</small></div></div><div class="tools">'+ib('修改姓名与岗位','staffEdit:'+a.id,'pencil')+(a.left?'':b('派活','assign:'+id,'mainBtn','plus'))+'</div></div>'+
  hint(a.groups.length?'来自 '+a.groups.join('、'):'手动添加')+b(a.left?'恢复在岗':'离岗与经验交接','skTransfer:'+id,'link','history')+bar('近 30 天的交付记录')+hint(shift(d,-29)+' 至 '+d)+
  '<div class="statGrid">'+[['新交代',st.month.length],['已完成',st.done.length],['按期 / 有期限',st.dated.length?st.ontime.length+' / '+st.dated.length:'无样本'],['当前受阻',st.blocked.length]].map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
  hint('未完和逾期包含跨月任务。收到材料待验收的事项仍记未完。')+
@@ -6065,7 +6092,7 @@ function personInfo(id,tab='0'){
 function staffForm(a){
  const avatar='<span class="avatarSample" aria-hidden="true">'+ic('user-plus')+'<span class="avatarLetter"></span>'+(a?.avatar?'<img data-file="'+h(a.avatar)+'" data-type="'+h(a.avatarType)+'" alt="">':'')+'</span>'
  openBox(a?'编辑员工':'添加员工',avatar+pictureField('员工头像')+(a?.avatar?tick('clearAvatar','改回姓名头像'):'')+
- (a?.nick?row('微信昵称（保留）',a.nick):'')+field('显示姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
+ (a?.nick?row('群内昵称（保留）',a.nick):'')+field('显示姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
  'staff:'+(a?.id||''),a?'保存修改':'添加员工')
  if(!a)$('form').elements.name.focus({preventScroll:true})
 }
@@ -6073,7 +6100,7 @@ function importBox(reset=true){
  if(reset){importData=space==='demo'?groupSamples(d):null;importIds=[]}
  const groups=importData?recentGroups(importData,d):[]
  openBox('选择员工群',hint('第一步 · 近 30 天（'+shift(d,-29)+' 至 '+d+'）有活动的群。可多选。')+
- '<div class="context">'+(space==='demo'&&importData?.scope==='demo'?'当前为虚构群样例':'只读取你选取的授权名单')+'，没有连接微信。完整名单含未发言者，仅有发言记录的群可能缺人。</div>'+
+ '<div class="context">'+(space==='demo'&&importData?.scope==='demo'?'当前为虚构群样例':'只读取你选取的授权名单')+'，没有连接聊天账号。完整名单含未发言者，仅有发言记录的群可能缺人。</div>'+
  '<label class="upload">导入群名单 JSON<input type="file" id="groupFile" accept=".json,application/json"></label>'+b('下载格式样例','exampleGroups','link','download')+
  (groups.length?groups.map(g=>'<label class="groupChoice"><input type="checkbox" name="groups" value="'+h(g.id)+'" '+(importIds.includes(g.id)?'checked':'')+'><span><b>'+h(g.name)+'</b><small>'+g.date+' · '+(g.complete?'完整名单':'仅发言人')+'</small></span><small>'+candidates(s,importData,[g.id],d).length+' 人</small></label>').join(''):'<div class="blank">暂无可选群。请导入近 30 天的授权名单。</div>')+'<p id="groupInfo" class="hint"></p>','groups',groups.length?'下一步 · 核对成员':'')
  countCandidates()
@@ -6095,10 +6122,10 @@ function membersForm(){
  }).join('')+'<p class="hint" id="selectedCount"></p>','members','导入勾选成员',true)
  countSelected()
 }
-function countSelected(){if($('selectedCount'))$('selectedCount').textContent='已勾选 '+document.querySelectorAll('input[name=who]:checked').length+' 人。未填姓名时使用微信昵称。'}
+function countSelected(){if($('selectedCount'))$('selectedCount').textContent='已勾选 '+document.querySelectorAll('input[name=who]:checked').length+' 人。未填姓名时使用群内昵称。'}
 function noteForm(pid){
  if(!live().length)return openBox('请先创建一个进行中的项目',hint('现场补记需要归属项目。')+b('新建项目','newProject','mainBtn','plus'))
- openBox('补记项目动态',duo(select('项目','project',listP(true),pid),select('来源','source',['现场补记','微信摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint('补记保留在项目时间线。需要跟进时，请另外登记派工。'),'note','保存补记')
+ openBox('补记项目动态',duo(select('项目','project',listP(true),pid),select('来源','source',['现场补记','消息摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint('补记保留在项目时间线。需要跟进时，请另外登记派工。'),'note','保存补记')
 }
 function settingsBox(){
  openBox('工作台设置',row('当前空间',spaces[+(space==='private')]+' · '+s.projects.length+' 个项目 · '+s.people.length+' 位员工')+
@@ -6109,7 +6136,7 @@ function settingsBox(){
  hint('在项目内建立设计任务，查看固定输入、选择模型、核对结果。工作流、原件和风格笔记独立保存。')+
  bar('数据和手机访问')+row('当前位置',served?'工作站 · 共享数据库':'单文件 · 仅此浏览器')+
  hint(localSeat?'当前仅供此 Mac 使用，不需要登录。本机其他能访问此端口的用户也可打开。多人、手机或模型接入请使用受控工作站模式。':served?'手机需通过同一工作站的受控地址登录。完成编辑后，另一台设备刷新可读取最新状态。':'此文件不会跨设备同步。若需在手机查看同一份数据，请使用配套工作站版。')+
- hint('微信群仅支持获授权的 JSON 名单导入。未自动读取或发送消息。')+
+ hint('工作群仅支持获授权的 JSON 名单导入。未自动读取或发送消息。')+
  (served&&!localSeat?b('退出访问','logout','plain','lock-keyhole'):'')+b('刷新数据','reload','link','refresh-cw'))
 }
 function searchBox(){openBox('搜索工作台',search('项目、员工、资料、技能或工作')+'<div id="hits"></div>');$('q').focus();findAll('')}
@@ -6282,7 +6309,7 @@ document.addEventListener('input',e=>{
  if($('optionsSkill')&&e.target.name==='goal')updateChoice()
  if(e.target.name?.startsWith('mm_'))refreshMeasure()
  if(e.target.id==='angle')paint($('dlg').querySelector('canvas'),Number(e.target.value)/100)
- if(e.target.id==='q'){ 
+ if(e.target.id==='q'){
   if($('dlg').open)return findAll(e.target.value)
   q=e.target.value;results()
  }

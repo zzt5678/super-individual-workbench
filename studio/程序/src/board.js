@@ -39,7 +39,7 @@ function queueBody(r){
  const waiting=dispatchTab==='waiting',reviewing=dispatchTab==='review',park=dispatchTab==='parked',fresh=dispatchTab==='avail'||park
  const arr=r[dispatchTab].filter(x=>matches(dispatchSearch,x.title,x.body,projectName(x.project),x.owner?cardOwner(x.owner):'',x.from||'',typeName(x.kind)))
  const empty={avail:'现在没有堆积的反馈。以后有返工、待核实体验或缺少资料时，会出现在这里。',waiting:'准备好的工作单会留在这里，直到对方交回。',review:'还没收到需要验收的结果。',done:'验收后可在这里回看处理结果。',parked:'没有收起的反馈。',closed:'没有撤回的工作。'}
- const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'员工把回单发到了微信？</span>'+b('粘贴或导入回单','txImport','lineAction','arrow-down-to-line')+'</div>':''
+ const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'员工已经发回消息了？</span>'+b('粘贴或导入回单','txImport','lineAction','arrow-down-to-line')+'</div>':''
  return quick+(arr.length?'<div class="assignRows">'+arr.map((x,i)=>queueRow(x,i,fresh,park)).join('')+'</div>':blank(dispatchSearch?'没找到对应工作。':empty[dispatchTab]))+
  '<details class="finePrint"><summary>这些工作从哪来？</summary>'+hint('待分派包含你记下的反馈、未核实的经验、已验收的返工、新做法和缺文件的可复用资料。发出后不重复列出。可以收起不重要的条目，不删除原记录。')+hint('收到员工回复后由老板确认。提交次数不等于完成，验收后才计入。反馈不会自行变成全公司规则。')+'</details>'
 }
@@ -78,8 +78,8 @@ function assignmentForm(source='',taskId='',pref=''){
  (hasTarget?field('发给员工的标题','title',title,'text',120):'')+
  area('发给员工的要求','body',body,1500)+
  '<div class="askSource"><span>'+ic('clipboard-check')+'员工会填什么</span><small id="dispatchFields">'+h(D.specs[purpose].fields.filter(x=>!x[3]).map(x=>x[1]).join('、'))+'</small></div>'+
- hint(intro+(showcase?'生成后可以切换到员工视角，体验交回结果。':'复制后由你在微信里发送。')),
- 'txAssign:'+source+':'+taskId,showcase?'生成派活单':'生成并复制微信派活')
+ hint(intro+(showcase?'生成后可以切换到员工视角，体验交回结果。':'复制后请粘贴到对话中发送。')),
+ 'txAssign:'+source+':'+taskId,showcase?'生成派活单':'生成并复制派活消息')
  $('form').elements.body.placeholder='例如，整理本周收到的客户意见，说明哪些已经解决。'
  $('form').elements.due.min=d
 }
@@ -100,7 +100,7 @@ function localReplyLink(info){
 async function sendText(x,button){
  if(!D.canReceive(x,d))return workCard(x.id)
  const info=receiver?.external?await getFieldLink(x):null
- return clipForOwner(D.broadcast(s,x,info?.external?info.url:''),'已复制，去微信粘贴给'+cardOwner(x.owner)+'。',button)
+ return clipForOwner(D.broadcast(s,x,info?.external?info.url:''),'已复制，请粘贴发送给'+cardOwner(x.owner)+'。',button)
 }
 function fileCard(id){
  const x=assignment(id);ensure(D.canReceive(x,d),'填写页已失效，请先更新')
@@ -114,16 +114,16 @@ async function sharePanel(x,autocopy=false){
  const message=D.broadcast(s,x,online?info.url:'')
  openBox('交给'+cardOwner(x.owner),'<div class="shareTop">'+memberPhoto(u(x.owner))+'<div><strong>'+h(x.title)+'</strong><small>'+h(fmt(x.due)+'前 · '+typeName(x.kind)+' · '+D.code(x))+'</small></div></div>'+
  (showcase?demoNextStep(x):'')+
- '<label>微信派活消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(message)+'</textarea></label>'+
- toolsBar(b('复制微信派活','txCopyDraft','mainBtn','copy'),b('收回单','txImport:'+x.id,'plain','clipboard-check'))+
- '<div id="clipHint" role="status" class="hint">'+(showcase?'可复制体验文案，不会代发微信。':autocopy?'正在复制…':'复制后到微信粘贴发送。')+'</div>'+
+ '<label>派活消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(message)+'</textarea></label>'+
+ toolsBar(b('复制派活消息','txCopyDraft','mainBtn','copy'),b('收回单','txImport:'+x.id,'plain','clipboard-check'))+
+ '<div id="clipHint" role="status" class="hint">'+(showcase?'可复制体验文案，不会代发消息。':autocopy?'正在复制…':'复制后请粘贴到对话中发送。')+'</div>'+
  (showcase?'':'<div class="shipFile"><strong>'+(online?'员工可打开消息里的专属填写页':'员工在另一台设备？')+'</strong>'+
- hint(online?'本轮提交一次后关闭。请只发给指定员工。':'消息里已附回单格式，员工直接微信回复即可。想用单独网页，就把下面的文件一并发给他。对方在浏览器打开，填完复制回复或下载回单发回。')+
+ hint(online?'本轮提交一次后关闭。请只发给指定员工。':'消息里已附回单格式，员工直接回复消息即可。想用单独网页，就把下面的文件一并发给他。对方在浏览器打开，填完复制回复或下载回单发回。')+
  toolsBar(b('下载员工填写页','txFile:'+x.id,'plain','arrow-down-to-line'),localReplyLink(info))+
- (!online?hint('本机地址不放进微信。用微信文字或回单文件交回后，点「收回单」。'):'')+'</div>')+
+ (!online?hint('消息里不含本机地址。收到文字回复或回单文件后，点「收回单」。'):'')+'</div>')+
  '<details><summary>更换负责人或撤回</summary>'+manageButtons(x)+'</details>','','',true)
  $('changeMessage').dataset.receipt=x.id
- if(autocopy)await clipForOwner(message,'已复制，请在微信粘贴发送。',selClipboard())
+ if(autocopy)await clipForOwner(message,'已复制，请粘贴到对话中发送。',selClipboard())
 }
 const selClipboard=()=>$('form')?.querySelector('[data-act="txCopyDraft"]')
 function manageButtons(x){
@@ -151,12 +151,12 @@ function workCard(id){
 }
 function acceptBack(id){
  const x=assignment(id)
- openBox(x.status==='blocked'?'给'+cardOwner(x.owner)+'下一步建议':'退回补充',row('员工原话',D.brief(x))+area('需要补什么，或接下来怎么做','body','',800)+hint('旧回单会保留，只接受新一轮回复。'),'txBack:'+id,'更新并复制微信')
+ openBox(x.status==='blocked'?'给'+cardOwner(x.owner)+'下一步建议':'退回补充',row('员工原话',D.brief(x))+area('需要补什么，或接下来怎么做','body','',800)+hint('旧回单会保留，只接受新一轮回复。'),'txBack:'+id,'更新并复制消息')
 }
 function receiptInbox(id=''){
  const x=id?assignment(id):null
- openBox('收回单',(x?row(cardOwner(x.owner)+' · '+D.code(x),x.title):hint('粘贴微信回复或导入回单。有编号会自动匹配，没有编号也可以直接贴原话。'))+
- area('粘贴微信回复','reply','',10000,false)+
+ openBox('收回单',(x?row(cardOwner(x.owner)+' · '+D.code(x),x.title):hint('粘贴员工回复或导入回单。有编号会自动匹配，没有编号也可以直接贴原话。'))+
+ area('粘贴员工回复','reply','',10000,false)+
  (!x?'<div id="receiptChoice" hidden>'+select('没有回单编号，选一下是哪件事','which',[['','请选择工作'],...bagOfWork().waiting.filter(t=>D.canReceive(t,d)).map(t=>[t.id,cardOwner(t.owner)+' · '+cut(t.title,44)])])+'</div>':'')+
  '<label>或者导入回单文件<input type="file" accept=".json" name="receipt"></label>'+
  (x?b('对方没有按格式回复？直接记下','txManual:'+id,'link','pencil'):'')+
@@ -203,7 +203,7 @@ async function readReceipt(v,id){
   const x=assignment(id||v.which)
   return manualReturn(x,D.plain(x,text,d))
  }
- ensure(text.trim(),'请粘贴微信回复，或选择回单文件')
+ ensure(text.trim(),'请粘贴员工回复，或选择回单文件')
  let data=null
  if(text.trimStart().startsWith('{')){try{data=JSON.parse(text)}catch{throw Error('回单不是可识别的格式')}}
  const code=data?.code||text.match(/【回单 ([A-Z0-9-]+)】/)?.[1]
@@ -269,10 +269,10 @@ async function txAction(kind,a,z,node){
   const previous=receiptDraft?.id===a&&el.entry_result?receiptDraft.file:null
   return manualReturn(assignment(a),{blocked:z==='blocked',plain:true,answers:{result}},previous||el.binary?.files?.[0]||null)
  }
- case 'txText':case 'txFollow':await clipForOwner(taskMessage(task(),kind==='txFollow'),'已复制，去微信粘贴给'+u(task().owner).name+'。',node);break
+ case 'txText':case 'txFollow':await clipForOwner(taskMessage(task(),kind==='txFollow'),'已复制，请粘贴发送给'+u(task().owner).name+'。',node);break
  case 'txCopy':return sendText(assignment(a),node)
- case 'txCopyDraft':return clipForOwner($('changeMessage').value,'已复制，请在微信粘贴发送。',node)
- case 'txEdit':return directMessage('微信派活',taskMessage(task()),b('让员工填结果','txTask:'+a,'plain','file-text'))
+ case 'txCopyDraft':return clipForOwner($('changeMessage').value,'已复制，请粘贴到对话中发送。',node)
+ case 'txEdit':return directMessage('派活消息',taskMessage(task()),b('让员工填结果','txTask:'+a,'plain','file-text'))
  case 'txAccept':await save({type:'d-accept',id:a});ownerToast('验收通过，已留存结果',b('查看','txDetail:'+a));break
  case 'txBack':return acceptBack(a)
  case 'txTransfer':case 'txClose':case 'txRenew':return turnStatus(kind,a)
@@ -334,7 +334,14 @@ function activeShare(){
 function isOpenEditor(){return $('dlg').open&&!activeShare()||document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||$('startStudio')?.elements?.name?.value}
 let doingSync=false
 async function syncWork(force=false){
- if(!served||!s||document.hidden||saving||doingSync||!localSeat&&!token)return
+ if(!s||document.hidden||saving||doingSync)return
+ if(!served){
+  const next=today()
+  if(d===next||isOpenEditor()||document.querySelector('dialog[open]'))return
+  if(reportDate===d||reportDate>next)reportDate=next
+  d=next;draw();return
+ }
+ if(!localSeat&&!token)return
  const rev=s.rev,k=space
  if(!force&&(Date.now()-visibleSync<1200||isOpenEditor()))return
  doingSync=true;visibleSync=Date.now()
@@ -344,6 +351,7 @@ async function syncWork(force=false){
   const out=await api('state')
   if(saving||space!==k||s?.rev!==rev||isOpenEditor())return
   const watching=activeShare(),oldRound=watching?assignment(watching).round:null,before=new Set(D.inbox(s,d).review.map(a=>a.id))
+  if(reportDate===d||reportDate>out.day)reportDate=out.day
   s=out.state;d=out.day;receiver=out.receiver;models=out.models;reviewSchedule=out.review;reviewBlocked=out.reviewBlocked;signal=''
   const fresh=D.inbox(s,d).review.filter(x=>!before.has(x.id))
   if(view===8&&fresh.length)dispatchTab='review'
@@ -364,10 +372,11 @@ document.addEventListener('change',ev=>{
 window.addEventListener('focus',()=>syncWork())
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWork()})
 window.addEventListener('pageshow',()=>syncWork())
-if(served)setInterval(()=>{
+setInterval(()=>{
  if(!s||document.hidden)return
+ if(!served||d!==today()){syncWork();return}
  const daily=[0,9,10].includes(view)
- if((daily||[1,2,3,8].includes(view)||activeShare())&&(D.state(s).work.some(x=>x.status==='waiting')||d!==today()||daily&&Date.now()-visibleSync>=26000))syncWork()
+ if((daily||[1,2,3,8].includes(view)||activeShare())&&(D.state(s).work.some(x=>x.status==='waiting')||daily&&Date.now()-visibleSync>=26000))syncWork()
 },10000)
 function methodReturns(id){
  const rows=D.state(s).work.filter(x=>x.version===id&&x.status==='done')

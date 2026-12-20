@@ -43,9 +43,17 @@ const stored=()=>{try{return localStorage.getItem(groupKey())}catch{return null}
 const errorText=e=>e.message==='Failed to fetch'?'连接中断，请检查工作站后刷新。':e.message
 function notice(t){clearTimeout(notice.timer);$('toast').textContent=t;$('toast').hidden=false;notice.timer=setTimeout(()=>$('toast').hidden=true,3400)}
 function showError(e){const t=errorText(e);if($('dlg').open){if(formInlineError(t))return;$('alert').textContent=t;$('alert').hidden=false;$('alert').scrollIntoView({block:'nearest'})}else notice(t)}
+// Re-read the system zone for every request, including after travel or a clock change.
+function deviceZoneHeaders(){
+ try{
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
+  if(zone&&zone.length<=80&&/^[A-Za-z][A-Za-z0-9_.+\/-]*$/.test(zone))return {'X-Studio-Time-Zone':zone}
+ }catch{}
+ return {}
+}
 async function api(path,payload,file=false){
  if(showcase)throw Error('客户体验版只在本页运行。')
- const r=await fetch('/api/v1/'+path,{method:payload?'POST':'GET',headers:{...(localSeat?{'X-Studio-Local':'owner-ui'}:{Authorization:'Bearer '+token}),'X-Studio-Space':space,...(payload?{'Content-Type':file?'application/octet-stream':'application/json'}:{})},body:payload?file?payload:JSON.stringify(payload):undefined,cache:'no-store'})
+ const r=await fetch('/api/v1/'+path,{method:payload?'POST':'GET',headers:{...(localSeat?{'X-Studio-Local':'owner-ui'}:{Authorization:'Bearer '+token}),'X-Studio-Space':space,...(file?{}:deviceZoneHeaders()),...(payload?{'Content-Type':file?'application/octet-stream':'application/json'}:{})},body:payload?file?payload:JSON.stringify(payload):undefined,cache:'no-store'})
  if(!r.ok)throw Error((await r.json()).error||'请求未完成')
  return !payload&&file?r.blob():r.json()
 }
@@ -309,7 +317,7 @@ function reportPage(){
  const dt=reportDate,rows=D.ledger(s).tasks.map(t=>{let l=t.logs.find(l=>l.on<=dt);return l?{...t,...l,finished:l.state==='已完成'?l.on:'',appt:l.appt||'',mark:l.on}:null}).filter(Boolean)
  const changed=rows.filter(t=>t.mark===dt),open=rows.filter(t=>!t.finished)
  return head('工作简报','<input id="reportDay" type="date" aria-label="简报日期" max="'+d+'" value="'+dt+'">'+b('回到今天','dayNow','plain'),dt+'　·　'+changed.length+' 件有进展，'+open.length+' 件未完成')+
- hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部微信或现场进展。')+
+ hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部聊天记录或现场进展。')+
  '<div class="split"><div>'+bar('当天有变化')+taskList(changed)+bar('现场与会议')+(s.notes.filter(v=>v.created===dt).map(n=>row(p(n.project).name,n.body)).join('')||hint('当天没有补记。'))+'</div><div>'+bar('当日仍未完成')+taskList(sorted(open))+'</div></div>'
 }
 function staffPage(){
@@ -335,7 +343,7 @@ function personInfo(id,tab='0'){
  const a=u(id),st=stats(D.ledger(s),id,d)
  const arr=[st.open,st.today,st.all,st.done,st.late,st.review]
  openBox('员工详情','<div class="line">'+
- '<div class="identity">'+initials(a)+'<div><h3>'+h(a.name)+'</h3><small>'+h(a.role)+(a.nick?' · 微信昵称 '+h(a.nick):'')+'</small></div></div><div class="tools">'+ib('修改姓名与岗位','staffEdit:'+a.id,'pencil')+(a.left?'':b('派活','assign:'+id,'mainBtn','plus'))+'</div></div>'+
+ '<div class="identity">'+initials(a)+'<div><h3>'+h(a.name)+'</h3><small>'+h(a.role)+(a.nick?' · 群内昵称 '+h(a.nick):'')+'</small></div></div><div class="tools">'+ib('修改姓名与岗位','staffEdit:'+a.id,'pencil')+(a.left?'':b('派活','assign:'+id,'mainBtn','plus'))+'</div></div>'+
  hint(a.groups.length?'来自 '+a.groups.join('、'):'手动添加')+b(a.left?'恢复在岗':'离岗与经验交接','skTransfer:'+id,'link','history')+bar('近 30 天的交付记录')+hint(shift(d,-29)+' 至 '+d)+
  '<div class="statGrid">'+[['新交代',st.month.length],['已完成',st.done.length],['按期 / 有期限',st.dated.length?st.ontime.length+' / '+st.dated.length:'无样本'],['当前受阻',st.blocked.length]].map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
  hint('未完和逾期包含跨月任务。收到材料待验收的事项仍记未完。')+
@@ -344,7 +352,7 @@ function personInfo(id,tab='0'){
 function staffForm(a){
  const avatar='<span class="avatarSample" aria-hidden="true">'+ic('user-plus')+'<span class="avatarLetter"></span>'+(a?.avatar?'<img data-file="'+h(a.avatar)+'" data-type="'+h(a.avatarType)+'" alt="">':'')+'</span>'
  openBox(a?'编辑员工':'添加员工',avatar+pictureField('员工头像')+(a?.avatar?tick('clearAvatar','改回姓名头像'):'')+
- (a?.nick?row('微信昵称（保留）',a.nick):'')+field('显示姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
+ (a?.nick?row('群内昵称（保留）',a.nick):'')+field('显示姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
  'staff:'+(a?.id||''),a?'保存修改':'添加员工')
  if(!a)$('form').elements.name.focus({preventScroll:true})
 }
@@ -352,7 +360,7 @@ function importBox(reset=true){
  if(reset){importData=space==='demo'?groupSamples(d):null;importIds=[]}
  const groups=importData?recentGroups(importData,d):[]
  openBox('选择员工群',hint('第一步 · 近 30 天（'+shift(d,-29)+' 至 '+d+'）有活动的群。可多选。')+
- '<div class="context">'+(space==='demo'&&importData?.scope==='demo'?'当前为虚构群样例':'只读取你选取的授权名单')+'，没有连接微信。完整名单含未发言者，仅有发言记录的群可能缺人。</div>'+
+ '<div class="context">'+(space==='demo'&&importData?.scope==='demo'?'当前为虚构群样例':'只读取你选取的授权名单')+'，没有连接聊天账号。完整名单含未发言者，仅有发言记录的群可能缺人。</div>'+
  '<label class="upload">导入群名单 JSON<input type="file" id="groupFile" accept=".json,application/json"></label>'+b('下载格式样例','exampleGroups','link','download')+
  (groups.length?groups.map(g=>'<label class="groupChoice"><input type="checkbox" name="groups" value="'+h(g.id)+'" '+(importIds.includes(g.id)?'checked':'')+'><span><b>'+h(g.name)+'</b><small>'+g.date+' · '+(g.complete?'完整名单':'仅发言人')+'</small></span><small>'+candidates(s,importData,[g.id],d).length+' 人</small></label>').join(''):'<div class="blank">暂无可选群。请导入近 30 天的授权名单。</div>')+'<p id="groupInfo" class="hint"></p>','groups',groups.length?'下一步 · 核对成员':'')
  countCandidates()
@@ -374,10 +382,10 @@ function membersForm(){
  }).join('')+'<p class="hint" id="selectedCount"></p>','members','导入勾选成员',true)
  countSelected()
 }
-function countSelected(){if($('selectedCount'))$('selectedCount').textContent='已勾选 '+document.querySelectorAll('input[name=who]:checked').length+' 人。未填姓名时使用微信昵称。'}
+function countSelected(){if($('selectedCount'))$('selectedCount').textContent='已勾选 '+document.querySelectorAll('input[name=who]:checked').length+' 人。未填姓名时使用群内昵称。'}
 function noteForm(pid){
  if(!live().length)return openBox('请先创建一个进行中的项目',hint('现场补记需要归属项目。')+b('新建项目','newProject','mainBtn','plus'))
- openBox('补记项目动态',duo(select('项目','project',listP(true),pid),select('来源','source',['现场补记','微信摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint('补记保留在项目时间线。需要跟进时，请另外登记派工。'),'note','保存补记')
+ openBox('补记项目动态',duo(select('项目','project',listP(true),pid),select('来源','source',['现场补记','消息摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint('补记保留在项目时间线。需要跟进时，请另外登记派工。'),'note','保存补记')
 }
 function settingsBox(){
  openBox('工作台设置',row('当前空间',spaces[+(space==='private')]+' · '+s.projects.length+' 个项目 · '+s.people.length+' 位员工')+
@@ -388,7 +396,7 @@ function settingsBox(){
  hint('在项目内建立设计任务，查看固定输入、选择模型、核对结果。工作流、原件和风格笔记独立保存。')+
  bar('数据和手机访问')+row('当前位置',served?'工作站 · 共享数据库':'单文件 · 仅此浏览器')+
  hint(localSeat?'当前仅供此 Mac 使用，不需要登录。本机其他能访问此端口的用户也可打开。多人、手机或模型接入请使用受控工作站模式。':served?'手机需通过同一工作站的受控地址登录。完成编辑后，另一台设备刷新可读取最新状态。':'此文件不会跨设备同步。若需在手机查看同一份数据，请使用配套工作站版。')+
- hint('微信群仅支持获授权的 JSON 名单导入。未自动读取或发送消息。')+
+ hint('工作群仅支持获授权的 JSON 名单导入。未自动读取或发送消息。')+
  (served&&!localSeat?b('退出访问','logout','plain','lock-keyhole'):'')+b('刷新数据','reload','link','refresh-cw'))
 }
 function searchBox(){openBox('搜索工作台',search('项目、员工、资料、技能或工作')+'<div id="hits"></div>');$('q').focus();findAll('')}
@@ -561,7 +569,7 @@ document.addEventListener('input',e=>{
  if($('optionsSkill')&&e.target.name==='goal')updateChoice()
  if(e.target.name?.startsWith('mm_'))refreshMeasure()
  if(e.target.id==='angle')paint($('dlg').querySelector('canvas'),Number(e.target.value)/100)
- if(e.target.id==='q'){ 
+ if(e.target.id==='q'){
   if($('dlg').open)return findAll(e.target.value)
   q=e.target.value;results()
  }

@@ -75,7 +75,7 @@ test('离线回条只有不透明编号，核对所属任务和运行，拒绝�
  assert.match(html,/studio.reply\/1/);assert(html.includes("default-src 'none'")&&html.includes("form-action 'none'"))
  // DOM namespaces are identifiers, not network endpoints. Exclude only this exact constructor.
  const inspected=html.replace("document.createElementNS('http://www.w3.org/2000/svg','svg')",'svgElement')
- assert.doesNotMatch(inspected,/fetch\(|https?:|XMLHttpRequest|WebSocket|林知夏|西山|Bearer|localStorage/)
+ assert.doesNotMatch(inspected,/fetch\(|https?:|XMLHttpRequest|WebSocket|林知夏|光影|Bearer|localStorage/)
  assert.throws(()=>ctx.make('j-abcdef','<script>'))
  const data={format:'studio.reply/1',job:'j-abcdef',run:'r-fedcba',problem:'',edge:'',result:'',locator:'',adherence:'未核对',rating:'无增益',outcome:'待验证',fix:'没能识别门扇方向'}
  const read=extra=>ctx.read({size:320,text:async()=>JSON.stringify({...data,...extra})},{id:data.job},{id:data.run})

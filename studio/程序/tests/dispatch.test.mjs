@@ -16,7 +16,7 @@ const doIt=(s,type,extra={})=>act(s,{type,id:first(s).id,...extra})
 test('原待接单有首次派活正文，跟进与退回使用不同消息，复制不会改变台账',()=>{
  const s=fresh(),before=structuredClone(s)
  const m=D.message(s,s.tasks[0],date)
- for(const part of ['林知夏','西山庭院','餐厅复尺时间','周三','今天'])assert(m.includes(part))
+ for(const part of ['林知夏','光影庭院','餐厅复尺时间','周三','今天'])assert(m.includes(part))
  assert.doesNotMatch(m,/目前进展|未接单|待接单|127\.0\.0\.1/)
  assert.match(D.message(s,s.tasks[0],date,true),/目前进展/);assert.deepEqual(s,before)
  const re=act(s,{type:'o-return',id:'t2',body:'补画一张轨迹图'})
@@ -52,12 +52,12 @@ test('一项任务只给员工开放必要字段，既不带原始材料也不�
  const card=D.exposed(first(s))
  assert.deepEqual(Object.keys(card).sort(),['format','code','label','title','body','due','correct','expires','fields','blocked'].sort())
  const html=ticketPage({...card,title:'<script>invalid()</script>'})
- assert.doesNotMatch(html,/林知夏|陈屿|staff0|wxid_|Bearer |\/api\/v1\/state|<script>invalid/)
+ assert.doesNotMatch(html,/林知夏|陈屿|staff0|[a-z]{2}id_|Bearer |\/api\/v1\/state|<script>invalid/)
  assert.equal((html.match(/<\/script>/g)||[]).length,1)
  assert.match(html,/connect-src 'none'/)
  assert.doesNotMatch(D.broadcast(s,first(s)),/127\.0\.0\.1|localhost/)
 })
-test('微信普通回单、另存 JSON 和困难说明都能按正确编号归档，错号、空结果和重复交回被拒绝',()=>{
+test('文字回单、另存 JSON 和困难说明都能按正确编号归档，错号、空结果和重复交回被拒绝',()=>{
  let s=order(fresh()),x=first(s)
  const code=D.code(x),r=D.parseReply('【回单 '+code+'】\n实际情况：核对了材质\n有局部反光\n处理结果或下一步：补了样板\n依据或原话（选填）：F12',x)
  assert.equal(r.answers.result,'核对了材质\n有局部反光');assert.equal(r.answers.proof,'F12')
@@ -136,7 +136,7 @@ test('员工头像缺失会在副本校验时报错，离岗历史与头像仍�
  assert.throws(()=>auditState(s,new Set()),/头像/)
  assert.equal(auditState(s,new Set(['blob_portrait'])).people,6)
 })
-test('老板手动核对的微信回复可直接验收，员工页面提交不能替自己验收',()=>{
+test('老板手动核对的文字回复可直接验收，员工页面提交不能替自己验收',()=>{
  const s=order(fresh())
  const x=first(s),payload={type:'d-reply',id:x.id,code:D.code(x),acceptNow:true,answers:{result:'问题已查清',next:'已调整柜门'}}
  assert.equal(first(act(s,payload)).status,'done')
@@ -162,7 +162,7 @@ test('员工离岗选择主理人接手时，无项目的独立工作仍回到�
  assert.equal(first(next).status,'closed')
  assert(all(next).avail.some(x=>x.title==='跟进样板到货'))
 })
-test('微信原话可以预填，但过期、空话、错误编号和坏文件不能降级为普通原话',()=>{
+test('消息原文可以预填，但过期、空话、错误编号和坏文件不能降级为普通原话',()=>{
  const s=order(fresh(),{kind:'task'}),x=first(s)
  const before=structuredClone(x)
  const result=D.plain(x,'  已到货，清点了六箱。 ',date)
@@ -177,11 +177,11 @@ test('微信原话可以预填，但过期、空话、错误编号和坏文件�
  assert.equal(D.overview(n,x.owner,date).recent[0].submission.answers.result,'已到货，清点了六箱。')
 })
 test('把口述中的员工名和重复的相对日期合并，保留约定的具体时刻',()=>{
- const next=act(fresh(),{type:'o-entry',owner:'u0',project:'p0',body:'林知夏，明天把西山庭院的柜门色卡核对完',due:shift(date,1)})
+ const next=act(fresh(),{type:'o-entry',owner:'u0',project:'p0',body:'林知夏，明天把光影庭院的柜门色卡核对完',due:shift(date,1)})
  const t=next.tasks[0],text=D.message(next,t,date)
  assert.equal(text.match(/林知夏/g).length,1);assert.doesNotMatch(text,/明天/)
- assert.match(text,/最晚.*月.*日/);assert.match(text,/把西山庭院的柜门色卡核对完/)
- const timed={...t,description:'明天下午三点去西山庭院',title:'明天下午三点去西山庭院'}
+ assert.match(text,/最晚.*月.*日/);assert.match(text,/把光影庭院的柜门色卡核对完/)
+ const timed={...t,description:'明天下午三点去光影庭院',title:'明天下午三点去光影庭院'}
  assert.match(D.message(next,timed,date),/明天下午三点/)
  const other=order(next,{kind:'task',task:t.id,title:t.title,body:t.description})
  assert.doesNotMatch(D.broadcast(other,first(other)),/明天|处理一下/)

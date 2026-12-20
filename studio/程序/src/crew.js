@@ -23,7 +23,7 @@ function crewTabs(inbox=false){
 function teamView(){
  const active=ownerPeople(),all=D.state(s).work
  const open=activeTasks().filter(otherPerson).length+all.filter(x=>!x.task&&D.live(x)).length
- const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'添加员工后，就能把工作整理成微信消息派给对方。'
+ const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'添加员工后，就能把工作整理成消息发给对方。'
  return '<div class="crewHead">'+head('员工',b('从员工群导入','import','plain','users-round')+b('添加员工','staffNew','plain','user-plus')+b('派活','txNew','mainBtn crewGlobal','plus'),group)+crewTabs()+'</div>'+
  '<div class="teamView"><aside class="directory"><div class="crewSearch">'+ic('search')+'<input id="crewQuery" aria-label="查找员工" placeholder="搜姓名、项目或工作" type="search" value="'+h(crewSearch)+'"></div><div id="rosterTabs">'+teamFilters()+'</div><div class="roster" id="teamRoster">'+rosterRows()+'</div></aside><div id="teamDetail">'+crewDetails()+'</div></div>'
 }
@@ -80,7 +80,7 @@ function crewWorkRow(t,i){
  if(t.status==='review'||t.status==='blocked'&&wo)side=b(t.status==='blocked'?'看困难':'看结果',action,'workButton solid','eye')
  else if(!t.finished&&wo&&!D.canReceive(wo,d))side=b('更新填写页','txRenew:'+wo.id,'workButton','refresh-cw')
  else if(!t.finished&&wo)side=b('复制派活','txCopy:'+wo.id,'workButton copyWe','copy')
- else if(!t.finished)side=b(t.status==='ready'?'复制微信派活':t.t?.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',t.status==='ready'?'txText:'+t.id:'txFollow:'+t.id,'workButton copyWe','copy')
+ else if(!t.finished)side=b(t.status==='ready'?'复制派活消息':t.t?.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',t.status==='ready'?'txText:'+t.id:'txFollow:'+t.id,'workButton copyWe','copy')
  else side=ib('查看交付 '+title,action,'arrow-up-right')
  const due=t.finished?fmt(t.finished)+' 完成':t.due?dayName(t.due)+(late?' 已逾期':'到期'):'未约时间'
  return '<article class="workLine" style="--row:'+Math.min(i,5)+'"><button data-act="'+h(action)+'" class="workCore"><span class="workMark '+cls+'">'+ic(t.sub?D.specs[t.kind].icon:t.finished?'check-check':t.status==='blocked'?'circle-alert':t.status==='review'?'clipboard-check':'file-text')+'</span><span><strong>'+h(title)+'</strong><small><b class="'+cls+'">'+h(tag)+'</b>'+h(projectName(t.project))+' · '+h(due)+'</small></span></button><div class="lineRight">'+side+'</div></article>'
@@ -107,7 +107,7 @@ function updateCrew(mode){
 }
 function crewProfile(id){
  const a=u(id)
- openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('微信昵称',a.nick):'')+
+ openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('群内昵称',a.nick):'')+
  b('修改姓名与岗位','staffEdit:'+id,'hit','pencil')+b('工作和经验记录','oFullPerson:'+id,'hit','history')+
  b(a.left?'恢复在岗':'离岗与交接','skTransfer:'+id,'hit','users-round'))
 }
@@ -115,8 +115,8 @@ function teamReset(){
  crewId='';crewFilter='open';crewGroup='all';crewSearch='';dispatchSearch='';dispatchTab='avail';preferredAssignee=''
 }
 function directMessage(label,content,extra=''){
- openBox(label,'<label>发给员工的微信文字<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
- toolsBar(b('复制微信派活','txCopyDraft','mainBtn','copy'),extra)+hint('可先改字再复制。微信需要你自行粘贴发送。'))
+ openBox(label,'<label>发给员工的消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
+ toolsBar(b('复制派活消息','txCopyDraft','mainBtn','copy'),extra)+hint('可先改字再复制。请自行粘贴发送。'))
 }
 async function clipForOwner(body,success,button){
  const val=String(body||'').trim();ensure(val,'请先写下要发的内容')
@@ -129,7 +129,7 @@ async function clipForOwner(body,success,button){
    else notice('文字已选中，请手动复制。')
    return false
   }
-  openBox('长按或全选复制',hint('浏览器未能自动复制，选中下方内容后粘贴到微信。')+'<textarea id="manualCopy" rows="8" readonly>'+h(val)+'</textarea>')
+  openBox('长按或全选复制',hint('浏览器未能自动复制，请选中下方消息，手动复制。')+'<textarea id="manualCopy" rows="8" readonly>'+h(val)+'</textarea>')
   $('manualCopy').focus();$('manualCopy').select();return false
  }
  if(button?.isConnected){
@@ -151,7 +151,7 @@ function regularCopy(t){
  if(t.finished||t.owner==='self'||t.state==='待验收')return ''
  const x=D.forTask(s,t.id)
  const forward=t.state==='待接单'
- return x?b('查看填写页','txDetail:'+x.id,'link','file-text'):b(forward?'复制微信派活':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(forward?'txText:':'txFollow:')+t.id,'lineCopy','copy')
+ return x?b('查看填写页','txDetail:'+x.id,'link','file-text'):b(forward?'复制派活消息':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(forward?'txText:':'txFollow:')+t.id,'lineCopy','copy')
 }
 function crewOpen(id,metric='open'){
  if(id){crewId=id;crewGroup=teamMember(id)?.left?'left':'all';crewSearch=''}

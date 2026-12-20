@@ -56,11 +56,12 @@ export function createReceiver({db,get,engine,origin='',port=0}){
     if(engine.lock.has(row.space))return write(409,{error:'工作站正在处理其他请求，稍后重新提交即可。'})
     // Read current state AFTER the upload. Only one result is allowed for this round.
     s=get(row.space);x=D.state(s).work.find(a=>a.id===row.item)
-    if(!D.canReceive(x,today())||x.round!==row.turn)return fail()
+    const receivedOn=today()
+    if(!D.canReceive(x,receivedOn)||x.round!==row.turn)return fail()
     if(data.format!=='studio.reply/2'||data.code!==D.code(x))return fail()
     const reply=D.response(x.kind,data),file=attachment(data.attachment)
     const command={type:'d-reply',id:x.id,code:D.code(x),...reply,...(file?{file:file.id,filename:file.name}:{})}
-    const next=change(s,command,today(),'i'+randomUUID(),'填写页提交')
+    const next=change(s,command,receivedOn,'i'+randomUUID(),'填写页提交')
     db.exec('BEGIN IMMEDIATE')
     try{
      if(file)db.prepare('INSERT INTO files VALUES (?,?,?)').run(file.id,row.space,file.bytes)
@@ -73,7 +74,7 @@ export function createReceiver({db,get,engine,origin='',port=0}){
    }catch(e){write(400,{error:/^[\u4e00-\u9fff]/.test(e.message)?e.message:'没有收到完整回单，请检查内容后重试。'})}
   })
   instance.requestTimeout=60000
-  instance.on('error',()=>{failure='填写端口暂不可用，可下载独立页或直接微信回填';available=''})
+  instance.on('error',()=>{failure='填写端口暂不可用，可下载独立页或直接粘贴文字回复';available=''})
   instance.listen(port,'127.0.0.1',()=>{available=origin||'http://127.0.0.1:'+instance.address().port})
  }
  function link(scope,id){

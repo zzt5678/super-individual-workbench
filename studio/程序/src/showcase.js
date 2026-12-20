@@ -5,7 +5,7 @@ function showcaseGuide(){
  b('查看项目和交付案例','nav:1','hit','folder-kanban')+
  b('查看团队工作','nav:3','hit','users-round')+
  b('试算专业技能','slLibrary','hit','sparkles')+
- hint('演示不连接真实微信、客户系统或外部 AI。可试用预置数据和本地功能。')+
+ hint('演示不连接聊天账号、客户系统或外部 AI。可试用预置数据和本地功能。')+
  toolsBar(b('恢复初始演示','demoReset','plain','refresh-cw')))
 }
 function showcaseReset(){
@@ -54,7 +54,7 @@ const demoExamples={
   blocked:{result:'旧版图只剩截图，尺寸标注不完整。',next:'请主案补一份带原尺寸的平面图，再核对通道。'}
  },
  asset_a9:{
-  normal:{name:'弧形沙发组合 v03',result:'保留分段弧度和布料参数。复用前先核对转角净宽，布料颜色以实际样板为准。',proof:'梧桐公馆交付目录 / 客厅 / 沙发组合 v03.blend'},
+  normal:{name:'弧形沙发组合 v03',result:'保留分段弧度和布料参数。复用前先核对转角净宽，布料颜色以实际样板为准。',proof:'弧线公寓交付目录 / 客厅 / 沙发组合 v03.blend'},
   blocked:{result:'找到了渲染图，没法确认配套模型是哪一版。',next:'请主案确认交付清单中的模型编号。'}
  },
  note_sample_revision:{

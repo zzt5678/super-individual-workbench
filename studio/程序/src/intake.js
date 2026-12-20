@@ -72,7 +72,7 @@ function dueReviews(){
 const reviewOptIn=()=>reviewSchedule?tick('scheduledFor','另允许定期发送给 '+modelLabel(reviewSchedule.modelKey)+' / '+reviewSchedule.host+'，可能产生费用',reviewSchedule.modelKey):''
 function reviewSettings(){
  const configured=models.filter(m=>m.revision)
- openBox('AI 复盘设置',row('当前',reviewSchedule?'每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.host+' / '+modelLabel(reviewSchedule.modelKey):reviewBlocked?'配置未通过校验，定期复盘已关闭':'当前空间未开启')+
+ openBox('AI 复盘设置',row('当前',reviewSchedule?'按工作站时间每日 '+reviewSchedule.hour+' 时后检查 · '+reviewSchedule.host+' / '+modelLabel(reviewSchedule.modelKey):reviewBlocked?'配置未通过校验，定期复盘已关闭':'当前空间未开启')+
  (repo().lastCheck?row('上次处理尝试',repo().lastCheck+' · 成败请看复盘结果'):'')+
  hint('仅在服务运行且配置明确授权时，检查“我的设计所”中核实过、单独授权给指定模型的材料。每日最多一组 6 条。没有材料时不会调用。')+
  row('人工确认点','复盘可建议删除、补充或不改。需要主案检查候选，做同题验证，再单独授权。不能自动发布。')+
