@@ -11,3 +11,20 @@
 /private/
 /upload/
 /tmp/
+
+# Private workspaces and exported work orders
+本机数据/
+备份*/
+*.sqlite*
+.stop-*
+*.local.json
+models.json
+*.pem
+*.key
+设计所台账-*.json
+工作回单-*.html
+工作回单-*.json
+设计复盘回条-*.html
+设计反馈-*.json
+设计任务-*.json
+内部设计任务-*.zip

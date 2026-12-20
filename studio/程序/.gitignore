@@ -1,0 +1,13 @@
+node_modules/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.log
+*.env
+.env*
+*.local.json
+models.json
+studio-data/
+studio-skills-data/
+.DS_Store
+offline.html

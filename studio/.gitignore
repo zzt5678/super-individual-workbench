@@ -1,0 +1,10 @@
+本机数据/
+studio-data/
+studio-skills-data/
+备份*/
+*.sqlite*
+.stop-*
+.env*
+*.local.json
+models.json
+.DS_Store

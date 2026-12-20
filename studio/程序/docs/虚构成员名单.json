@@ -1,0 +1,107 @@
+{
+  "scope": "demo",
+  "groups": [
+    {
+      "id": "a",
+      "name": "全案设计组",
+      "date": "2026-12-19",
+      "complete": true,
+      "members": [
+        {
+          "id": "staff0",
+          "nick": "知夏 Lin",
+          "seen": "2026-12-19"
+        },
+        {
+          "id": "staff1",
+          "nick": "陈屿·深化",
+          "seen": "2026-12-19"
+        },
+        {
+          "id": "staff2",
+          "nick": "小禾",
+          "seen": "2026-12-17"
+        },
+        {
+          "id": "staff5",
+          "nick": "小北",
+          "seen": ""
+        },
+        {
+          "id": "staff6",
+          "nick": "林深",
+          "seen": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "现场执行组",
+      "date": "2026-12-20",
+      "complete": true,
+      "members": [
+        {
+          "id": "staff3",
+          "nick": "阿然",
+          "seen": "2026-12-20"
+        },
+        {
+          "id": "staff1",
+          "nick": "陈屿·深化",
+          "seen": "2026-12-20"
+        },
+        {
+          "id": "staff6",
+          "nick": "林深",
+          "seen": "2026-12-14"
+        },
+        {
+          "id": "staff7",
+          "nick": "林深",
+          "seen": "2026-12-18"
+        },
+        {
+          "id": "staff8",
+          "nick": "门窗供应商",
+          "seen": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "name": "软装协作组",
+      "date": "2026-12-17",
+      "complete": false,
+      "members": [
+        {
+          "id": "staff2",
+          "nick": "小禾",
+          "seen": "2026-12-17"
+        },
+        {
+          "id": "staff4",
+          "nick": "Ning",
+          "seen": "2026-12-16"
+        },
+        {
+          "id": "staff9",
+          "nick": "安安",
+          "seen": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "name": "旧项目组",
+      "date": "2026-11-15",
+      "complete": true,
+      "members": [
+        {
+          "id": "staff11",
+          "nick": "旧成员",
+          "seen": "2026-11-15"
+        }
+      ]
+    }
+  ]
+}

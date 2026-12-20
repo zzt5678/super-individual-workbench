@@ -1,0 +1,9 @@
+[
+  {
+    "id": "studio-text",
+    "model": "REPLACE_WITH_APPROVED_MODEL",
+    "revision": "REPLACE_WITH_FIXED_REVISION",
+    "protocol": "ollama",
+    "url": "http://127.0.0.1:11434/api/chat"
+  }
+]
