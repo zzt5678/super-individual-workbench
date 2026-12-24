@@ -1,7 +1,7 @@
 // No network other than the temporary loopback instance. All fixture data is synthetic.
-import test from 'node:test'
+import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {randomBytes} from 'node:crypto'
@@ -16,6 +16,8 @@ function useZone(t,tz){
  t.after(()=>{if(old===undefined)delete process.env.TZ;else process.env.TZ=old})
 }
 const instant=new Date('2026-12-31T11:05:00Z'),east='Pacific/Kiritimati',west='Etc/GMT+12'
+const dirs=[],made=d=>{dirs.push(d);return d}
+after(()=>{for(const d of dirs)rmSync(d,{recursive:true,force:true})})
 test('同一时刻按设备时区处理跨年，未知时区使用系统默认值',t=>{
  useZone(t,'UTC')
  assert.equal(today(instant),'2026-12-31')
@@ -51,12 +53,13 @@ test('主理人页面每次请求重新识别设备时区，浏览器不支持�
 test('前台读写遵循设备日期，设备时区不能使已过期的回单重新有效',async t=>{
  useZone(t,'UTC')
  t.mock.timers.enable({apis:['Date'],now:instant.getTime()})
- const server=app({folder:mkdtempSync(join(tmpdir(),'studio-calendar-')),localSeat:true,key:randomBytes(32).toString('hex'),transport:async()=>{throw Error('no external transport')}})
+ const key=randomBytes(32).toString('hex')
+ const server=app({folder:made(mkdtempSync(join(tmpdir(),'studio-calendar-'))),localSeat:true,key,maintenance:false,transport:async()=>{throw Error('no external transport')}})
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)})
  t.after(()=>new Promise(done=>server.close(done)))
  const url='http://127.0.0.1:'+server.address().port
  const request=async(path,zone,body)=>{
-  const headers={Origin:url,'X-Studio-Local':'owner-ui','X-Studio-Space':'demo','Content-Type':'application/json'}
+  const headers={Origin:url,Authorization:'Bearer '+key,'X-Studio-Space':'demo','Content-Type':'application/json'}
   if(zone)headers['X-Studio-Time-Zone']=zone
   const r=await fetch(url+'/api/v1/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined})
   return {status:r.status,data:await r.json()}

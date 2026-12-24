@@ -60,8 +60,12 @@ test('默认限项目；用途、范围、版本和试用状态约束同时生�
  assert.throws(()=>step(s,{...create,refs:['case_dining'],family:'pair',parent:'pair_v'}),/不能扩大/)
  assert.equal(P.route(s,'p3',job.purpose,job.goal,'pair_v','',day).mode,'pilot')
  assert.throws(()=>P.route(s,'p0',job.purpose,job.goal,'pair_v','',day))
- assert.throws(()=>P.route(s,'p3',job.purpose,allow.negative,'pair_v','',day))
- assert.equal(P.route(s,'p3',job.purpose,job.goal,'auto','unknown',day).mode,'none')
+ // A person's pick is never blocked by words; the reason says what to double-check.
+ const picked=P.route(s,'p3',job.purpose,allow.negative,'pair_v','',day)
+ assert.equal(picked.mode,'pilot');assert.match(picked.reason,/手动选用.*只看配色.*请确认/)
+ const auto=P.route(s,'p3',job.purpose,job.goal,'auto','unknown',day)
+ assert.equal(auto.mode,'auto');assert.equal(auto.strict,false)
+ assert.equal(P.route(s,'p3',job.purpose,allow.negative,'auto','',day).v?.id==='pair_v',false)
 })
 test('只在同一截面同时占用时计算，零门深、漏填、错误单位和双重约束可区分',()=>{
  const check=p=>P.measures('餐区净距',{...numbers,...p})
@@ -184,25 +188,32 @@ test('没有证据的泛化、仅工具打平、关键错误和单题倒退都�
  const noSibling=step(step(companyEvidence(),{...create,refs:['e0']},'pair'),allow)
  assert.throws(()=>step(rated(noSibling),deploy),/来源项目/)
  const weakNegative=step(step(companyEvidence(),create,'pair'),{...allow,negative:'无关任务'})
- assert.throws(()=>step(rated(weakNegative),deploy),/含业务触发词/)
+ // An exclusion example only has to stay unmatched; it no longer needs to contain a trigger word.
+ assert.doesNotThrow(()=>step(rated(weakNegative),deploy))
 })
-test('授权仅随精确模型生效，跨模型、过期、停用、歧义均回退；暂停后不自动恢复',()=>{
+test('日常自动带入不看模型；严格核实只加标记，跨模型、过期、停用后标记消失，暂停后不再带入',()=>{
  let s=step(rated(),deploy)
  const lookup=(state,key='M',date=day)=>P.route(state,'p0',job.purpose,job.goal,'auto',key,date)
- assert.equal(lookup(s).v.id,'pair_v');assert.equal(lookup(s,'M2').mode,'none')
- assert.equal(lookup(s,'M',shift(day,89)).mode,'auto')
- assert.equal(lookup(s,'M',shift(day,90)).mode,'none')
+ assert.equal(lookup(s).v.id,'pair_v');assert.equal(lookup(s).strict,true);assert.match(lookup(s).reason,/严格核实/)
+ assert.equal(lookup(s,'M2').mode,'auto');assert.equal(lookup(s,'M2').strict,false)
+ assert.equal(lookup(s,'M',shift(day,89)).strict,true)
+ assert.equal(lookup(s,'M',shift(day,90)).strict,false);assert.equal(lookup(s,'M',shift(day,90)).mode,'auto')
  const j=step(s,{...job,targetModel:'M',skill:'auto'}).jobs[0]
+ assert.equal(j.packet.skill.strict,true)
  assert.throws(()=>P.canRun(s,j.packet,'M2',day),/已变化/)
+ const casual=step(s,{...job,targetModel:'M2',skill:'auto'}).jobs[0]
+ assert.equal(casual.packet.skill.strict,false);assert.doesNotThrow(()=>P.canRun(s,casual.packet,'M3',day))
+ // Several matches: the strictly checked one wins, the rest are mentioned instead of refusing.
  const copy=structuredClone(s),other=P.read(copy,'dining')
  other.deploy=[{version:'dining_1',on:day,model:'M'}]
- assert.match(lookup(copy).reason,/多条/)
+ assert.equal(lookup(copy).mode,'auto');assert.match(lookup(copy).reason,/另有 \d+ 条相近做法/)
  const stop=step(s,{type:'sk-disable',family:'pair',model:'M'})
- assert.equal(lookup(stop).mode,'none')
+ assert.equal(lookup(stop).strict,false)
  s=step(s,{type:'sk-pause',family:'pair'})
  assert.throws(()=>P.canRun(s,j.packet,'M',day),/已暂停/)
+ assert.notEqual(lookup(s).v?.id,'pair_v')
  s=step(s,{type:'sk-pause',family:'pair'})
- assert.equal(lookup(s).mode,'none')
+ assert.equal(lookup(s).strict,false)
 })
 test('有在用版本时加第四个对照，平手不换；升级后保留原来的试题和对照版本',()=>{
  let s=step(rated(),deploy)

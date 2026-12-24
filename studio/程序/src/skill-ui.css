@@ -1,64 +1,90 @@
 .skillLayout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(276px,.9fr);gap:clamp(34px,5.5vw,92px);align-items:start}
 .skillLayout>div,.skillSide,.skRow,.skOpen>span,.skRecord>span{min-width:0}
-.scopeTabs{display:flex;align-items:center;gap:23px;overflow:auto;scrollbar-width:none;padding:2px 0 10px;border-bottom:1px solid var(--line)}
-.scopeTabs button{font-size:13px;line-height:1.5;min-height:30px;white-space:nowrap;color:var(--dim)}
-.scopeTabs .marked{color:var(--rust);font-weight:650}
+.scopeTabs{display:flex;align-items:stretch;gap:23px;overflow:auto;scrollbar-width:none;padding:2px 0 0;border-bottom:1px solid var(--line)}
+.scopeTabs button{font-size:var(--fs-sm);line-height:1.5;min-height:40px}
 .skRow,.skOpen,.skRecord,.skActions{display:flex;align-items:center}
 .skRow,.skRecord{padding:21px 0;gap:16px;border-bottom:1px solid var(--line);justify-content:space-between}
 .skOpen,.skRecord{width:100%;text-align:left;justify-content:start;gap:20px;min-width:0;overflow-wrap:anywhere}
-.skOpen>.photo{width:clamp(90px,10.7vw,161px);height:112px;flex:none}
+.skOpen>:is(.photo,.fileTile){width:clamp(90px,10.7vw,161px);height:112px;flex:none}
 .skOpen small,.skRecord small{font-size:12px;line-height:1.7}
 .skOpen b,.skRecord b{display:block;line-height:1.45;margin:5px 0;font-family:var(--serif);font-size:20px;letter-spacing:.02em}
 .skRecord b{font-size:16px;font-family:inherit}
 .skRecord>span:first-child{flex:1}
-.skRecord .chip{background:var(--wash);color:var(--rust);flex:none}
+.skRecord .chip{background:var(--accent-wash);color:var(--accent-strong);flex:none}
 .skRecord{padding:15px 0;border-radius:0}
 .skActions{gap:3px;flex:none}
-.skdesc{display:block;color:#5f5b52;font-size:13px;margin:0 0 9px;line-height:1.7}
-.skillSample{background:#f1ede6;border-radius:7px;overflow:hidden}
+.skdesc{display:block;color:var(--ink-2);font-size:13px;margin:0 0 9px;line-height:1.7}
+.skillSample{background:var(--wash);border-radius:var(--r-md);overflow:hidden}
 .skillSample>.photo{aspect-ratio:2.65;height:auto;border-radius:0}
 .skillSample>div{padding:19px 22px 22px}
-.skillSample small{font-size:12px;letter-spacing:.035em;color:var(--rust)}
+.skillSample small{font-size:var(--fs-xs);letter-spacing:.035em;color:var(--accent-strong)}
 .skillSample h2{font:600 22px/1.55 var(--serif);margin:7px 0}
-.skillSample p,.measure p{color:#585349;line-height:1.78;font-size:14px}
-.skillSample button{margin-top:16px;min-height:37px;padding:7px 16px}
-.skillSample .plain{background:#fffdfa}
+.skillSample p,.measure p{color:var(--ink-2);line-height:1.78;font-size:14px}
+.skillSample button{margin-top:16px;padding:7px 16px}
+.skillSample .plain{background:var(--paper)}
 .skillSide .sect{margin-top:14px}
 .skillSide .hit{padding:12px 0;font-size:13px}
 .sktools{margin:15px 0}
-.sktools .plain,.sktools .mainBtn{font-size:13px;min-height:37px;padding:7px 13px}
-.skillBox{margin:18px 0;padding:1px 17px 16px;background:#f2eee7;border-radius:6px}
+.sktools .plain,.sktools .mainBtn{font-size:var(--fs-sm);padding:7px 13px}
+.skillBox{margin:18px 0;padding:1px 17px 16px;background:var(--wash);border-radius:var(--r-md)}
 .skillBox .sect{margin-top:5px;min-height:auto;padding:12px 0}
 .skillBox h2{font-size:16px}
-.measure{margin-top:15px;padding:14px 16px;background:#f1ede5;border-radius:6px;line-height:1.75}
-.skillBox .measure{background:#fffcf7}
-.measure b{color:#914525}.measure p,.measure h3{margin:5px 0 0}.measure small{font-size:12px}
+.measure{margin-top:15px;padding:14px 16px;background:var(--wash);border-radius:var(--r-md);line-height:1.75}
+.skillBox .measure{background:var(--paper)}
+.measure b{color:var(--accent-strong)}
+.measure p,.measure h3{margin:5px 0 0}
+.measure small{font-size:12px}
 .mmFields{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px}
 .mmFields label{display:flex;flex-direction:column;justify-content:end;min-width:0}
 .judge{padding-bottom:17px}
 .skRow .smallBtn{white-space:nowrap}
-.skRecord:hover,.skOpen:hover{background:#f4f1ec}
+@media(hover:hover){.skOpen:hover{background:var(--wash)}}
 .batch{padding-bottom:14px}
-@media(max-width:1050px){.cap{gap:24px}nav{gap:20px}.skillLayout{gap:28px;grid-template-columns:minmax(0,1.72fr) minmax(240px,.91fr)}.skRow{gap:8px}.skOpen{gap:14px}.skOpen>.photo{height:97px;width:92px}.skOpen b{font-size:18px}.skActions .icon{display:none}}
-@media(max-width:900px){.skillLayout{grid-template-columns:1fr}.skOpen>.photo{height:95px;width:132px}.skActions .icon{display:inline-flex}.skillSide{display:grid;grid-template-columns:1.15fr 1fr;gap:0 20px;align-items:start}.skillSide .skillSample{grid-row:1/6}.skillSide .sect{margin:0}.skillSide .hit{grid-column:2}.cap{gap:18px}nav{gap:15px}.brand{font-size:15px}}
-@media(max-width:730px){
-.cap nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
-.cap .navbtn{font-size:11px;min-height:49px}.cap .navbtn svg{width:20px;height:20px}
-.skRow{display:grid;grid-template-columns:1fr auto;gap:0 9px;padding:16px 0;align-items:start}
-.skOpen{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;grid-column:1/-1}
-.skOpen>.photo{width:70px;height:82px;align-self:start;margin-top:3px}
-.skOpen small,.skRecord small{font-size:11px}.skOpen b{font-size:18px}.skdesc{font-size:13px;margin-bottom:6px}
-.skActions{grid-column:1/-1;justify-content:end;margin-top:7px}
-.skActions .smallBtn{padding:6px 13px;min-height:36px}.skActions .icon{height:36px}
-.skillSide{display:block}.skillSample>.photo{aspect-ratio:2.8}
-.scopeTabs{justify-content:space-between;gap:15px}.scopeTabs button{font-size:13px;min-height:32px}
-.skRecord{gap:10px}.skRecord b{font-size:15px}.skRecord>.chip{font-size:11px;padding:3px 6px}
-.sktools{gap:8px}.mmFields{gap:2px 9px}.mmFields label{font-size:12px}.skillBox{padding:2px 12px 14px}.skillBox .kv{gap:3px}
-.measure{padding:12px}.measure p{font-size:13px}.skillSide .sect{margin-top:13px}
+@media(max-width:1080px){
+ .skillLayout{grid-template-columns:1fr;gap:28px}
+ .skRow{gap:8px}
+ .skOpen{gap:14px}
+ .skOpen b{font-size:18px}
+ .skOpen>:is(.photo,.fileTile){height:95px;width:132px}
+ .skActions .icon{display:inline-flex}
+ .skillSide{display:grid;grid-template-columns:1.15fr 1fr;gap:0 20px;align-items:start}
+ .skillSide .skillSample{grid-row:1/6}
+ .skillSide .sect{margin:0}
+ .skillSide .hit{grid-column:2}
 }
-@media(max-width:380px){.skOpen{grid-template-columns:59px minmax(0,1fr)}.skOpen>.photo{width:59px;height:72px}.scopeTabs{gap:8px}.sktools .plain,.sktools .mainBtn{padding:7px 10px}.skRow .skOpen b{font-size:17px}}
-
+@media(max-width:720px){
+ .skRow{display:grid;grid-template-columns:1fr auto;gap:0 9px;padding:16px 0;align-items:start}
+ .skOpen{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;grid-column:1/-1}
+ .skOpen>:is(.photo,.fileTile){width:70px;height:82px;align-self:start;margin-top:3px}
+ .skOpen small,.skRecord small{font-size:12px}
+ .skOpen b{font-size:18px}
+ .skdesc{font-size:13px;margin-bottom:6px}
+ .skActions{grid-column:1/-1;justify-content:end;margin-top:7px}
+ .skActions .smallBtn{padding:6px 13px}
+ .skillSide{display:block}
+ .skillSample>.photo{aspect-ratio:2.8}
+ .scopeTabs{justify-content:space-between;gap:15px}
+ .skRecord{gap:10px}
+ .skRecord b{font-size:15px}
+ .skRecord>.chip{font-size:12px;padding:3px 6px}
+ .sktools{gap:8px}
+ .mmFields{gap:2px 9px}
+ .mmFields label{font-size:12px}
+ .skillBox{padding:2px 12px 14px}
+ .skillBox .kv{gap:3px}
+ .measure{padding:12px}
+ .measure p{font-size:13px}
+ .skillSide .sect{margin-top:13px}
+}
+@media(max-width:380px){
+ .skOpen{grid-template-columns:59px minmax(0,1fr)}
+ .skOpen>:is(.photo,.fileTile){width:59px;height:72px}
+ .scopeTabs{gap:8px}
+ .sktools .plain,.sktools .mainBtn{padding:7px 10px}
+ .skRow .skOpen b{font-size:17px}
+}
 main .filters>.pills:has(button[data-act^="skTab"]){flex-wrap:wrap}
-@media(max-width:390px){main .filters>.pills:has(button[data-act^="skTab"]){display:grid;grid-template-columns:repeat(2,1fr);width:100%}}
-@media(min-width:731px) and (max-width:810px){.cap{gap:12px}.cap nav{gap:12px}.cap .spaceBtn{padding:5px 6px}.cap .brand{font-size:14px}}
+@media(max-width:380px){main .filters>.pills:has(button[data-act^="skTab"]){display:grid;grid-template-columns:repeat(2,1fr);width:100%}}
 .statGrid:has(>div:nth-child(5)){grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}
+
+.skOpen>.fileTile{aspect-ratio:auto}

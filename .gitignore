@@ -28,3 +28,13 @@ models.json
 设计反馈-*.json
 设计任务-*.json
 内部设计任务-*.zip
+
+# Per-installation state and operator service configuration
+managed-service.json
+managed-device.pem
+ai-config.json
+ai-keys.json
+*.secret
+*.log
+.studio-operator/
+studio-client/

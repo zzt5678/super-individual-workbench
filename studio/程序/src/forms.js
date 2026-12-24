@@ -244,7 +244,7 @@ function styleDialog(form){
  const key=form.dataset.form.split(':')[0]
  dialSections(form)
  const dirty=event=>{
-  if(event.target.matches('input:not([type=hidden],[type=search]),textarea:not([readonly]),select'))form.dataset.edited='yes'
+  if(event.target.matches('input:not([type=hidden],[type=search]),textarea:not([readonly]),select')){form.dataset.edited='yes';draftLater(form)}
   const error=form.querySelector('#alert')
   if(error)error.hidden=true
  }
@@ -275,11 +275,12 @@ function styleDialog(form){
  if(sectionTail?.querySelector('[required]'))sectionTail.classList.add('acknowledge')
  requestAnimationFrame(()=>{if(form.isConnected&&$('dlg').open){ctx.scan();form.querySelectorAll('.wDate input').forEach(el=>ctx.entry(el)?.syncDate?.())}})
 }
-function formInlineError(message){
+// field: named by the rule that failed (preferred). The wording match below is only for older rules without one.
+function formInlineError(message,field=''){
  const form=$('form'),kit=form?.studioFields
  if(!kit)return false
  const key=form.dataset.form.split(':')[0]
- const names=/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
+ const names=field?[field]:/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
  for(const name of names){
   const el=form.elements.namedItem(name)
   if(el&&el.nodeType===1&&!el.closest('[hidden]')&&kit.feedback(el,message))return true
@@ -292,20 +293,26 @@ function dismissEditor(offer=true){
  const dlg=$('dlg'),form=$('form'),key=form?.dataset.form.split(':')[0]
  if(saving)return
  const edited=offer&&form?.dataset.edited==='yes'&&reversibleForms.has(key)
- const capture={space,rev:s.rev,view,project}
+ const capture={space,cls:dlg.className,label:dlg.getAttribute('aria-label'),formKey:dlg.dataset.key}
+ if(edited)draftFlush()
  closeDialog()
  if(!edited)return
+ // The form element itself is kept, so 继续填写 brings back exactly what was typed, even after a sync or a page change.
  reopenDialog=()=>{
-  if(!$('dlg').open&&form===$('form')&&capture.space===space&&capture.view===view&&capture.project===project&&capture.rev===s.rev){
-   $('toast').hidden=true;clearTimeout(notice.timer)
-   dlg.showModal()
-   form.studioFields.scan();return
-  }
-  notice('当前记录已有变化，请重新打开原工作。')
+  if(capture.space!==space){notice('已经换到另一份记录，原来的内容保存在草稿里。');return}
+  if(sheetShown())return
+  stopClosing()
+  $('toast').hidden=true;clearTimeout(notice.timer)
+  if(form!==$('form')||!dlg.contains(form)){parkToast();dlg.replaceChildren(form);dlg.className=capture.cls;dlg.dataset.key=capture.formKey||'';if(capture.label)dlg.setAttribute('aria-label',capture.label)}
+  const back=dlg.querySelector('.dhead [data-act=sheetBack]');if(back)back.hidden=true
+  lastFocus=document.activeElement;lastFocusAct=lastFocus?.getAttribute?.('data-act')||''
+  sheet.stack=[];sheet.cur={act:'',title:capture.label||'',submit:true,onClose:null}
+  dlg.showModal();sheetHistoryArm();placeToast()
+  form.studioFields?.scan()
  }
- ownerToast('表单已关闭，内容未保存',b('继续填写','wfRestore'))
+ ownerToast('表单已关闭，内容还没保存',b('继续填写','wfRestore'))
  const thisRestore=reopenDialog
- setTimeout(()=>{if(reopenDialog===thisRestore&&!dlg.open){reopenDialog=null;if(form===$('form'))form.remove()}},7600)
+ setTimeout(()=>{if(reopenDialog===thisRestore&&!dlg.open)reopenDialog=null},15000)
 }
 function restoreEditor(){
  const revive=reopenDialog;reopenDialog=null
@@ -317,9 +324,66 @@ function clearResume(){
   if($('toast')?.querySelector('[data-act="wfRestore"]'))$('toast').hidden=true
  }
 }
+// Drafts of half-filled forms survive a reload, a closed tab or a phone that reclaimed the page.
+// They are keyed by record space and form, not by revision: restoring is offered whenever the same form opens again.
+const draftStoreKey='studio.drafts.v1'
+let draftTimer=0,draftPending=null
+const draftArea=()=>{try{return showcase?sessionStorage:localStorage}catch{return null}}
+const draftId=form=>form?.dataset?.form?space+'|'+form.dataset.form:''
+function draftsRead(){try{const v=JSON.parse(draftArea()?.getItem(draftStoreKey)||'{}');return v&&typeof v==='object'?v:{}}catch{return {}}}
+function draftsWrite(map){try{draftArea()?.setItem(draftStoreKey,JSON.stringify(pruneDrafts(map,Date.now())))}catch{}}
+function draftFields(form){
+ const out={}
+ let filled=false
+ for(const el of form.elements){
+  if(!el.name||['file','hidden','submit','button','search','password'].includes(el.type))continue
+  if(el.type==='checkbox'||el.type==='radio'){out[el.name+'='+el.value]=el.checked;continue}
+  out[el.name]=el.value
+  if((el.tagName==='TEXTAREA'||el.type==='text')&&el.value.trim())filled=true
+ }
+ return filled?out:null
+}
+function draftLater(form){
+ if(!reversibleForms.has((form.dataset.form||'').split(':')[0]))return
+ draftPending=form;clearTimeout(draftTimer);draftTimer=setTimeout(draftFlush,600)
+}
+function draftFlush(){
+ clearTimeout(draftTimer)
+ const form=draftPending;draftPending=null
+ if(!form)return
+ const id=draftId(form),fields=draftFields(form),map=draftsRead()
+ if(fields)map[id]={at:Date.now(),title:$('dlg').getAttribute('aria-label')||'',fields};else delete map[id]
+ draftsWrite(map)
+}
+function draftClear(id){
+ if(!id)return
+ if(draftPending&&draftId(draftPending)===id){clearTimeout(draftTimer);draftPending=null}
+ const map=draftsRead();if(map[id]){delete map[id];draftsWrite(map)}
+}
+function draftFill(form,fields){
+ for(const el of form.elements){
+  if(!el.name||el.type==='file'||el.type==='hidden')continue
+  if(el.type==='checkbox'||el.type==='radio'){const k=el.name+'='+el.value;if(k in fields)el.checked=!!fields[k]}
+  else if(el.name in fields)el.value=fields[el.name]
+  el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ form.dataset.edited='yes';form.studioFields?.scan()
+}
+function offerDraft(form){
+ if(!form||!reversibleForms.has((form.dataset.form||'').split(':')[0]))return
+ const id=draftId(form),saved=draftsRead()[id]
+ if(!saved)return
+ const now=draftFields(form)||{}
+ if(Object.entries(saved.fields).every(([k,v])=>now[k]===v))return
+ const btn=noticeAction('上次没写完的内容还在','恢复',()=>{if($('form')===form)draftFill(form,saved.fields)},{ms:12000})
+ if(btn)btn.dataset.draft='1'
+}
 function setupLiveFields(){
+ // Esc (and Android Back on a modal) goes back one layer first, then closes.
  document.getElementById('dlg').addEventListener('cancel',e=>{
-  e.preventDefault();dismissEditor(true)
+  e.preventDefault()
+  if(studioPicker&&document.querySelector('.optionPanel'))return studioPicker.close(true)
+  if(sheet.stack.length)sheetBack();else dismissEditor(true)
  })
 }
 

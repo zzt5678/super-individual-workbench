@@ -1,66 +1,103 @@
-# 超级个体工作台 · 设计所版
+# 设计所工作台
 
-给小型设计团队的负责人使用。早上打开「今天」看哪些交付等你验收、哪些工作卡住了。项目结束后，设计图、模型、返工原因和最终采用的做法仍能按项目查到。
+给 5–10 人室内设计所老板用的工作台。打开就回答两个问题：**谁还欠我东西，什么等我处理。**
 
-[下载互动演示](https://github.com/zzt5678/super-individual-workbench/raw/refs/heads/main/studio/index.html) · [下载完整项目 ZIP](https://github.com/zzt5678/super-individual-workbench/archive/refs/heads/main.zip) · [新版源码](studio/程序/src/) · [使用说明](studio/使用说明.md) · [原主理人版](owner.md)
+[下载互动演示](https://github.com/zzt5678/super-individual-workbench/raw/refs/heads/main/studio/index.html) · [安装和使用](studio/使用说明.md) · [部署、授权与发卡](operator/README.md) · [旧版主理人工作台](owner.md)
 
-## 用一条客户反馈试试
+![首页的三类事项分别是等你验收、进度受阻、你来决定](studio/程序/docs/截图/首页.jpg)
 
-下载并用浏览器打开 [studio/index.html](studio/index.html)。所有案例均为虚构，演示无需登录。刷新页面会恢复初始状态，请勿填写真实资料。
+## 它能帮你做什么
 
-1. 首页「工作分派」里有一条反馈，客户没看懂餐厅改了哪里。点「派活」，核对负责人和要求后点「生成派活单」。
-2. 点「模拟员工填写」和「填入示例」，看员工如何记录实际情况和处理结果。可以改写回复，也可以切换到「遇到困难」。
-3. 点「交回结果」，回到老板端选择「验收结果」。确认后点「验收并保存」，到「已收好」回看。
-4. 回首页点技能库的「试算一下」。在样例条件下，将桌边至柜体的距离从 1550 改成 1750 mm，观察剩余净距从低于项目要求 120 mm 变为多出 80 mm。实际方案仍需复核开启轨迹与现场条件。
+- **一句话交代**：写「周然周五前把平面图给我」，人、项目、日期自动认出来，生成一段发给他的消息，你自己在微信里发。
+- **追和收**：派出去的活谁在做、发出去几天、有没有交回，一眼看到；拖了就点「催一下」。
+- **验收和退回**：交回的东西点一下验收；退回时写一句哪里要改，改好验收后「上次为什么改」自动记成经验。
+- **聊天记录变待办**：把微信里的聊天贴进来，找出交代的事、别人答应你的事、客户的要求，先放进「待确认」，你点头才算数。
+- **每天自动读聊天记录**：导出工具每天把聊天放进一个文件夹的话，在设置里接上它，工作台每天只读新增的部分，交给你的 AI 整理。只读，不改里面的文件；不读聊天软件自己的数据。同事、组、称呼、项目进度也可以让 AI 从聊天里理出来，你一条条确认。
+- **经验越攒越多**：所里的做法和规矩都在「技能库」，派类似的活、验收类似的东西时会自动提醒。员工和 AI 都照着做。
+- **接上 AI 更省事**：可以接国内常见的大模型，也可以接你自己的 Claude、ChatGPT 订阅。AI 写的都是草稿，你确认了才生效；不接也照常能用。
 
-## 在本机使用
+### 1.4 新增部署与授权
 
-需要 Node.js 24。下载完整项目并解压，macOS 可打开 [studio](studio/) 目录里的「打开设计所工作台.command」。也可以在仓库根目录运行下列命令。
+在本机检查 6 项开发工具，按设计归档、资料整理或开发协作准备工作区。可选的部署卡只生成一次方案。自动任务卡需单独激活和开启，目前仅用于每天给待办类别排序。
+
+项目记录默认保存在本机。使用发行方服务时，部署规划只发送系统类型、架构、使用场景和工具有无，排序只发送五项数量。自备模型和外部助手能看到的资料范围请参阅[使用说明](studio/使用说明.md)。
+
+| 首页（手机） | 技能库 |
+|---|---|
+| ![手机首页](studio/程序/docs/截图/手机首页.jpg) | ![技能库](studio/程序/docs/截图/技能库.jpg) |
+
+三张截图在 [studio/程序/docs/截图/](studio/程序/docs/截图/)，用的都是编出来的示例数据。
+
+## 试一下
+
+用浏览器打开 [studio/index.html](studio/index.html)（一个文件，不用安装，也不用联网）。第一次打开会有一段 60 秒的导览，带你看：谁还欠我东西 → 一句话交代 → 交回与验收 → 退回就是在攒经验 → 待确认。看完可以自己随便点，刷新页面就恢复原样。里面的人名和项目都是编的，请不要填真实客户的资料。
+
+正式使用时，下载仓库 ZIP 解压，打开 `studio` 文件夹，Mac 双击「打开设计所工作台.command」，Windows 双击对应的 `.bat`。从首次引导的「检查环境」或「设置 → 部署与授权」开始。根目录的 `index.html` 是旧版。
+
+公开源码默认不连接发行方，不含可用卡密或发行方 API 密钥。授权服务只处理部署和待办排序。[查看发行方部署指南](operator/README.md)。
+
+---
+
+## 写给开发者
+
+零依赖：只用 Node.js 24 自带的模块（含 `node:sqlite`），没有包管理器、框架和打包器。前端是若干个全局作用域的 `.js` 文件，由 `build.mjs` 拼成一个 HTML；领域逻辑是前后端共用的纯函数 `.mjs`。
+
+### 目录
+
+| 位置 | 内容 |
+|---|---|
+| `studio/打开设计所工作台.command` / `.bat` | 启动器（macOS / Windows；Windows 版未在实机验证） |
+| `studio/使用说明.md` | 老板看的说明 |
+| `studio/index.html` | 互动演示（构建产物，虚构数据） |
+| `studio/程序/src/` | 全部源码：`domain.mjs`（`change()` 唯一写入口）、`server.mjs`、`store.mjs`、`ai*.mjs`、`gateway.mjs` 等；页面脚本 `*.js` |
+| `studio/程序/tests/` | `node:test` 测试 |
+| `studio/程序/docs/` | 维护文档，索引见下 |
+| `studio/程序/examples/` | 虚构样例、便携技能、行业经验模板 |
+| 根目录 `index.html`、`owner.md` | 旧的单文件主理人版，保留不动 |
+
+### 运行、构建、测试
 
 ```sh
-node studio/程序/src/local.mjs start
-```
-
-浏览器打开 [本机工作台](http://127.0.0.1:4179/)。先用演示数据试用。要保存自己的工作，点右上角「演示数据 → 进入我的设计所」。结束使用时，关闭浏览器不会停止服务，可以运行以下命令。
-
-```sh
+node studio/程序/src/local.mjs start     # 本机版，最后一行打印一次性打开链接
 node studio/程序/src/local.mjs stop
-```
 
-**保护资料。** 本机免密版本只供可信设备使用。管理端和独立填写端分别监听本机的 4179 和 4181 端口。请勿将这两个端口直接暴露到公网。真实项目记录与库内附件以明文保存在 `studio/本机数据/`。更新或换电脑前，先关闭服务并备份整个数据目录。只登记了路径的原件需要单独备份。
-
-请勿将客户资料、聊天记录、凭据、导出的台账或工作回单提交到仓库、Issue 或 PR。分享给其他团队时，使用干净的源码包。
-
-## 日期与时区
-
-演示页、离线页和本机版自动使用设备时区。跨时区访问工作站时，主理人页面按浏览器时区显示今天，后台复盘、独立回单和权限有效期由工作站的系统时区统一判断。已保存的截止日和历史日期保持不变。旧版单文件的演示练习保留固定样例日期，切换到私人空间后跟随设备。
-
-## 日常工作
-
-| 场景 | 操作 |
-| --- | --- |
-| 交代工作 | 从员工页选人，或在首页写一句话。点「复制派活消息」，自行粘贴发送 |
-| 处理反馈 | 选择回复方式，核对结果、附件及修改依据，验收或退回补充 |
-| 复用项目资料 | 在项目和设计库查案例、模型、图纸与风格笔记，按授权范围引用 |
-| 保留专业做法 | 在技能库查适用条件、版本和项目记录。员工可以留下反馈，候选改动经验证后再启用 |
-
-项目编辑、员工、派活、回单和技能复盘共用一套输入组件。支持分组跳转、名单筛选、快捷日期、拖入附件和逐项提示。常用编辑表单误关后可在短时间内点「继续填写」。
-
-本机版可导入授权导出的成员名单，不自动读取聊天记录或代发消息。默认不连接外部模型。手机访问正式台账、员工跨设备提交和模型接入需要单独配置受控服务。详见[派活与回单](studio/程序/docs/dispatch.md)、[表单说明](studio/程序/docs/forms.md)、[技能库](studio/程序/docs/skills-home.md)和[工作站维护](studio/程序/README.md)。
-
-## 构建和验证
-
-本机版随仓库附带已构建页面。修改源码后，从仓库根目录执行以下命令。测试使用临时台账、模拟模型和本机回环端口。
-
-```sh
 cd studio/程序
-node build.mjs
-node build.mjs --showcase ../演示配图 ../index.html
-node --test tests/*.test.mjs
+node build.mjs                                   # 生成 index.html（服务用）和离线单文件副本
+node build.mjs --showcase ../演示配图 ../index.html # 重建互动演示
+node --test --test-concurrency=1 tests/*.test.mjs ../../operator/tests/*.test.mjs
 ```
 
-第一条构建命令生成服务使用的页面和独立离线副本。第二条用压缩配图重建互动演示。图标授权见 [Lucide LICENSE](studio/程序/icons/LICENSE)。
+数据目录默认在 macOS `~/Library/Application Support/StudioWorkbench`、Windows `%APPDATA%\StudioWorkbench`、Linux `~/.local/share/studio-workbench`，环境变量 `STUDIO_DATA` 可改。构建产物 `studio/index.html`、`studio/程序/index.html` 由集成步骤统一重建。
 
-## 之前用过主理人版？
+在仓库根目录用 `node operator/manage.mjs pack <新目录>` 生成客户包。修改分发文件后先重建网页并暂存要发布的文件，再运行 `node operator/freeze.mjs` 并核对清单。
 
-仓库根目录的 [index.html](index.html) 保留原有单文件版本，原下载链接继续有效。[原版使用说明与备份方法](owner.md) 仍可查阅。设计所版使用独立的数据目录，不会自动迁移旧版浏览器里的资料。请保留旧文件和原版导出备份。
+### 维护约定
+
+- 所有写入（老板操作、员工回单、平台 AI、外部助手、聊天导入）最终都是一条 `change(state, command, day, id)` 命令；AI 和导入只往「待确认」里放提议。
+- 插进 HTML 的动态文本一律经 `h()` 转义；Host / Origin / Sec-Fetch-Site 校验不能退化。
+- 不引入第三方依赖；新页面文件要加进 `build.mjs` 的清单。
+
+### 对外能兑现的三句话
+
+1. 资产换模型不丢：项目、资料、经验、做法、长期记忆都存在工作台里，换哪个模型来接都是同一份。
+2. 数值核对对任何模型结果一致：尺寸核对由工作台用固定算法计算，不经过模型。
+3. 方法类经验换模型需要抽查：做法是给模型读的文字，不同模型理解不同，换模型后先挑一两件事抽查。
+
+### 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [程序/README.md](studio/程序/README.md) | 技术说明：部署方式、数据与备份、更新 |
+| [docs/陪跑手册.md](studio/程序/docs/陪跑手册.md) | 带一位新老板上手的操作清单 |
+| [docs/inbox.md](studio/程序/docs/inbox.md) | 一句话预填、回单、撤回、待确认与长期记忆 |
+| [docs/ops-api.md](studio/程序/docs/ops-api.md) | 服务端接口、身份、备份、启动器 |
+| [docs/ai.md](studio/程序/docs/ai.md) | 平台 AI：接入类型、用途、提示词、上限 |
+| [docs/gateway.md](studio/程序/docs/gateway.md) | 对接网关：MCP、REST、访问令牌 |
+| [docs/import.md](studio/程序/docs/import.md) | 聊天记录与往年资料导入 |
+| [docs/ui-contracts.md](studio/程序/docs/ui-contracts.md) | 样式类名与前端全局能力 |
+| [docs/dispatch.md](studio/程序/docs/dispatch.md) | 派活消息与员工回单 |
+| [docs/skills.md](studio/程序/docs/skills.md)、[skills-home.md](studio/程序/docs/skills-home.md)、[skill-contracts.md](studio/程序/docs/skill-contracts.md) | 技能库与经验 |
+| [docs/mobile.md](studio/程序/docs/mobile.md)、[deploy.md](studio/程序/docs/deploy.md) | 手机访问与部署 |
+| [docs/qa.md](studio/程序/docs/qa.md)、[research.md](studio/程序/docs/research.md) | 验证记录与产品调研 |
+
+请勿把客户资料、聊天记录、密钥或导出的记录提交到仓库。图标来自 Lucide，授权见 [icons/LICENSE](studio/程序/icons/LICENSE)。

@@ -1,15 +1,42 @@
 // Compiled only into the isolated, disposable public demonstration.
+// The 体验版 button: what this is, in one line, then one main road (the tour) and a few places to look around (BOSS-7, BOSS-19).
 function showcaseGuide(){
- openBox('体验设计所工作台',formNote('当前是虚构案例。操作只在这个标签页生效，刷新即重置。请勿填写客户资料。','info')+
- b('派一项工作，试试员工回单','txQueue:avail','hit','send')+
- b('查看项目和交付案例','nav:1','hit','folder-kanban')+
- b('查看团队工作','nav:3','hit','users-round')+
- b('试算专业技能','slLibrary','hit','sparkles')+
- hint('演示不连接聊天账号、客户系统或外部 AI。可试用预置数据和本地功能。')+
- toolsBar(b('恢复初始演示','demoReset','plain','refresh-cw')))
+ openBox('这是给设计所老板用的工作台','<p class="demoPitch">谁还欠你东西、什么等你处理，打开就能看到。交代一句话，收回来点一下验收，退回的原因会记成经验。</p>'+
+ b('看 60 秒导览','obTour','hit','circle-arrow-right')+
+ b('派一项工作，扮一回员工交回','txQueue:avail','hit','send')+
+ b('看项目和交付过的案例','nav:1','hit','folder-kanban')+
+ b('看所里的经验和做法','slLibrary','hit','sparkles')+
+ hint('这里的人名、项目都是编的，随便点。刷新页面就恢复原样，请不要填真实客户的资料。正式使用时，工作台装在你们所自己的电脑上。')+
+ toolsBar(b('恢复成刚打开的样子','demoReset','plain','refresh-cw')))
+}
+// 60-second tour on real elements of the demo home page. Each step points at something the visitor can click afterwards.
+const showcaseChat='12月18日 上午10:02\n林知夏：客户说餐厅别用深色木饰面，想要浅一点\n我：好，周五前出一版浅色的给我看\n周然：主卧衣柜的五金样品我明天带去工地\n沈禾：光影庭院的效果图下周一能交'
+function showcaseTour(){
+ const toHome=()=>{if(view!==0||project)navigate(0)}
+ const find=Onboarding.firstVisible
+ const chat=()=>typeof ChatImport!=='undefined'&&typeof ChatImport.open==='function'
+ Onboarding.tour([
+  {before:toHome,title:'60 秒看懂这个工作台',text:'这是一家虚构设计所的首页。下面带你看老板每天最常做的几件事，指到的都是页面上真的按钮，看完可以自己点。',nextLabel:'开始'},
+  {before:toHome,find:()=>find('.owedPanel','.focusList'),title:'谁还欠我东西',text:'派出去还没交回的活都在这里，聊天里别人答应了还没给的也在（等对方）：谁、哪件事、过了几天。点「催一下」会帮你写好催的话，你复制了自己发。'},
+  {before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'一句话交代',text:'写一句「陈屿明天把光影庭院的餐厅图给我」，人、项目、日期会自动认出来，再生成一段发给他的消息。',
+   actions:[{label:'试一句',run:()=>captureOne('','','','陈屿明天把光影庭院的餐厅图给我')}]},
+  {before:toHome,find:()=>find('.focusList .ownerItem.olive','.focusList .ownerItem'),title:'交回与验收',text:'员工交回来的东西排在最上面。看一眼，点「验收通过」就记进项目和他的记录；点错了可以撤回。'},
+  {before:toHome,find:()=>find('.focusList .ownerItem.olive [data-act^="oReturn:"]','.focusList .ownerItem.olive','.focusList .ownerItem'),title:'退回，就是在攒经验',text:'不满意就退回，写一句哪里要改。改好验收后，「上次为什么改」会自动记成一条经验，下次派类似的活会提醒。'},
+  {when:chat,before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把微信里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',
+   actions:[{label:'试一段示例聊天',run:()=>ChatImport.open(showcaseChat)}]},
+  {when:()=>!!find('.inboxCard'),before:toHome,find:()=>find('.inboxCard'),title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议都排在这里。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
+  {when:()=>!find('.inboxCard'),before:toHome,title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议，会在首页顶上出现一张「有几条待你确认」的卡片。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
+  {before:toHome,title:'就这些',text:'这些都是编的例子，可以随便点。正式使用时，工作台装在你们所自己的电脑上，资料只放在那里。想重看，点右上角「体验版」。',endLabel:'自己点点看'}
+ ])
+}
+// First visit only (kept in this browser when it allows); a browser without storage shows it on every visit.
+function showcaseFirstRun(){
+ let seen=false
+ try{seen=localStorage.getItem('studio.tour.v1')==='seen';localStorage.setItem('studio.tour.v1','seen')}catch{}
+ if(!seen)showcaseTour()
 }
 function showcaseReset(){
- openBox('恢复初始演示',hint('本标签页里刚才试填的内容会清空。其他访客和正式数据都不受影响。'),'demoRestart','恢复演示')
+ openBox('恢复初始演示',hint('刚才试填的内容会清空，回到刚打开时的样子。别人看到的演示不受影响。'),'demoRestart','恢复演示')
 }
 function previewReceipt(id){
  const record=assignment(id)
@@ -29,11 +56,12 @@ function previewReceipt(id){
   else workCard(id)
  },{once:true})
  overlay.showModal()
- operateTicket(seed,overlay,async(reply,file)=>{
+ operateTicket(seed,overlay,async(reply,file,list=[])=>{
   const item=assignment(id)
   ensure(!received&&D.canReceive(item,d)&&reply.code===D.code(item),'当前回单已失效。')
   const body=D.response(item.kind,reply)
-  if(file){body.file=await storeFile(file);body.filename=file.name}
+  if(list.length){body.files=[];for(const x of list)body.files.push({id:await storeFile(x.file),name:x.file.name,...(x.thumb?{thumb:await storeFile(x.thumb)}:{})})}
+  else if(file){body.file=await storeFile(file);body.filename=file.name}
   await save({type:'d-reply',id,code:reply.code,...body},null,'preview')
   received=true
   overlay.querySelector('#backToOwner').innerHTML=ic('arrow-left')+'回老板端验收'

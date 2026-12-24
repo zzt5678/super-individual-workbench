@@ -6,7 +6,7 @@ import {Starters} from '../src/starter.mjs'
 const dest=fileURLToPath(new URL('../examples/skills',import.meta.url))
 for(const t of Starters){
  P.checkVersion(t)
- const doc=P.markdown({...t,n:t.rev},{id:t.id,project:''}),folder=join(dest,doc.name)
+ const files=P.templateFiles(t,'2026-01-01'),doc=P.markdown({...t,n:t.rev},{id:t.id,project:'',files}),folder=join(dest,doc.name)
  mkdirSync(folder,{recursive:true})
  writeFileSync(join(folder,'SKILL.md'),doc.body)
  if(doc.reference){
@@ -17,5 +17,6 @@ for(const t of Starters){
   mkdirSync(join(folder,'scripts'),{recursive:true})
   writeFileSync(join(folder,'scripts','check.mjs'),doc.script)
  }
+ for(const f of files){mkdirSync(join(folder,f.path,'..'),{recursive:true});writeFileSync(join(folder,f.path),f.text)}
  console.log(doc.name)
 }

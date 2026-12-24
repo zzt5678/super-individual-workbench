@@ -1,0 +1,56 @@
+/* 上手引导：真实空间的四步路、「接下来试试」卡、演示页的高亮导览（onboarding.js） */
+.obWrap{max-width:720px;margin:clamp(8px,3vw,32px) auto var(--s-7)}
+.obHead h1{font-size:clamp(24px,2.6vw,34px);line-height:1.45;margin:4px 0 0}
+.obHead p{margin:10px 0 var(--s-5);color:var(--dim);font-size:var(--fs-md);line-height:1.8}
+.obSteps{margin-bottom:var(--s-4)}
+.obCard{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(18px,3vw,28px);box-shadow:var(--sh-1)}
+.obCard h2{font-size:var(--fs-xl);margin:4px 0 var(--s-4)}
+.obNo{color:var(--dim);font-size:var(--fs-sm)}
+.obField{display:flex;flex-direction:column;gap:6px;margin:0 0 var(--s-4);font-size:var(--fs-base);color:var(--ink-2)}
+.obField input,.obField textarea{width:100%}
+.obField textarea{min-height:110px;resize:vertical}
+.obAfter{display:flex;gap:10px;align-items:flex-start;margin:var(--s-4) 0;padding:12px 14px;background:var(--accent-wash);border-radius:var(--r-md);color:var(--ink);font-size:var(--fs-base);line-height:1.7}
+.obAfter svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--accent-strong)}
+.obAfter b{font-weight:var(--w-strong)}
+.obAfter.quiet{background:var(--wash)}
+.obBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center;margin-top:var(--s-4)}
+.obBtns .link:first-child{margin-right:auto}
+.obFoot{display:flex;justify-content:center;margin-top:var(--s-4)}
+.obNextCard{margin:0 0 var(--s-5);padding:16px 18px;border:1px solid var(--accent-line);background:var(--accent-wash);border-radius:var(--r-lg)}
+.obNextHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.obNextHead h2{font-size:var(--fs-lg);margin:0}
+.obNextList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.obTry{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink);font-size:var(--fs-base);line-height:1.6}
+.obTry svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--accent-strong)}
+.obTry b{display:block;font-weight:var(--w-strong)}
+.obTry small{display:block;color:var(--dim);font-size:var(--fs-sm)}
+.obTry.done{background:transparent;border-style:dashed;color:var(--dim)}
+.obTry.done svg{color:var(--ok)}
+@media(hover:hover){.obTry:not(.done):hover{border-color:var(--accent-line)}}
+@media(max-width:720px){
+ .obNextList{grid-template-columns:1fr}
+ .obBtns{justify-content:stretch}
+ .obBtns .mainBtn{flex:1 1 100%;justify-content:center;min-height:44px}
+ .obBtns .plain{flex:1}
+}
+/* 导览：一层挡住页面点击，一个高亮框，一张说明卡；手机上说明卡贴底 */
+.obTour{position:fixed;inset:0;z-index:90}
+.obBlock{position:absolute;inset:0;background:transparent}
+.obTour.free .obBlock{background:var(--overlay)}
+.obRing{position:fixed;border-radius:var(--r-lg);box-shadow:0 0 0 3px var(--accent),0 0 0 9999px var(--overlay);pointer-events:none}
+.obTip{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:var(--r-lg);box-shadow:var(--sh-3);padding:18px 18px 14px;outline:none}
+.obTour.free .obTip{top:50%;left:50%;transform:translate(-50%,-50%)}
+.obTip h2{font-size:var(--fs-lg);margin:2px 0 6px;line-height:1.5}
+.obTip p{margin:0;color:var(--ink-2);font-size:var(--fs-base);line-height:1.75}
+.obCount{color:var(--dim);font-size:var(--fs-xs)}
+.obTipBtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.obTipBtns .spacer{flex:1}
+@media(prefers-reduced-motion:no-preference){
+ .obRing{transition:top var(--t-base) var(--ease-out),left var(--t-base) var(--ease-out),width var(--t-base) var(--ease-out),height var(--t-base) var(--ease-out)}
+ .obTip{transition:top var(--t-base) var(--ease-out),left var(--t-base) var(--ease-out)}
+}
+@media(max-width:720px){
+ .obTip,.obTour.free .obTip{top:auto;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;transform:none}
+ .obTour.up .obTip{top:calc(12px + env(safe-area-inset-top));bottom:auto}
+ .obTipBtns button{min-height:44px}
+}

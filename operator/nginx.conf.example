@@ -1,0 +1,28 @@
+# Include from the http context. Replace the example host and certificate paths.
+# For a TLS terminator/tunnel, adapt the listener and configure the trusted client-IP chain separately.
+limit_req_zone $binary_remote_addr zone=studio_assist:10m rate=12r/m;
+server {
+    listen 443 ssl;
+    server_name assist.example.com;
+    ssl_certificate     /etc/letsencrypt/live/assist.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/assist.example.com/privkey.pem;
+    server_tokens off;
+
+    location = /v1/assist {
+        limit_except POST { deny all; }
+        limit_req zone=studio_assist burst=6 nodelay;
+        limit_req_status 429;
+        client_max_body_size 4k;
+        client_body_buffer_size 8k;
+        client_body_timeout 10s;
+        access_log off;
+        proxy_pass http://127.0.0.1:4781;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_next_upstream off;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 40s;
+        proxy_cache off;
+    }
+    location / { return 404; }
+}

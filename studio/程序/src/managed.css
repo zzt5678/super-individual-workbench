@@ -1,0 +1,31 @@
+.msBox{padding:0 0 10px;color:var(--ink-2);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.msBox p{margin:6px 0 12px}
+.msBox h3,.msPlan strong{color:var(--ink);font-size:var(--fs-base)}
+.msBox h3{margin:0 0 4px}
+.msBox details>summary{font-weight:var(--w-medium);min-height:40px;padding-block:9px;color:var(--accent-strong)}
+.msField,.msSummary,.msLine,.msDone,.msCheck li{display:flex;gap:12px;align-items:center}
+.msField{align-items:flex-end;flex-wrap:wrap;margin-block:14px}
+.msField label{flex:1 1 230px;min-width:0;font-weight:var(--w-medium)}
+.msField input,.msField select{display:block;min-height:44px;width:100%;max-width:100%;font-size:16px;margin-top:5px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--r-md)}
+.msSummary,.msCheck li{justify-content:space-between;padding-block:10px;border-top:1px solid var(--line)}
+.msSummary{flex-wrap:wrap;gap:4px}
+.msSummary strong{color:var(--ink)}
+.msCheck ul{list-style:none;margin:0;padding:0}
+.msCheck a{color:var(--accent-strong);font-weight:var(--w-strong);text-underline-offset:3px}
+.msCheck small{display:block;line-height:1.6;font-size:var(--fs-sm);margin-top:2px}
+.msOK,.msMiss{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.msOK,.msDone{color:#385840}
+.msMiss{color:#8a451e}
+.msBox svg,.msLine svg{width:17px;height:17px;flex-shrink:0}
+.msPlan,.msLine{border-radius:var(--r-md);background:var(--wash-2);padding:14px 16px;margin:6px 0 15px}
+.msPlan ol{padding-left:20px;line-height:1.9;margin-block:10px}
+.msPlan .msPath{font:var(--fs-sm)/1.6 var(--mono);user-select:all}
+.msPlan p:last-child{margin-bottom:0}
+.msBlock{border-top:1px solid var(--line);padding:16px 0 8px;margin-top:14px}
+.msLine{margin-bottom:16px;font-size:var(--fs-sm)}
+.msLine span{flex:1}
+.msDone,#msFeedback:not(:empty){margin-top:12px}
+#msFeedback{font-size:var(--fs-sm)}
+@media(max-width:720px){.msField button{width:100%}.msCheck li{align-items:flex-start}.msLine{flex-wrap:wrap}.msPlan{padding:12px}}
+.ciExample{display:block;max-width:38ch;overflow-wrap:anywhere;margin-top:3px;color:var(--ink-2)}
+@media(min-width:1081px){.setNav{max-height:calc(100dvh - 116px);overflow-y:auto;overscroll-behavior:contain}}

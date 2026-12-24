@@ -1,14 +1,17 @@
-import test from 'node:test'
+import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {inspectFolder,auditState} from '../src/verify.mjs'
 import {snapshot} from '../src/snapshot.mjs'
 import {job,fresh,step,feedback,verify,ready} from './practice-fixtures.mjs'
+// Temporary folders hold whole databases: removed when this file is done (DAT-11).
+const keptDirs=[],keepDir=d=>{keptDirs.push(d);return d}
+after(()=>{for(const d of keptDirs)rmSync(d,{recursive:true,force:true})})
 test('模拟旧版客户升级，只对临时副本写入，新版空技能不会把演示经验放入私有空间',async()=>{
- const temp=mkdtempSync(join(tmpdir(),'skill-migration-')),dst=join(temp,'fresh')
+ const temp=keepDir(mkdtempSync(join(tmpdir(),'skill-migration-'))),dst=join(temp,'fresh')
  const db=new DatabaseSync(join(temp,'studio.sqlite'))
  const legacy=fresh();delete legacy.practice
  try{

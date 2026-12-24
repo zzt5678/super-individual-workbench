@@ -14,29 +14,29 @@ const recordsFor=f=>repo().cases.filter(x=>x.skill===f.id||f.versions.some(v=>v.
 const runCount=id=>P.impact(s,id).receipts
 function statusOf(f,v){
  if(f.paused)return '已暂停'
- if(v.status!=='试用')return v.status
- return f.deploy.some(k=>models.some(m=>m.key===k.model)&&P.serving(f,v,k.model,d))?'按模型启用':'仅试用'
+ if(v.status!=='试用')return v.status==='候选'?'待整理':v.status
+ return f.deploy.some(k=>models.some(m=>m.key===k.model)&&P.serving(f,v,k.model,d))?'已核实 · 已严格核实':'已核实'
 }
 function skNav(k){skTab=k;q='';goto(5)}
 function skRow(f){
  const v=f.versions[0],state=statusOf(f,v),recs=recordsFor(f)
  const a=v.refs.map(k=>byId(repo().cases,k)).find(x=>x.approved),img=a?p(a.project).art:0
- const previous=f.versions.find(i=>i.id!==v.id&&statusOf(f,i)==='按模型启用')
+ const previous=f.versions.find(i=>i.id!==v.id&&i.status==='试用')
  const org=f.project?'项目 · '+scopeText(f):scopeText(f)
- const used=runCount(v.id)
- return '<article class="skRow"><button class="skOpen" data-act="skDetail:'+v.id+'">'+photo(img)+'<span><small>'+h(org)+'　/　'+h(f.purpose)+'</small><b>'+h(v.title)+'</b><span class="skdesc">'+h(cut(v.trigger,52))+'</span><small>v'+v.n+' · '+h(state)+(previous?'　已有 v'+previous.n+' 在用':'')+'　 '+used+' 次模型回执　 '+recs.filter(x=>x.run&&x.version===v.id).length+' 条反馈</small></span></button>'+
- '<div class="skActions">'+(v.status==='试用'&&!f.paused&&live().some(a=>!f.project||a.id===f.project)?b('试跑','skTry:'+v.id,'smallBtn','sun'):'')+ib('查看 '+v.title,'skDetail:'+v.id,'chevron-right')+'</div></article>'
+ const used=(f.use?.hint||0)+(f.use?.cite||0)
+ return '<article class="skRow"><button class="skOpen" data-act="skDetail:'+v.id+'">'+(space==='demo'?photo(img):fileTile({kind:'做法'}))+'<span><small>'+h(org)+'　/　'+h(f.purpose)+'</small><b>'+h(v.title)+'</b><span class="skdesc">'+h(cut(v.trigger,52))+'</span><small>v'+v.n+' · '+h(state)+(previous?'　v'+previous.n+' 仍在用':'')+(used?'　用上 '+used+' 次':'')+(recs.length?'　'+recs.length+' 条案例':'')+'</small></span></button>'+
+ '<div class="skActions">'+(v.status==='试用'&&!f.paused&&live().some(a=>!f.project||a.id===f.project)?b('用于项目','skTry:'+v.id,'smallBtn','sun'):'')+ib('查看 '+v.title,'skDetail:'+v.id,'chevron-right')+'</div></article>'
 }
 function caseRow(x){
  return '<button class="skRecord" data-act="skCase:'+x.id+'"><span><small>'+h(p(x.project).name+' · '+(x.author||'主理人')+' · '+x.source+(x.rating?' · '+x.rating:''))+'</small><b>'+h(cut(x.problem,60))+'</b><small>'+h(x.locator)+'</small></span>'+chip(x.dismissed?'已存档':x.approved?x.share?'所内可用':'限本案':x.handled?'回单已验收':x.follow?'回访 '+fmt(x.follow):'待核实')+ic('chevron-right')+'</button>'
 }
 function skLanding(){
  const r=repo(),lib=skills(),todo=r.cases.filter(P.pending).length
- return '<div class="crumb">'+b('技能库','slLibrary','link','arrow-left')+'</div>'+head('技能维护',b('从旧案提炼','skMine','mainBtn','layers')+b('记录经验','skNewCase','plain','plus'),'公司积累专业方法，项目保留例外。新做法先验证，再决定是否沿用。')+
+ return '<div class="crumb">'+b('技能库','slLibrary','link','arrow-left')+'</div>'+head('版本与严格核实',b('记经验','slNote','mainBtn','plus')+b('从旧案提炼','skMine','plain','layers'),'维护区：版本、案例和可选的严格核实。日常记经验、找经验在技能库首页。')+
  '<div class="filters">'+pills([['技能库',lib.length],['案例与反馈',r.cases.length],['运行记录',allRuns().length],['验证与复盘',r.exams.filter(x=>!x.grade).length]],skTab,'skTab')+
  (skTab!==3?search('查方法、项目或案例',q):b('复盘设置','skSchedule','link','settings-2'))+'</div>'+
  (skTab===0?'<div class="skillLayout"><div><div class="scopeTabs">'+['全部','公司通用','项目专属','已暂停'].map((v,i)=>b(v,'skFilter:'+i,skCategory===i?'marked':'')).join('')+'</div><div id="results">'+skRows()+'</div></div><aside class="skillSide">'+
- (space==='demo'?'<div class="skillSample">'+photo(2)+'<div><small>虚构案例　 / 　餐区复核</small><h2>餐桌放得下，柜门能打开吗？</h2><p>用同一组尺寸对照静态摆放和就座开柜。改一个输入值，看结论怎样变化。</p>'+b('试算一次','skTry:dining_1','mainBtn','arrow-right')+'</div></div>':'<div class="skillSample"><div><h2>从一次真实返工开始</h2>'+hint('选一件实际改过的设计，找出初稿、修改依据、最终版与现场结果。先把有效做法写清。')+b('选取历史依据','skMine','plain','layers')+'</div></div>')+
+ (space==='demo'?'<div class="skillSample">'+photo(2)+'<div><small>虚构案例　 / 　餐区复核</small><h2>餐桌放得下，柜门能打开吗？</h2><p>用同一组尺寸对照静态摆放和就座开柜。改一个输入值，看结论怎样变化。</p>'+b('试算','skTry:dining_1','mainBtn','arrow-right')+'</div></div>':'<div class="skillSample"><div><h2>从一次真实返工开始</h2>'+hint('选一件实际改过的设计，找出初稿、修改依据、最终版与现场结果。先把有效做法写清。')+b('选取历史依据','skMine','plain','layers')+'</div></div>')+
  bar('待处理')+b(todo+' 条反馈或案例待核实','skTab:1','hit','clipboard-check')+b(P.batches(s).length+' 组可做 AI 复盘','skTab:3','hit','refresh-cw')+b('查看行业模板','skPatterns','hit','layers')+b('如何判断是否值得用','skExplain','hit','info')+'</aside></div>':
  skTab===1?toolsBar(b('从旧案提炼','skMine','plain','folder-input'),b('批量导入','skImport','plain','upload'),b('整理候选技能','skNew','mainBtn','plus'))+'<div id="results">'+skRows()+'</div>':
  skTab===2?hint('区分实际模型回执、本地程序执行与人工导回。回执只证明收到了结果，是否采用须由业务人员复核。')+'<div id="results">'+skRows()+'</div>':reviewPage())
@@ -60,8 +60,8 @@ function skDetail(id){
  const previous=siblings.find(t=>t.id===v.parent)
  const arms=f.deploy.filter(x=>x.version===v.id)
  openBox(v.title,'<div class="chips">'+chip(scopeText(f))+chip(v.purpose)+chip('v'+v.n)+chip(statusOf(f,v))+'</div>'+
- hint(v.origin+'　·　'+v.on+'　·　'+runCount(id)+' 次模型回执')+
- toolsBar(!f.paused&&v.status==='试用'?b('在项目试跑','skTry:'+id,'mainBtn','sun'):'',v.status==='候选'&&!f.paused?b('核实后开放试用','skCheck:'+id,'mainBtn','check'):'',b('整理下一版','skRevise:'+id,'plain','pencil'),b('验证增益','skEval:'+id,'plain','activity'))+
+ hint(v.origin+'　·　'+v.on+(runCount(id)?'　·　AI 调用 '+runCount(id)+' 次':''))+
+ toolsBar(!f.paused&&v.status==='试用'?b('用于项目','skTry:'+id,'mainBtn','sun'):'',v.status==='候选'&&!f.paused?b('核实后开放使用','skCheck:'+id,'mainBtn','check'):'',b('整理下一版','skRevise:'+id,'plain','pencil'),b('严格核实（可选）','skEval:'+id,'plain','activity'))+
  row('适用判断',v.trigger)+row('触发词',v.match)+row('排除词',v.exclude||'未指定')+row('边界与反例',v.guard)+row('专业做法',v.method)+row('如何验收',v.verify)+row('内置检查',v.tool)+row('为什么保留',v.reason)+
  (v.patternEvidence?row('模板与依据的关联',v.patternEvidence.map((a,i)=>'依据 '+(i+1)+' · '+(a.ok?'匹配 '+a.hits.join('、'):'人工指定，请核对关联')).join('\n')):'')+
  (previous?'<details><summary>与 v'+previous.n+' 的差别</summary>'+[['method','做法'],['guard','边界'],['verify','验收'],['match','触发'],['exclude','排除'],['tool','工具'],['trigger','适用']].filter(([k])=>previous[k]!==v[k]).map(([k,t])=>row(t+' · 原版',previous[k]||'无')+row(t+' · 新版',v[k]||'无')).join('')+'</details>':'')+
@@ -69,8 +69,8 @@ function skDetail(id){
  bar('提炼依据 · '+source.length)+source.map(caseRow).join('')+methodReturns(v.id)+
  bar('员工反馈与最终结果')+
  (impact.receipts?row('核实情况 · 每次运行只计一次',impact.receipts+' 次模型回执，已核实 '+impact.reviewed+' 次，员工全部或部分采用 '+impact.used+' 次，有客户、现场或返工记录 '+impact.outcome+' 次。无增益 '+impact.none+' 次，有害或意见冲突 '+impact.flagged+' 次。')+hint('不含手动导回、本地执行或仅工具。采用和交付情况不能代替对照评测。'):'')+(recordsFor(f).filter(x=>x.run&&x.version===v.id).map(caseRow).join('')||hint('暂无此版本已登记的员工反馈。请从对应任务的一次具体结果记录。'))+
- bar('运行与验证')+arms.map(x=>row(modelLabel(x.model),x.on+' · '+(x.suspended?'已暂停':P.serving(f,v,x.model,d)&&models.some(m=>m.key===x.model)?'已启用':'待复测'))).join('')+
- toolsBar(b('查看对照结果','skEval:'+id,'link','activity'),v.status==='试用'&&!f.paused?b('导出技能包','skExport:'+id,'link','download'):'')+
+ bar('严格核实')+(arms.length?'':hint('还没有对哪个 AI 做过严格核实。日常使用不受影响。'))+arms.map(x=>row(modelLabel(x.model),x.on+' · '+(x.suspended?'已暂停':P.serving(f,v,x.model,d)&&models.some(m=>m.key===x.model)?'已严格核实':'需要重新核实'))).join('')+
+ toolsBar(b('查看对照结果','skEval:'+id,'link','activity'),v.status==='试用'&&!f.paused?b('导出这一条','skExport:'+id,'link','download'):'',b('导出全部（给其他 AI 用）','slExport','link','download'))+
  (other.length?bar('其他版本')+other.map(x=>b('v'+x.n+'　'+x.title+' · '+x.status,'skDetail:'+x.id,'hit','history')).join(''):'')+
  (changes.length?'<details><summary>变更记录</summary>'+changes.map(t=>row(t.on,t.what)).join('')+'</details>':'')+
  toolsBar(b(f.paused?'恢复手动试用':'暂停整项技能','skPause:'+id,'plain','unplug'),v.status!=='停用'?b('停用此版本','skRetire:'+id,'link'):''),
@@ -79,15 +79,15 @@ function skDetail(id){
 function skCheck(id){
  const v=versionOf(id)
  openBox('核实候选的使用边界',row('专业做法',v.method)+row('不适用',v.guard)+row('应触发 / 排除',v.match+'　/　'+v.exclude)+
- field('写一个应该触发的真实任务','positive','','text',500)+field('再写一个不该触发的任务（自动使用须同时包含触发词和排除词）','negative','','text',500)+
- tick('confirm','已核对原件、适用范围和反例，允许人工选择试用','yes',false,true)+hint('这里只检查触发边界，不代表模型能力得到提升。'),'skCheck:'+id,'开放试用')
+ field('写一个应该触发的真实任务','positive','','text',500)+field('再写一个不该用到它的任务','negative','','text',500)+
+ tick('confirm','已核对原件、适用范围和反例，开放使用','yes',false,true)+hint('反例只要不被这条做法匹配上就行，不需要包含触发词。'),'skCheck:'+id,'开放试用')
 }
 function mineBox(pid=''){
- const arr=P.casesFromArchive(s).filter(x=>!pid||x.project===pid)
+ const arr=P.casesFromArchive(s).filter(x=>!pid||x.project===pid||x.light)
  if(!s.projects.length)return openBox('从一份旧案开始',hint('只需登记项目名、类型和交付日期，再摘录一次有依据的修改。')+toolsBar(b('登记已交付项目','skPast','mainBtn','layers'),b('新建进行中项目','newProject','plain','plus')))
- openBox('从历史资料提炼',hint('先挑一处真实修改。已有资料只作起点，仍需核对修改前后、证据与反例。')+
+ openBox('从旧案提炼',hint('挑一处真实改过的地方，一句话记下就行。')+
  toolsBar(b('粘贴复盘原文','skQuote:'+pid,'mainBtn','file-text'),b('登记已交付项目','skPast','plain','folder-input'),b('从头录入','skNewCase:'+pid,'plain','plus'),b('批量导入历史记录','skImport','plain','upload'))+
- '<div id="archiveItems">'+(arr.map(x=>b(p(x.project).name+'　/　'+cut(x.label,44),'skSource:'+x.id,'hit','folder-open')).join('')||blank('尚无允许内部复用的资产、已采纳稿、验收单或交付复盘。'))+'</div>','','',true)
+ '<div id="archiveItems">'+(arr.map(x=>'<div class="slArchive">'+b((x.project?p(x.project).name:'公司事务')+'　/　'+cut(x.label,44),'slNote:archive:'+x.id,'hit','folder-open')+(x.light?'':b('按严格流程整理','skSource:'+x.id,'link'))+'</div>').join('')||blank('还没有可以整理的旧资料、验收单或回单。'))+'</div>'+hint('点一条就能直接记成经验，退回原因已经带上。要走证据核实，选「按严格流程整理」。'),'','',true)
 }
 function caseForm(pid='',source=null,job=null,run=null){
  if(!s.projects.length)return mineBox()
@@ -167,7 +167,7 @@ function skEval(id,key){
  const f=familyOf(id),v=versionOf(id),model=key||models[0]?.key||'',report=revisionStatus(f,v,model),prev=P.release(f,model)
  const tests=repo().exams.filter(x=>x.version===id)
  const explanation='本地试点门槛：至少 3 道独立留出题，候选通过数须胜过无技能、可用的工具组和现用版，无关键错误或原来正确的题退步。公司级另需两个来源项目和两个不同的留出项目。小样本只作放行筛查。'
- openBox('验证增益 · v'+v.n,row('版本',v.title)+hint(explanation)+
+ openBox('严格核实 · v'+v.n,row('版本',v.title)+hint(explanation)+
  (models.length?'<label>模型与修订号<select id="whichModel" data-version="'+id+'">'+opts(models.map(m=>[m.key,modelLabel(m.key)]),model)+'</select></label>':hint('当前没有已配置模型。这里不展示虚构胜率。工作站接入模型后可实际运行对照。'))+
  '<div class="statGrid">'+[['已评分',report.scored],['无技能通过',report.scored?report.baseline:'—'],['现用通过',report.incumbent??'—'],['仅工具通过',report.scored?report.toolOnly??'—':'—'],['候选通过',report.scored?report.candidate:'—']].map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
  (report.issues.length?row('未通过条件',report.issues.join('\n')):row('结果','达到本地试点门槛，需主理人确认。'))+
@@ -197,7 +197,7 @@ function previewExam(c,key){
  const m=models.find(m=>m.key===key),plan=P.planExam(s,c,key)
  examDraft={...c,preview:plan.prompts,provider:m.id,rev:s.rev}
  openBox('确认同题差异',row('模型',modelLabel(key)+' / '+m.host)+hint('将分别调用 '+plan.prompts.length+' 次，可能产生费用。答案以随机次序展示。复核标准留在工作台。')+
- plan.prompts.map(x=>'<details><summary>'+x.role+' · '+x.prompt.length+' 字符</summary><pre>'+h(x.prompt)+'</pre></details>').join('')+tick('confirm','已审阅各组输入，确认调用','yes',false,true),'skRunExam','运行对照',true)
+ plan.prompts.map(x=>'<details><summary>'+h(x.role)+' · '+x.prompt.length+' 字符</summary><pre>'+h(x.prompt)+'</pre></details>').join('')+tick('confirm','已审阅各组输入，确认调用','yes',false,true),'skRunExam','运行对照',true)
 }
 function judgeBox(id){
  const e=byId(repo().exams,id)
@@ -222,9 +222,9 @@ function updateChoice(preferred='',demo=false){
  const fields=new FormData(form),pid=form.dataset.form.split(':')[1]
  const list=P.candidates(s,pid,fields.get('purpose'),fields.get('goal'))
  const target=preferred||fields.get('skill')||'auto'
- const selected=target==='none'||list.some(x=>(x.v.id===target||'~'+x.v.id===target)&&x.ok)?target:'auto'
- const options=[['auto','自动 · 仅限已验证版本'],['none','本次不使用技能'],...list.filter(x=>x.ok).map(x=>[x.v.id,'手动 · '+x.v.title+' v'+x.v.n]),...list.filter(x=>x.ok&&P.fields[x.v.tool]).map(x=>['~'+x.v.id,'仅用工具 · '+x.v.tool])]
- $('optionsSkill').innerHTML=select('使用方式','skill',options,selected)+(list.length?'<details><summary>查看匹配依据 · '+list.filter(x=>x.ok).length+' 项匹配</summary>'+list.map(x=>row(x.v.title+' v'+x.v.n,x.why+' · '+scopeText(x.f))).join('')+'</details>':hint('当前项目和任务类型没有可试用的技能。'))
+ const selected=target==='none'||list.some(x=>x.v.id===target||'~'+x.v.id===target)?target:'auto'
+ const options=[['auto','自动 · 带上最相符的做法'],['none','本次不用'],...list.map(x=>[x.v.id,'手动 · '+x.v.title+(x.ok?'':'（不太相符）')]),...list.filter(x=>P.fields[x.v.tool]).map(x=>['~'+x.v.id,'仅用工具 · '+x.v.tool])]
+ $('optionsSkill').innerHTML=select('使用方式','skill',options,selected)+(list.length?'<details><summary>查看匹配依据 · '+list.filter(x=>x.ok).length+' 项匹配</summary>'+list.map(x=>row(x.v.title+' v'+x.v.n,x.why+' · '+scopeText(x.f))).join('')+'</details>':hint('这个项目还没有可用的做法。'))
  updateTrace(demo)
 }
 function updateTrace(demo=false){
@@ -233,7 +233,6 @@ function updateTrace(demo=false){
  const last=$('skillTrace').dataset.vid,values=getInputs(fd)
  $('skillTrace').dataset.vid=z.v?.id||''
  $('skillTrace').innerHTML=hint(z.reason)+(z.v?row('应用版本',z.v.title+' v'+z.v.n)+row('适用限制',z.v.guard)+
- (z.mode==='pilot'?hint('手动试用不代表增益已证实。'):'')+
  metricsInputs(z.v.tool,demo)+'<div id="mmResult"></div>':'')
  if(z.v&&last===z.v.id&&!demo)for(const [key,value]of Object.entries(values)){const el=form.elements['mm_'+key];if(el)el.value=value}
  form.studioFields?.scan($('optionsSkill'));form.studioFields?.scan($('skillTrace'))
@@ -255,17 +254,17 @@ function trySkill(id,pid){
  const projectId=targets.some(a=>a.id===pid)?pid:targets[0].id
  const sample=space==='demo'&&['dining_1','scale_1','garden_1'].includes(id)
  const prompt=({dining_1:'复核餐桌落位。就座和开柜同时占用同一条通道，请判断余量并给替代方案。',scale_1:'旧餐桌模型导入后尺度异常，请复核单位与对象变换。',garden_1:'核对餐厅坐姿的庭院视线，比较保留与调整单椅位置两种方案。'})[id]
- jobForm(projectId,{v,sample,prompt:prompt||v.match.split(/[,，、]/)[0]+' · '+v.trigger})
+ jobForm(projectId,{v,sample,prompt:prompt||targets.find(a=>a.id===projectId)?.next||''})
 }
 function jobSkillInfo(j){
  const x=j.packet.skill
- return x?'<div class="measure"><small>'+h(x.mode==='pilot'?'手动试用':x.mode==='tool'?'仅用工具':'按模型启用')+' · '+h(x.reason)+'</small><h3>'+h(x.title)+' v'+x.n+'</h3><p>'+h(x.calculation?.line||x.verify)+'</p></div>'+b('查看技能与依据','skDetail:'+x.version,'link','layers'):
+ return x?'<div class="measure"><small>'+h(x.mode==='pilot'?'手动选用':x.mode==='tool'?'仅用工具':x.strict===false?'自动带上':'自动带上 · 已严格核实')+' · '+h(x.reason)+'</small><h3>'+h(x.title)+' v'+x.n+'</h3><p>'+h(x.calculation?.line||x.verify)+'</p></div>'+b('查看技能与依据','skDetail:'+x.version,'link','layers'):
  hint(j.packet.routing?.reason||'旧任务没有绑定技能。')
 }
 function runUI(j,r,i){
  const body='<pre>'+h(r.answer)+'</pre>'+hint((r.trace||'旧记录')+(r.ms!=null?' · '+r.ms+' ms · '+r.chars+' 输入字符':''))+
  (r.prompt?'<details><summary>核对实际请求</summary><pre>'+h(r.prompt)+'</pre></details>':'')+
- (r.id?toolsBar(b('一句话反馈','skQuick:'+j.id+':'+r.id,'plain','plus'),b('留下员工反馈与结果','skFeedback:'+j.id+':'+r.id,'smallBtn','notebook-pen'),b('员工回条','skSheet:'+j.id+':'+r.id,'link','file-text')):'')+
+ (r.id?toolsBar(j.packet.skill&&j.packet.skill.mode!=='tool'?b('这次有帮助吗','slComment:'+r.id,'plain','plus'):'',b('留下员工反馈与结果','skFeedback:'+j.id+':'+r.id,'smallBtn','notebook-pen'),b('员工回条','skSheet:'+j.id+':'+r.id,'link','file-text')):'')+
  repo().cases.filter(t=>t.run&&t.run===r.id).map(caseRow).join('')
  return '<details '+(!i?'open':'')+'><summary>'+h(r.on+'　'+r.provider)+'</summary>'+body+'</details>'
 }
@@ -306,7 +305,7 @@ async function practiceAction(kind,a,z){
  case 'skEval':skEval(a,z);break
  case 'skExam':examBox(a,z);break
  case 'skJudge':judgeBox(id);break
- case 'skDeploy':case 'skDisable':openBox('确认自动使用范围',row('版本',versionOf(id).title)+row('限定模型',modelLabel(z))+hint(kind==='skDeploy'?'自动匹配限此模型，最长 90 天。遇到重叠规则不自动叠加。原有任务不改写。':'新任务将不再为该模型自动使用这项技能。其他模型和旧记录保留。'),kind+':'+id+':'+z,'确认变更');break
+ case 'skDeploy':case 'skDisable':openBox('确认严格核实标记',row('版本',versionOf(id).title)+row('AI',modelLabel(z))+hint(kind==='skDeploy'?'标为已对这个 AI 严格核实，有效 90 天。日常自动带入不受影响，原有任务不改写。':'去掉这个 AI 的严格核实标记。日常自动带入照常，旧记录保留。'),kind+':'+id+':'+z,'确认变更');break
  case 'skTry':{
   const f=familyOf(id),v=versionOf(id)
   ensure(!f.paused&&v.status==='试用','该版本未开放试用')
@@ -336,7 +335,7 @@ async function practiceAction(kind,a,z){
  case 'skExport':{
   const f=familyOf(id),v=versionOf(id)
   ensure(!f.paused&&v.status==='试用','未开放的候选不能导出')
-  openBox('导出便携技能',hint('仅用于所内。导出包含技能说明和必要的核对方法，数值类还会带工作台内置的只读计算脚本。请核实可带出的文字。不会自动包含密钥、原件、反馈或评测表。离开平台后版本管理不会自动生效。')+'<pre>'+h(P.markdown(v,f).body)+'</pre>','skExport:'+id,'下载 Skill ZIP');break
+  openBox('导出这一条',hint('只用于所内。包含做法说明和核对方法，数值类还带只读计算脚本。不含密钥、原件、反馈或评测表。要一次导出全部，用技能库首页的「导出全部」。')+'<pre>'+h(P.markdown(v,f,s).body)+'</pre>','skExport:'+id,'下载 Skill ZIP');break
  }
  default:throw Error('操作不存在')
  }
@@ -357,6 +356,10 @@ async function practiceSubmit(form,key,a,z,v,data){
  const args=form.dataset.form.split(':')
  const f=familyOf(a),x=versionOf(a)
  switch(key){
+ case 'skNote':await slSubmitNote(a,v);break
+ case 'skFileAdd':await SkillFilesUI.submit(a,form);break
+ case 'skFileDrop':await SkillFilesUI.drop(a,args.slice(2).join(':'));break
+ case 'skSync':await SkillSync.run(a);break
  case 'skPast':await save({...v,type:'past',art:s.projects.length%6});mineBox(s.projects[0].id);break
  case 'skQuote':if(v.provider)seeExtract(v);else acceptExtract(v,{...Quotes.excerpt(v.text),by:'本地规则'});break
  case 'skQuoteGo':await submitQuote(v);break
@@ -400,9 +403,14 @@ async function practiceSubmit(form,key,a,z,v,data){
  case 'skDeploy':case 'skDisable':await save({type:key==='skDeploy'?'sk-deploy':'sk-disable',model:z,version:a,family:f.id,confirm:true});skEval(a,z);break
  case 'skDigest':await remoteSave('digest',{rev:s.rev,provider:v.provider,index:+a,preview:P.digestPlan(s,+a).prompt,confirm:!!v.confirm},()=>skNav(3));break
  case 'skExport':{
-  const doc=P.markdown(x,f),entries=[[doc.name+'/SKILL.md',doc.body]]
+  const doc=P.markdown(x,f,s),entries=[[doc.name+'/SKILL.md',doc.body]]
   if(doc.reference)entries.push([doc.name+'/references/check.md',doc.reference])
   if(doc.script)entries.push([doc.name+'/scripts/check.mjs',doc.script])
+  // Attached files go along: text as is, uploaded files fetched from storage.
+  for(const file of P.skillFiles(s,f.id).filter(x=>!x.generated)){
+   if(typeof file.text==='string')entries.push([doc.name+'/'+file.path,file.text])
+   else{const blob=await fileRead(file.fileId);if(blob)entries.push([doc.name+'/'+file.path,new Uint8Array(await blob.arrayBuffer())])}
+  }
   download(doc.name+'.zip',archive(entries));closeDialog();break
  }
  }

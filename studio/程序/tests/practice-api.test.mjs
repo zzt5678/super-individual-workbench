@@ -1,7 +1,7 @@
 // All models are in-memory fixtures. Local HTTP is only used for the temporary studio itself.
-import test from 'node:test'
+import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomBytes} from 'node:crypto'
@@ -12,6 +12,9 @@ import {Practice as P} from '../src/practice.mjs'
 import {Quotes as Q} from '../src/quotes.mjs'
 import {shift,instructions} from '../src/domain.mjs'
 import {fresh,day,step,job,record,verify,feedback,draft,create,allow,companyEvidence,exam,grade} from './practice-fixtures.mjs'
+// Temporary folders hold whole databases: removed when this file is done (DAT-11).
+const keptDirs=[],keepDir=d=>{keptDirs.push(d);return d}
+after(()=>{for(const d of keptDirs)rmSync(d,{recursive:true,force:true})})
 const fixture={id:'A',url:'http://127.0.0.1:1/never-used',protocol:'chat',model:'stub-only',revision:'test-v1'}
 const models=[fixture,{...fixture,id:'B',revision:'test-v2'},{...fixture,id:'C',revision:''}]
 const key=modelInfo(fixture).key
@@ -101,7 +104,7 @@ test('手动复盘仅处理获准的反馈，保留原运行和同一技能旧�
  assert.deepEqual(out.jobs,state.jobs)
 })
 test('临时工作站全程，预览一致、请求留痕、对照生成、人工授权、换模型与文件隔离',async t=>{
- const folder=mkdtempSync(join(tmpdir(),'studio-skill-fixture-')),secret=randomBytes(32).toString('hex'),requests=[]
+ const folder=keepDir(mkdtempSync(join(tmpdir(),'studio-skill-fixture-'))),secret=randomBytes(32).toString('hex'),requests=[]
  let fail=false
  const transport=async(m,prompt)=>{
   requests.push({id:m.id,prompt})
@@ -196,7 +199,7 @@ test('临时工作站全程，预览一致、请求留痕、对照生成、人�
   await call('run',c)
   assert.equal(s.jobs[0].runs[0].skill,version)
   await cmd({...job,skill:'auto',targetModel:modelInfo(models[1]).key})
-  assert(!s.jobs[0].packet.skill)
+  assert.equal(s.jobs[0].packet.skill.strict,false)
   await cmd({type:'sk-disable',model:key,family})
   await call('run',c,400)
  })

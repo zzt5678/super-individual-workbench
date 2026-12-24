@@ -76,7 +76,8 @@ test('公开演示新开页与重置不读取业务存储，试填和附件只�
  const instance=()=>new Function('blocked','demoData','change',`
   const showcase=true,served=false,sessionFiles=new Map(),idgen=()=>"abc012",today=()=>"2026-12-20"
   const db=new Proxy({},{get:blocked}),localStorage=db,indexedDB=db,fetch=blocked,blobDb=blocked,stored=blocked
-  const ensure=x=>{if(!x)throw Error('invalid')},nothing=()=>{},teamReset=nothing,clearResume=nothing,draw=nothing,notice=nothing,clearURLs=nothing,closeDialog=nothing
+  const ensure=x=>{if(!x)throw Error('invalid')},nothing=()=>{},teamReset=nothing,clearResume=nothing,draw=nothing,notice=nothing,clearURLs=nothing,closeDialog=nothing,sheetShown=()=>false,plainError=String,parseRoute=()=>({view:0,project:''}),location={hash:''}
+  let saveCount=0,link="up",signalText=""
   const $=()=>({querySelector:()=>null})
   let saving=false,s,d,space,models,receiver,reviewSchedule,reviewBlocked,dbOk,reportDate,receiptDraft,quoteDraft,importData,pickFor,filterProject,filterStyle,project,view,expandedInbox,slScope,slQuery,skTab,skCategory,pTab,aTab,teamTab,detailTab,q,signal
   ${part}

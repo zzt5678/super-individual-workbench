@@ -102,7 +102,7 @@ test('普通待办开填写页不会重复算一件，交回、退回和验收�
  assert.equal(D.overview(s,'u0',date).recent.length,5)
  assert.match(s.tasks[0].evidence,/门口会合/)
 })
-test('项目资料缺口得到补件后默认留在原项目，副本会检查回单文件',()=>{
+test('项目资料缺口得到补件后默认所内可复用，副本会检查回单文件',()=>{
  let s=fresh()
  const a=all(s).avail.find(x=>x.kind==='asset')
  s=order(s,{source:a.key,owner:a.suggest})
@@ -110,7 +110,7 @@ test('项目资料缺口得到补件后默认留在原项目，副本会检查�
  assert.throws(()=>auditState(s,new Set()))
  s=doIt(s,'d-accept')
  const item=s.assets.find(w=>w.id===first(s).asset)
- assert.equal(item.file,'blob_fixture');assert.equal(item.rights,'禁止复用')
+ assert.equal(item.file,'blob_fixture');assert.equal(item.rights,'内部复用')
  assert.equal(item.project,a.project);assert.equal(item.kind,'模型')
  assert.equal(auditState(s,new Set(['blob_fixture'])).orders,1)
 })
@@ -185,4 +185,11 @@ test('把口述中的员工名和重复的相对日期合并，保留约定的�
  assert.match(D.message(next,timed,date),/明天下午三点/)
  const other=order(next,{kind:'task',task:t.id,title:t.title,body:t.description})
  assert.doesNotMatch(D.broadcast(other,first(other)),/明天|处理一下/)
+})
+test('同事自己答应的事生成派活单：消息说「你答应的」，不把原话再「麻烦你」一遍',()=>{
+ const next=act(fresh(),{type:'o-entry',owner:'u2',project:'p0',body:'你答应的：好的，我周五前把光影庭院的软装方案发你',title:'光影庭院的软装方案',due:shift(date,2)})
+ const t=next.tasks[0]
+ const other=order(next,{kind:'task',task:t.id,title:t.title,body:t.description})
+ const text=D.broadcast(other,first(other))
+ assert.match(text,/^沈禾，你答应的「光影庭院的软装方案」，最晚.*交给我。/);assert.doesNotMatch(text,/麻烦你|你答应的：/)
 })

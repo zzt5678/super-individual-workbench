@@ -1,8 +1,8 @@
 // Both listeners are on ephemeral loopback ports and only synthetic staff and deliverables are used.
-import test from 'node:test'
+import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {app} from '../src/server.mjs'
@@ -10,7 +10,9 @@ import {today,shift} from '../src/domain.mjs'
 import {Dispatch as D} from '../src/dispatch.mjs'
 import {inspectFolder} from '../src/verify.mjs'
 import {snapshot} from '../src/snapshot.mjs'
-const folder=()=>mkdtempSync(join(tmpdir(),'dispatch-receiver-'))
+const made=[]
+const folder=()=>{const d=mkdtempSync(join(tmpdir(),'dispatch-receiver-'));made.push(d);return d}
+after(()=>{for(const d of made)rmSync(d,{recursive:true,force:true})})
 async function bench(t){
  const store=folder(),key=randomBytes(32).toString('hex')
  let server,owner
@@ -21,9 +23,9 @@ async function bench(t){
  }
  const end=()=>new Promise(done=>server.close(done))
  await start()
- t.after(end)
+ t.after(async()=>{await end();rmSync(store,{recursive:true,force:true})})
  const manager=async(path,data,space='demo')=>{
-  const r=await fetch(owner+'/api/v1/'+path,{method:data?'POST':'GET',headers:{'X-Studio-Local':'owner-ui','X-Studio-Space':space,'Content-Type':'application/json',Origin:owner},body:data?JSON.stringify(data):undefined})
+  const r=await fetch(owner+'/api/v1/'+path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+key,'X-Studio-Space':space,'Content-Type':'application/json',Origin:owner},body:data?JSON.stringify(data):undefined})
   const json=await r.json();assert.equal(r.status,200,json.error||'ok');return json
  }
  const state=async space=>(await manager('state',null,space)).state
@@ -53,7 +55,7 @@ test('填写端只提供本单字段，不能读管理台、员工名单和文�
  assert.equal((await b.post(page,'/card',{}, {Origin:'https://example.invalid'})).status,410)
  assert.equal((await b.post({...page,token:'missing'},'/card')).status,410)
  const read=await b.post(page,'/card')
- assert.deepEqual(read.body,D.exposed(x))
+ assert.deepEqual(read.body,{...D.exposed(x),firm:{name:'',logo:'',accent:''}})
  assert(!JSON.stringify(await b.state()).includes(page.token))
  const other=await b.send({owner:'u2',title:'另一件事'})
  assert.equal((await b.post(page,'/submit',b.form(other))).status,410)
@@ -99,7 +101,7 @@ test('交回文稿和附件原子保存，普通工作只记一次，重启与�
  assert.equal(inspectFolder(b.store).demo.files,1)
  s=await b.change({type:'d-accept',id:x.id})
  assert.equal(s.tasks[0].finished,today())
- assert.equal(s.assets[0].rights,'禁止复用')
+ assert.equal(s.assets[0].rights,'内部复用')
  assert.equal(s.tasks[0].proof,s.assets[0].id)
  await b.restart();assert.deepEqual(await b.state(),s)
  const copy=join(b.store,'copy')
@@ -113,5 +115,18 @@ test('原工作换人时独立回单同步作废，原来的入口不能给新�
  assert.equal((await b.post(page,'/card')).status,410)
 })
 test('无论数据还是模型配置如何，免密本机版不接受外部员工入口配置',()=>{
- assert.throws(()=>app({localSeat:true,staffOrigin:'https://example.invalid',staffPort:49831,key:'a'.repeat(32),folder:folder()}),/本机/)
+ const dir=folder()
+ try{assert.throws(()=>app({localSeat:true,staffOrigin:'https://example.invalid',staffPort:49831,key:'a'.repeat(32),folder:dir}),/本机/)}finally{rmSync(dir,{recursive:true,force:true})}
+})
+test('SEC-3 有人从本机代理乱发错误凭据和错误来源，也不会让员工交不了回单',async t=>{
+ const b=await bench(t),x=await b.send(),page=await b.link(x)
+ const cases=[
+  // [what, request change, expected status]
+  ['编造的凭据',i=>({...page,token:'A'.repeat(42)+String.fromCharCode(97+i%26)}),410],
+  ['错误来源',()=>page,410,{Origin:'https://evil.example'}],
+  ['格式不对的凭据',()=>({...page,token:'short'}),410]
+ ]
+ for(const [what,ref,want,headers] of cases)for(let i=0;i<35;i++)assert.equal((await b.post(ref(i),'/card',{},headers||{})).status,want,what)
+ assert.equal((await b.post(page,'/card')).status,200,'合法凭据仍然能用')
+ assert.equal((await b.post(page,'/submit',b.form(x))).status,200)
 })

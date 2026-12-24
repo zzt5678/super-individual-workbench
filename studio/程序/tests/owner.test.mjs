@@ -23,8 +23,8 @@ test('只填项目名可开工，不造面积、人员、风格或公司知识',
 test('一句话匹配人名、项目和自然日，保留原话并进入员工与项目记录',()=>{
  const s=start(),body='陈屿明天把光影庭院的餐厅图给我'
  const args=O.infer(s,body,d)
- assert.deepEqual(args,{owner:'u1',project:'p0',due:shift(d,1),issue:''})
- const next=act(s,'entry',{body,...args})
+ assert.deepEqual({owner:args.owner,project:args.project,due:args.due,issue:args.issue,title:args.title},{owner:'u1',project:'p0',due:shift(d,1),issue:'',title:'餐厅图'})
+ const next=act(s,'entry',{body,owner:args.owner,project:args.project,due:args.due})
  assert.equal(next.tasks[0].description,body);assert.equal(next.tasks[0].state,'待接单')
  assert.equal(stats(next,'u1',d).today.length,1)
  assert.equal(next.changes[0].project,'p0');assert.match(next.changes[0].msg,/消息尚未发送/)
@@ -81,11 +81,11 @@ test('交付改稿自动串起退回意见和最终收件，未通过、撤回�
  assert.equal(O.lessons(s,'p2').length,0);assert.equal(s.practice.cases.length,start().practice.cases.length)
  assert.equal(O.lessons(act(s,'undo',{id:'t2',key:'ok'})).length,0)
 })
-test('只交文件也能归档，默认限项目，原件与退回记录可查，凭据丢失会被检测',()=>{
+test('只交文件也能归档，默认所内可复用，原件与退回记录可查，凭据丢失会被检测',()=>{
  const file='blob_example'
  const s=act(start(),'result',{id:'t1',file,filename:'复验单.pdf',body:''})
  const t=task(s,'t1'),a=s.assets[0]
- assert.equal(a.id,t.proof);assert.equal(a.rights,'禁止复用');assert.equal(a.project,t.project)
+ assert.equal(a.id,t.proof);assert.equal(a.rights,'内部复用');assert.equal(a.project,t.project)
  assert.equal(t.state,'待验收')
  assert.throws(()=>auditState(s,new Set()))
  assert.equal(auditState(s,new Set([file])).assets,s.assets.length)

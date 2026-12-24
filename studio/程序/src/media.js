@@ -1,7 +1,14 @@
 const imageType=name=>({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[(name||'').split('.').pop().toLowerCase()]||''
-const imageURLs=new Map()
-function clearURLs(){for(const url of imageURLs.values())URL.revokeObjectURL(url);imageURLs.clear()}
-const actualPhoto=(f,mime,alt)=>'<span class="photo"><img class="actual" loading="lazy" data-file="'+h(f)+'" data-type="'+h(mime)+'" alt="'+h(alt)+'"></span>'
+// One object URL per file, fetched once and only when the picture scrolls into view.
+const imageURLs=new Map(),imageLoads=new Map()
+function clearURLs(){for(const url of imageURLs.values())URL.revokeObjectURL(url);imageURLs.clear();imageLoads.clear()}
+const actualPhoto=(f,mime,alt)=>'<span class="photo"><img class="actual" decoding="async" data-file="'+h(f)+'" data-type="'+h(mime)+'" alt="'+h(alt)+'"></span>'
+const tileIcons={pdf:'file-text',doc:'file-text',txt:'file-text',dwg:'scan-line',dxf:'scan-line',xls:'layout-grid',ppt:'panels-top-left',img:'file-image',model:'box',zip:'archive',other:'file-box'}
+// Real records without a picture show what the file is, never a stand-in photograph.
+function fileTile(r,cls=''){
+ const kind=r.file||r.filename||r.path?fileKind(r.filename||r.file||r.path):/笔记|做法|经验/.test(r.kind||'')?'txt':'other'
+ return '<div class="fileTile '+cls+'" data-type="'+kind+'" data-label="'+h(fileKindLabels[kind])+'">'+ic(tileIcons[kind])+'</div>'
+}
 function projectPhoto(a){return a.cover?actualPhoto(a.cover,a.coverType,a.name):photo(a.art)}
 function swatches(r){
  return '<span class="swatches">'+r.colors.map(c=>'<span style="background:'+h(c)+'" title="'+h(c)+'"></span>').join('')+'</span>'
@@ -10,6 +17,7 @@ function thumb(r){
  if(r.file==='table.obj'||r.file==='dining.dxf')return '<span class="photo"><canvas width="720" height="440" role="img" aria-label="'+h(r.title)+' · 文件预览" data-geometry="'+r.file+'"></canvas></span>'
  if(r.preview)return actualPhoto(r.preview,r.previewType,'配套预览图')
  if(r.file&&imageType(r.filename))return actualPhoto(r.file,imageType(r.filename),'原图')
+ if(space!=='demo')return r.colors?.length?'<span class="styleThumb">'+fileTile(r)+swatches(r)+'</span>':fileTile(r)
  if(r.colors?.length)return '<span class="styleThumb">'+photo(r.art)+swatches(r)+'</span>'
  return photo(r.art)
 }
@@ -17,6 +25,7 @@ function caption(r){
  if(sampleFiles[r.file])return '按样例文件几何绘制 · '+r.file
  if(r.preview)return '人工附加预览图 · 请核对与原件的版本'
  if(r.file&&imageType(r.filename))return '原图预览'
+ if(space!=='demo')return r.file||r.path?'没有预览图 · 打开原件查看':'文字资料 · 没有附件'
  return r.colors?.length?'风格示意 · 手工记录配色，色样以实物为准':'场景示意 · 非文件缩略图'
 }
 function paint(canvas,angle=.62){
@@ -69,18 +78,36 @@ function paint(canvas,angle=.62){
   ctx.fill();ctx.strokeStyle='#513c2b';ctx.lineWidth=1;ctx.stroke()
  }
 }
+function showImage(el,url){
+ if(el.getAttribute('src')===url){if(el.complete)el.classList.add('loaded');return}
+ el.onload=()=>el.classList.add('loaded')
+ el.onerror=()=>{el.alt='预览不可用，请检查原件';el.classList.add('loaded')}
+ el.src=url
+ if(el.complete&&el.naturalWidth)el.classList.add('loaded')
+}
+function loadImage(el){
+ const key=el.dataset.file,snapshot=space
+ if(imageURLs.has(key))return showImage(el,imageURLs.get(key))
+ let job=imageLoads.get(key)
+ if(!job){
+  job=fileRead(key).then(blob=>{
+   if(!blob)throw Error('missing')
+   if(space!==snapshot)throw Error('space')
+   if(!imageURLs.has(key))imageURLs.set(key,URL.createObjectURL(new Blob([blob],{type:el.dataset.type})))
+   return imageURLs.get(key)
+  })
+  imageLoads.set(key,job)
+  job.catch(()=>imageLoads.delete(key))
+ }
+ job.then(url=>{if(el.isConnected&&el.dataset.file===key)showImage(el,url)}).catch(()=>{if(el.isConnected){el.alt='预览读取失败';el.classList.add('loaded')}})
+}
+const imageWatch=typeof IntersectionObserver==='function'?new IntersectionObserver(rows=>{for(const r of rows)if(r.isIntersecting){imageWatch.unobserve(r.target);loadImage(r.target)}},{rootMargin:'240px'}):null
 function hydrate(scope){
  scope.querySelectorAll('canvas[data-geometry]').forEach(el=>paint(el))
- const snapshot=space
  for(const el of scope.querySelectorAll('img[data-file]')){
-  const key=el.dataset.file
-  if(imageURLs.has(key)){el.src=imageURLs.get(key);continue}
-  el.onerror=()=>{el.alt='预览不可用，请检查原件'}
-  fileRead(key).then(blob=>{
-   if(!el.isConnected||space!==snapshot||!blob)return
-   if(!imageURLs.has(key))imageURLs.set(key,URL.createObjectURL(new Blob([blob],{type:el.dataset.type})))
-   el.src=imageURLs.get(key)
-  }).catch(()=>{el.alt='预览读取失败'})
+  const key=el.dataset.file,url=imageURLs.get(key)
+  if(url){showImage(el,url);continue}
+  if(imageWatch&&!el.closest('dialog'))imageWatch.observe(el);else loadImage(el)
  }
 }
 function recommendations(id){

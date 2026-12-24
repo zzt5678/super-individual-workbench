@@ -1,5 +1,5 @@
 // Create a complete new database copy. Existing destinations are never opened for writing.
-import {auditDatabase} from './verify.mjs'
+import {verifyCopy} from './verify.mjs'
 import {backup,DatabaseSync} from 'node:sqlite'
 import {join,resolve} from 'node:path'
 import {mkdirSync,openSync,closeSync,statSync,chmodSync} from 'node:fs'
@@ -16,19 +16,8 @@ export async function snapshot(source,newFolder){
   closeSync(openSync(destination,'wx',0o600))
   await backup(read,destination)
   chmodSync(destination,0o600)
-  const verify=new DatabaseSync(destination,{readOnly:true})
-  try{
-   auditDatabase(verify)
-   const copies=verify.prepare('SELECT space,rev,data FROM snapshots ORDER BY space').all()
-   const files=verify.prepare('SELECT space,id FROM files').all()
-   for(const r of copies){
-    const s=JSON.parse(r.data)
-    if(s.schema!==2||r.rev!==s.rev)throw Error('副本版本不一致')
-    const refs=[...s.projects.map(p=>p.cover),...s.assets.flatMap(a=>[a.file,a.preview])].filter(f=>f?.startsWith('blob_'))
-    if(!refs.every(id=>files.some(v=>v.space===r.space&&v.id===id)))throw Error('副本内部附件缺失')
-   }
-   return {spaces:copies.length,files:files.length}
-  }finally{verify.close()}
+  const {spaces,files}=verifyCopy(destination)
+  return {spaces,files}
  }finally{read.close()}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

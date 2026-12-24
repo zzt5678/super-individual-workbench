@@ -1,0 +1,13 @@
+*.bat text eol=crlf
+*.command text eol=lf
+*.zsh text eol=lf
+*.ps1 text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.svg text eol=lf
+*.md text eol=lf
+*.png binary
+*.jpg binary
+*.webp binary

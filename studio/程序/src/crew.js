@@ -1,8 +1,15 @@
 // People and assignments are two views of the same records.
 const D=Dispatch
-let crewId='',crewFilter='open',crewGroup='all',crewSearch='',dispatchTab='avail',dispatchSearch='',receiver=null
+let crewId='',crewFilter='open',crewGroup='all',crewSearch='',dispatchTab='avail',dispatchSearch='',receiver=null,crewByTeam=false
+// 组和上级（SPEC3 2.1）：people[].team 组名、people[].lead 上级的 id 或 'self'。老板手改和 AI 提议走同一条命令 staff（team/lead 传空串就清掉）。
+const crewTeam=a=>String(a?.team||'').trim()
+const leadName=a=>!a?.lead?'':a.lead==='self'?'老板自己':s.people.find(u=>u.id===a.lead)?.name||''
+// Team names in the order people were added, 「没分组」 last.
+function teamNames(list=s.people){const seen=[];for(const a of list){const t=crewTeam(a);if(t&&!seen.includes(t))seen.push(t)}return seen}
 const teamMember=id=>s.people.find(a=>a.id===id)
 const cardOwner=id=>teamMember(id)?.name||'主理人'
+// Who a work record waits on: a colleague, or an outside person kept by name (等对方 from a chat).
+const workWho=x=>!x?.owner&&x?.wait?.who?x.wait.who:cardOwner(x?.owner)
 const projectName=id=>id?p(id).name:'公司事务'
 const teamStat=id=>D.overview(s,id,d)
 const dayName=day=>!day?'未设期限':day===d?'今天':day===shift(d,1)?'明天':fmt(day)
@@ -15,21 +22,21 @@ function memberPhoto(a,size=''){
  const initial=Array.from(a.name).slice(0,1).join('')
  return '<span aria-hidden="true" class="portrait '+size+' hue'+((a.name.charCodeAt(0)||0)%5)+(mockId>=0?' demoFace':'')+'" style="'+pos+'">'+(mockId<0?h(initial):'')+'</span>'
 }
-const onlyStatus=t=>t.finished?'已完成':t.state==='待接单'?t.owner==='self'?'待处理':'待反馈':t.state
+const onlyStatus=t=>t.finished?'已完成':t.state==='待接单'?t.owner==='self'?'待处理':t.wait?'等对方':t.sent?'等交回':'还没发':t.state
 function crewTabs(inbox=false){
- const bag=D.inbox(s,d),count=bag.avail.length+bag.review.length
- return '<div class="crewTabs">'+b('员工概览','txStaff',inbox?'':'selected','users-round','aria-pressed="'+(!inbox)+'"')+'<button type="button" data-act="txQueue" class="'+(inbox?'selected':'')+'" aria-pressed="'+inbox+'">'+ic('layers')+'工作分派'+(count?'<span class="dotCount">'+count+'</span>':'')+'</button></div>'
+ const count=D.home(s,d).badges.dispatch
+ return '<div class="crewTabs">'+b('员工','txStaff',inbox?'':'selected','users-round','aria-pressed="'+(!inbox)+'"')+'<button type="button" data-act="txQueue" class="'+(inbox?'selected':'')+'" aria-pressed="'+inbox+'">'+ic('send')+'派活'+(count?'<span class="dotCount">'+count+'</span>':'')+'</button></div>'
 }
 function teamView(){
  const active=ownerPeople(),all=D.state(s).work
  const open=activeTasks().filter(otherPerson).length+all.filter(x=>!x.task&&D.live(x)).length
- const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'添加员工后，就能把工作整理成消息发给对方。'
- return '<div class="crewHead">'+head('员工',b('从员工群导入','import','plain','users-round')+b('添加员工','staffNew','plain','user-plus')+b('派活','txNew','mainBtn crewGlobal','plus'),group)+crewTabs()+'</div>'+
+ const group=active.length?'共 '+active.length+' 人在岗，'+open+' 件工作未完成':'加了同事，就能把工作整理成一段话发给对方。'
+ return '<div class="crewHead">'+head('员工',b('加同事','oMates','plain','user-plus')+b('派活','txNew','mainBtn crewGlobal','plus'),group)+crewTabs()+'</div>'+
  '<div class="teamView"><aside class="directory"><div class="crewSearch">'+ic('search')+'<input id="crewQuery" aria-label="查找员工" placeholder="搜姓名、项目或工作" type="search" value="'+h(crewSearch)+'"></div><div id="rosterTabs">'+teamFilters()+'</div><div class="roster" id="teamRoster">'+rosterRows()+'</div></aside><div id="teamDetail">'+crewDetails()+'</div></div>'
 }
 function teamFilters(){
  const roster=ownerPeople().map(a=>teamStat(a.id))
- return '<div class="crewFilter">'+[['all','在岗',roster.length],['risk','要跟进',roster.filter(v=>v.urgent.length||v.review.length).length],['left','离岗',s.people.length-roster.length]].map(([key,title,n])=>'<button data-act="txGroup:'+key+'" aria-pressed="'+(crewGroup===key)+'">'+title+'<span>'+n+'</span></button>').join('')+'</div>'
+ return '<div class="crewFilter">'+[['all','在岗',roster.length],['risk','要跟进',roster.filter(v=>v.urgent.length||v.review.length).length],['left','离岗',s.people.length-roster.length]].map(([key,title,n])=>'<button data-act="txGroup:'+key+'" aria-pressed="'+(crewGroup===key)+'">'+title+'<span>'+n+'</span></button>').join('')+(teamNames().length?'<button data-act="txByTeam" aria-pressed="'+crewByTeam+'">按组看<span>'+teamNames().length+'</span></button>':'')+'</div>'
 }
 function filteredRoster(){
  return s.people.filter(a=>{
@@ -40,23 +47,27 @@ function filteredRoster(){
  })
 }
 function rosterRows(){
- const rows=filteredRoster()
+ if(!s.people.length)return ''
+ let rows=filteredRoster()
+ const groups=crewByTeam&&teamNames().length?[...teamNames(rows),''].map(t=>[t,rows.filter(a=>crewTeam(a)===t)]).filter(g=>g[1].length):null
+ if(groups)rows=groups.flatMap(g=>g[1])
  if(!rows.some(a=>a.id===crewId))crewId=rows[0]?.id||''
- return rows.map(a=>{
+ const heads=new Map((groups||[]).map(([t,list])=>[list[0].id,'<p class="rosterTeam">'+h(t||'没分组')+' · '+list.length+'</p>']))
+ return rows.map(a=>(heads.get(a.id)||'')+(()=>{
   const st=teamStat(a.id)
   const flag=a.left?'已离岗':st.urgent.length?st.urgent.length+' 待跟进':st.review.length?st.review.length+' 待验收':st.open.length?st.open.length+' 未完':'已清空'
   const tint=st.urgent.length?'warning':st.review.length?'green':''
-  return '<button type="button" class="rosterRow" aria-pressed="'+(crewId===a.id)+'" data-act="txSelect:'+a.id+'" aria-label="'+h(a.name+' '+a.role+' '+flag)+'">'+memberPhoto(a)+'<span class="rosterName"><strong>'+h(a.name)+'</strong><small>'+h(a.role==='未设岗位'?a.nick||'成员':a.role)+'</small></span><span class="rosterCount '+tint+'">'+h(flag)+'</span></button>'
- }).join('')||hint(crewGroup==='left'?'暂无离岗人员。':crewGroup==='risk'?'暂时没有受阻、逾期或待验收的工作。':'没有匹配的员工。')
+  return '<button type="button" class="rosterRow" aria-pressed="'+(crewId===a.id)+'" data-act="txSelect:'+a.id+'" aria-label="'+h(a.name+' '+a.role+' '+flag)+'">'+memberPhoto(a)+'<span class="rosterName"><strong>'+h(a.name)+'</strong><small>'+h([a.role==='未设岗位'?a.nick||'成员':a.role,!groups&&crewTeam(a)].filter(Boolean).join(' · '))+'</small></span><span class="rosterCount '+tint+'">'+h(flag)+'</span></button>'
+ })()).join('')||hint(crewGroup==='left'?'暂无离岗人员。':crewGroup==='risk'?'暂时没有受阻、逾期或待验收的工作。':'没有匹配的员工。')
 }
 function crewDetails(){
  const a=teamMember(crewId)
- if(!a)return '<div class="emptyCrew">'+ic('users-round')+'<h2>'+(s.people.length?'未找到符合条件的员工':'先把团队放在这里')+'</h2>'+hint(s.people.length?'换个名字或切换筛选条件。':'只需填一个名字，也可以导入最近有活动的员工群名单。')+(s.people.length?b('查看全部员工','txGroup:all','plain'):b('添加第一位员工','staffNew','mainBtn','plus'))+'</div>'
+ if(!a)return '<div class="emptyCrew">'+ic('users-round')+'<h2>'+(s.people.length?'未找到符合条件的员工':'先把团队放在这里')+'</h2>'+hint(s.people.length?'换个名字或切换筛选条件。':'写下名字就行，可以一次贴一串，用逗号或换行隔开。')+(s.people.length?b('查看全部员工','txGroup:all','plain'):b('加同事','oMates','mainBtn','plus'))+'</div>'
  const st=teamStat(a.id),work=st.open.find(x=>x.project)||st.recent.find(x=>x.project)
  const cover=work?.project?p(work.project):s.projects.find(x=>x.owner===a.id&&!x.closed)
  const photo=cover&&((space==='demo'&&/^p[0-5]$/.test(cover.id))||cover.cover)?businessPhoto(cover):''
  const recentLabel=st.dated.length?'近 30 天有截止日的 '+st.dated.length+' 件里，'+st.onTime.length+' 件按时完成':'近 30 天还没有标明截止日的完成记录'
- const banner='<div class="personHero">'+(photo?'<div class="heroScene">'+photo+'</div>':'<span class="lineArt"></span>')+'<div class="heroIdentity">'+memberPhoto(a,'big')+'<div><h2>'+h(a.name)+'</h2><p>'+h(a.role==='未设岗位'?a.nick||'团队成员':a.role)+(a.left?' · 已离岗':'')+'</p></div></div><div class="heroControls">'+(a.left?'':b('给'+cut(a.name,5)+'派活','txGive:'+a.id,'personAssign','plus'))+ib('管理'+a.name+'的资料','txManage:'+a.id,'settings-2')+'</div></div>'
+ const banner='<div class="personHero">'+(photo?'<div class="heroScene">'+photo+'</div>':'<span class="lineArt"></span>')+'<div class="heroIdentity">'+memberPhoto(a,'big')+'<div><h2>'+h(a.name)+'</h2><p>'+h([a.role==='未设岗位'?a.nick||'团队成员':a.role,crewTeam(a),leadName(a)&&'上级 '+leadName(a)].filter(Boolean).join(' · ')+(a.left?' · 已离岗':''))+'</p></div></div><div class="heroControls">'+(a.left?'':b('给'+cut(a.name,5)+'派活','txGive:'+a.id,'personAssign','plus'))+ib('管理'+a.name+'的资料','txManage:'+a.id,'settings-2')+'</div></div>'
  const meters=[['open','未完成',st.open.length],['assigned','今天交代',st.assigned.length],['recent','近 30 天完成',st.recent.length],['review','待验收',st.review.length]]
  const stats='<div class="crewNumbers">'+meters.map(([k,n,v])=>'<button data-act="txMetric:'+k+'" aria-pressed="'+(crewFilter===k)+'"><span>'+n+'</span><b>'+v+'</b></button>').join('')+'</div>'
  const trend=Array.from({length:7},(_,i)=>st.recent.filter(t=>t.finished===shift(d,i-6)).length),max=Math.max(...trend,1)
@@ -64,7 +75,7 @@ function crewDetails(){
  return '<section class="personSheet">'+banner+stats+strip+'</section><div class="crewWork" id="crewWork">'+teamWork(a,st)+'</div>'
 }
 function teamWork(a,st){
- const labels={open:'手头工作',review:'等你验收',recent:'交付记录',assigned:'今天交代的事'}
+ const labels={open:'手头工作',review:'等你验收',recent:'交回记录',assigned:'今天交代的事'}
  const tasks=st[crewFilter]||st.open
  return '<div class="teamWorkHeader"><h2>'+labels[crewFilter]+' <span>'+tasks.length+'</span></h2>'+b('全部记录','oFullPerson:'+a.id,'subAction','arrow-right')+'</div>'+
  (tasks.map((t,i)=>crewWorkRow(t,i)).join('')||'<div class="noCrewWork">'+ic('circle-check')+hint(({open:'没有未完成的工作。',recent:'最近 30 天还没有交付记录。',review:'暂时没有需要验收的交付。',assigned:'今天还没有给这位员工派活。'})[crewFilter])+'</div>')+
@@ -79,10 +90,10 @@ function crewWorkRow(t,i){
  let side=''
  if(t.status==='review'||t.status==='blocked'&&wo)side=b(t.status==='blocked'?'看困难':'看结果',action,'workButton solid','eye')
  else if(!t.finished&&wo&&!D.canReceive(wo,d))side=b('更新填写页','txRenew:'+wo.id,'workButton','refresh-cw')
- else if(!t.finished&&wo)side=b('复制派活','txCopy:'+wo.id,'workButton copyWe','copy')
- else if(!t.finished)side=b(t.status==='ready'?'复制派活消息':t.t?.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',t.status==='ready'?'txText:'+t.id:'txFollow:'+t.id,'workButton copyWe','copy')
+ else if(!t.finished&&wo)side=wo.sent?b('催一下','oNudge:work:'+wo.id,'workButton','bell'):b('发出去','oSend:work:'+wo.id,'workButton copyWe','send')
+ else if(!t.finished)side=needsResend(t.t)?b('复制修改要求','oSend:task:'+t.id,'workButton copyWe','send'):t.status==='ready'&&!t.t.sent?b('发出去','oSend:task:'+t.id,'workButton copyWe','send'):b('催一下','oNudge:task:'+t.id,'workButton','bell')
  else side=ib('查看交付 '+title,action,'arrow-up-right')
- const due=t.finished?fmt(t.finished)+' 完成':t.due?dayName(t.due)+(late?' 已逾期':'到期'):'未约时间'
+ const due=(t.finished?fmt(t.finished)+' 完成':t.due?dayName(t.due)+(late?' 已逾期':'到期'):'未约时间')+(!t.finished&&(wo?.status==='waiting'||t.t&&t.status!=='review'&&(t.t.sent||t.status==='ready'))?' · '+sentLabel(wo?.status==='waiting'?wo:t.t,d):'')
  return '<article class="workLine" style="--row:'+Math.min(i,5)+'"><button data-act="'+h(action)+'" class="workCore"><span class="workMark '+cls+'">'+ic(t.sub?D.specs[t.kind].icon:t.finished?'check-check':t.status==='blocked'?'circle-alert':t.status==='review'?'clipboard-check':'file-text')+'</span><span><strong>'+h(title)+'</strong><small><b class="'+cls+'">'+h(tag)+'</b>'+h(projectName(t.project))+' · '+h(due)+'</small></span></button><div class="lineRight">'+side+'</div></article>'
 }
 function updateCrew(mode){
@@ -90,7 +101,7 @@ function updateCrew(mode){
  if(!list||!target)return
  if(mode==='metric'){
   target.querySelectorAll('[data-act^="txMetric:"][aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.act==='txMetric:'+crewFilter)))
-  $('crewWork').innerHTML=teamWork(teamMember(crewId),teamStat(crewId));return
+  $('crewWork').innerHTML=teamWork(teamMember(crewId),teamStat(crewId));hydrate($('crewWork'));return
  }
  if(mode==='select'){
   list.querySelectorAll('.rosterRow').forEach(btn=>{
@@ -103,20 +114,42 @@ function updateCrew(mode){
   list.innerHTML=rosterRows();hydrate(list)
  }
  target.innerHTML=crewDetails();hydrate(target)
- if(prefMotion()&&mode==='select')target.animate([{opacity:.4,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.23, .7, .28, 1)'})
+ // MOT-5: switching people only nudges the header; no opacity on the whole panel, earlier runs are cancelled.
+ const sheet=target.querySelector('.personSheet')
+ if(prefMotion()&&mode==='select'&&sheet?.animate){target.getAnimations?.({subtree:true}).forEach(a=>a.cancel());sheet.animate([{transform:'translateY(4px)'},{transform:'none'}],{duration:160,easing:'cubic-bezier(.23,.7,.28,1)'})}
 }
 function crewProfile(id){
  const a=u(id)
  openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('群内昵称',a.nick):'')+
- b('修改姓名与岗位','staffEdit:'+id,'hit','pencil')+b('工作和经验记录','oFullPerson:'+id,'hit','history')+
+ b('修改姓名与岗位','staffEdit:'+id,'hit','pencil')+orgLine(a)+aliasLine(a)+b('工作和经验记录','oFullPerson:'+id,'hit','history')+
  b(a.left?'恢复在岗':'离岗与交接','skTransfer:'+id,'hit','users-round'))
 }
 function teamReset(){
  crewId='';crewFilter='open';crewGroup='all';crewSearch='';dispatchSearch='';dispatchTab='avail';preferredAssignee=''
 }
-function directMessage(label,content,extra=''){
+// ref 'task:<id>': copying or sharing marks the task as sent, so a change request stays on the card until it went out (UX-4).
+function directMessage(label,content,extra='',ref=''){
+ const taskId=ref.startsWith('task:')?ref.slice(5):'',t=taskId&&s.tasks.find(v=>v.id===taskId)
  openBox(label,'<label>发给员工的消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
- toolsBar(b('复制派活消息','txCopyDraft','mainBtn','copy'),extra)+hint('可先改字再复制。请自行粘贴发送。'))
+ (t?hintsBlock(hintsFor(t.title+' '+t.description,t.project),'txHint'):'')+(extra?toolsBar(extra):'')+'<p id="clipHint" class="hint" role="status">'+h(t?'可以先改字。复制或分享后记成「已发出」，没发的话会留在首页「派出去的活」里提醒你。':'可以先改字再复制，由你自己发送。')+'</p>')
+ if(taskId)$('changeMessage').dataset.task=taskId
+ viewActions('<span class="spacer"></span>'+b(t?'发给'+u(t.owner).name:'复制消息','txCopyDraft','mainBtn',typeof shareText==='function'?'send':'copy'))
+}
+function orgLine(a){
+ return row('组',crewTeam(a)||'没分组')+row('上级',leadName(a)||'没定')+b('改组和上级','oOrgEdit:'+a.id,'hit','users')
+}
+// The form behind 「改组和上级」. Team names already in use are offered; a new one can be typed.
+function orgForm(id){
+ const a=s.people.find(u=>u.id===id);ensure(a,'找不到这位同事')
+ const names=teamNames(),lead=a.lead||''
+ const others=s.people.filter(u=>!u.left&&u.id!==a.id)
+ return hint('组和上级只用来分组查看、让 AI 知道谁带谁，不会改动手上的工作。')+
+  '<label>组名（不填就是没分组）<input type="text" name="team" maxlength="30" list="orgTeams" value="'+h(crewTeam(a))+'" placeholder="比如：设计一组"></label><datalist id="orgTeams">'+names.map(t=>'<option value="'+h(t)+'"></option>').join('')+'</datalist>'+
+  select('上级','lead',[['','没定'],['self','老板自己'],...others.map(u=>[u.id,u.name])],lead)
+}
+function aliasLine(a){
+ const own=Array.isArray(a.aliases)?a.aliases:[]
+ return row('平时怎么叫',own.length?own.join('、'):'还没记称呼')+b('加一个称呼','oAliasEdit:'+a.id,'hit','tag')
 }
 async function clipForOwner(body,success,button){
  const val=String(body||'').trim();ensure(val,'请先写下要发的内容')
@@ -151,7 +184,7 @@ function regularCopy(t){
  if(t.finished||t.owner==='self'||t.state==='待验收')return ''
  const x=D.forTask(s,t.id)
  const forward=t.state==='待接单'
- return x?b('查看填写页','txDetail:'+x.id,'link','file-text'):b(forward?'复制派活消息':t.logs[0]?.action==='return'?'复制修改要求':'复制跟进消息',(forward?'txText:':'txFollow:')+t.id,'lineCopy','copy')
+ return x?b('查看派活','txDetail:'+x.id,'link','file-text'):needsResend(t)?b('复制修改要求','oSend:task:'+t.id,'lineCopy','send'):forward&&!t.sent?b('发出去','oSend:task:'+t.id,'lineCopy','send'):b('催一下','oNudge:task:'+t.id,'lineCopy','bell')
 }
 function crewOpen(id,metric='open'){
  if(id){crewId=id;crewGroup=teamMember(id)?.left?'left':'all';crewSearch=''}

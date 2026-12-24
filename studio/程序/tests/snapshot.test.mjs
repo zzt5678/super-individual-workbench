@@ -1,13 +1,16 @@
-import {test} from 'node:test'
+import {test,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {snapshot} from '../src/snapshot.mjs'
 import {demoData,emptyState} from '../src/domain.mjs'
 import {DatabaseSync} from 'node:sqlite'
+// Temporary folders hold whole databases: removed when this file is done (DAT-11).
+const keptDirs=[],keepDir=d=>{keptDirs.push(d);return d}
+after(()=>{for(const d of keptDirs)rmSync(d,{recursive:true,force:true})})
 test('备份可重新打开，内部附件一致，重复备份不覆盖',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'studio-copy-')),base=new DatabaseSync(join(dir,'studio.sqlite')),dest=join(dir,'new')
+ const dir=keepDir(mkdtempSync(join(tmpdir(),'studio-copy-'))),base=new DatabaseSync(join(dir,'studio.sqlite')),dest=join(dir,'new')
  try{
   base.exec('PRAGMA journal_mode=WAL; CREATE TABLE snapshots(space TEXT, rev INTEGER, data TEXT);CREATE TABLE files(space TEXT,id TEXT,bytes BLOB)')
   const s=demoData('2026-12-20');s.assets[0].preview='blob_test'

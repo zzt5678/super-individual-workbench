@@ -8,9 +8,14 @@ const measures=(tool,args={})=>{
   const data={},missing=[]
   for(const [key,label]of names){
    let v=args?.[key]
-   if(v==null||String(v).trim()===''){missing.push(label);continue}
-   must((typeof v==='number'||typeof v==='string')&&/^\d{1,7}(\.\d{1,3})?$/.test(String(v))&&(+v>0||['door','tolerance'].includes(key)),'请核实毫米数值，柜门占用或容差可为零')
+   if(v==null||String(v).trim()===''){missing.push(label+'（'+key+'）');continue}
+   must((typeof v==='number'||typeof v==='string')&&/^\d{1,7}(\.\d{1,3})?$/.test(String(v))&&(+v>0||['door','tolerance'].includes(key)),key+'（'+label+'）要写纯数字，单位毫米，例如 '+(key==='tolerance'||key==='door'?'5':'1800')+(['door','tolerance'].includes(key)?'，可以是 0':'，要大于 0')+'；现在写的是 '+JSON.stringify(v).slice(0,30))
    data[key]=Number(v)
+  }
+  // 桌边到柜面本身就不够：椅背和柜门只会再占掉一些，不用等别的数据就能下结论。
+  if(tool==='餐区净距'&&data.gap!==undefined&&data.need!==undefined&&data.gap<data.need){
+   data.overlap=pick(args?.overlap||'待核实',['已确认','不成立','待核实'])
+   return {tool,data,missing:[],status:'低于项目要求',line:'桌边到柜面只有 '+data.gap+' mm，已经小于项目要求的 '+data.need+' mm（差 '+(+(data.need-data.gap).toFixed(3))+' mm），再算椅背和柜门只会更不够。需要改布局或和客户重新约定净距。'}
   }
   if(tool==='餐区净距'){
    data.overlap=pick(args?.overlap||'待核实',['已确认','不成立','待核实'])

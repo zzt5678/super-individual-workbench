@@ -65,15 +65,17 @@ export function auditState(s,blobs){
  if(s.dispatch)ok(s.dispatch.schema===1,'不支持的分派版本')
  const active=new Set()
  for(const x of orders.values()){
-  ok(people.has(x.owner)&&(!x.project||projects.has(x.project)),'员工回单关联不完整')
+  // 等对方 from an outside person (client, supplier): no staff record, the name is kept in wait.who.
+  const outside=!x.owner&&typeof x.wait?.who==='string'&&!!x.wait.who.trim()
+  ok((people.has(x.owner)||outside)&&(!x.project||projects.has(x.project)),'员工回单关联不完整')
   if(x.asset)ok(assets.get(x.asset)?.project===x.project,'交付成果丢失')
   if(x.caseId)ok(cases.has(x.caseId),'找不到原始反馈')
   if(x.task)ok(s.tasks.some(t=>t.id===x.task&&t.project===x.project),'找不到分派原任务')
   ok(Number.isInteger(x.round)&&x.round>0&&['waiting','blocked','review','done','closed'].includes(x.status),'回单状态异常')
   if(['review','blocked','done'].includes(x.status))ok(x.submission?.answers,'已收件的回单缺少内容')
   for(const r of [x.submission,...x.history.map(v=>v.submission)].filter(Boolean)){
-   ok(people.has(r.owner),'回单的提交者记录缺失')
-   if(r.file)ok(blobs.has(r.file),'回单所附文件缺失')
+   ok(people.has(r.owner)||outside&&!r.owner,'回单的提交者记录缺失')
+   for(const id of [r.file,...(Array.isArray(r.files)?r.files.flatMap(f=>[f?.id,f?.thumb]):[])].filter(Boolean))ok(blobs.has(id),'回单所附文件缺失')
   }
   if(['review','blocked','waiting'].includes(x.status)&&(x.task||x.source)){
    const k=x.task?'t:'+x.task:'s:'+x.source
@@ -95,6 +97,21 @@ export function auditDatabase(db){
   summary[k]=auditState(s,ids)
  }
  return summary
+}
+// Opens a finished copy read-only and checks it fully: integrity, every state, and that every
+// attachment the states reference is inside the copy. Used by snapshot, backups, restore and import.
+export function verifyCopy(file){
+ const db=new DatabaseSync(file,{readOnly:true})
+ try{
+  const summary=auditDatabase(db)
+  const files=db.prepare('SELECT space,id FROM files').all()
+  for(const r of db.prepare('SELECT space,data FROM snapshots ORDER BY space').all()){
+   const s=JSON.parse(r.data)
+   const refs=[...s.projects.map(p=>p.cover),...s.assets.flatMap(a=>[a.file,a.preview])].filter(f=>f?.startsWith('blob_'))
+   ok(refs.every(id=>files.some(v=>v.space===r.space&&v.id===id)),'副本内部附件缺失')
+  }
+  return {spaces:Object.keys(summary).length,files:files.length,summary}
+ }finally{db.close()}
 }
 export function inspectFolder(folder){
  const db=new DatabaseSync(join(folder,'studio.sqlite'),{readOnly:true})

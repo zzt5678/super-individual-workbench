@@ -1,0 +1,139 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Owner as O} from '../src/owner.mjs'
+import {Dispatch as D} from '../src/dispatch.mjs'
+import {change,demoData} from '../src/domain.mjs'
+// Base day 2026-12-20 is a Sunday. Weeks start on Monday.
+const d='2026-12-20'
+// [text, due, issue pattern ('' = no issue), note pattern ('' = no note)]
+const table=[
+ ['今天交','2026-12-20','',''],
+ ['明天交','2026-12-21','',''],
+ ['后天交','2026-12-22','',''],
+ ['大后天交','2026-12-23','',''],
+ ['周三交','2026-12-23','',''],
+ ['星期五前给我','2026-12-25','',''],
+ ['礼拜三交','2026-12-23','',''],
+ ['周日交','2026-12-20','',''],
+ ['下周三交','2026-12-23','',''],
+ ['下下周三交','2026-12-30','',''],
+ ['本周五交','','已经过去',''],
+ ['上周三客户提的意见','','','已经过去'],
+ ['每周一更新进度','','','固定安排'],
+ ['25号交','2026-12-25','',''],
+ ['5号交','2027-01-05','',''],
+ ['12月24日复尺','2026-12-24','',''],
+ ['1月5日交','2027-01-05','',''],
+ ['十二月二十五日交','2026-12-25','',''],
+ ['下个月5号交','2027-01-05','',''],
+ ['12/25交','2026-12-25','',''],
+ ['12.28交','2026-12-28','',''],
+ ['月底前交','2026-12-31','',''],
+ ['下月底交','2027-01-31','',''],
+ ['月初交','2027-01-05','','先按'],
+ ['周末前交','2026-12-26','',''],
+ ['下周交','2026-12-25','','没说周几'],
+ ['三天后交','2026-12-23','',''],
+ ['两周内交','2027-01-03','','按'],
+ ['今天下班前发我','2026-12-20','',''],
+ ['下班前发我','2026-12-20','',''],
+ ['明天下午三点开会','2026-12-21','',''],
+ ['说明天花板做法','','',''],
+ ['明天或后天来','','几个日期',''],
+ ['2月30日交','','不是有效日期',''],
+ ['尽快发我','','','没有具体日期'],
+ ['5号楼的图纸','','',''],
+ ['年底前结清','2026-12-31','',''],
+ ['明年3月1日开工','2027-03-01','',''],
+ ['12月10日的会议纪要','','','已经过去'],
+ ['今天下午看现场','2026-12-20','',''],
+ ['2027年1月8日交','2027-01-08','',''],
+ ['13月5日交','','不是有效日期',''],
+ ['截止日另行通知','','没认出日期','']
+]
+test('日期识别表：以 2026-12-20 周日为基准',()=>{
+ assert(table.length>=30)
+ for(const [text,due,issue,note] of table){
+  const r=O.when(text,d)
+  assert.equal(r.due,due,text+' 的截止日')
+  if(issue)assert.match(r.issue,new RegExp(issue),text+' 的提示');else assert.equal(r.issue,'',text+' 不应有提示')
+  if(note)assert.match(r.note,new RegExp(note),text+' 的说明');else assert.equal(r.note,'',text+' 不应有说明')
+ }
+})
+test('回显带星期，跨年带年份，近三天带相对说法',()=>{
+ assert.equal(O.when('下下周三',d).echo,'12月30日 周三')
+ assert.equal(O.when('1月5日',d).echo,'2027年1月5日 周二')
+ assert.equal(O.when('明天',d).echo,'12月21日 周一（明天）')
+ assert.equal(O.when('随便记一句',d).echo,'')
+})
+const s=demoData(d)
+s.people.find(p=>p.id==='u3').aliases=['然哥']
+// [sentence, owner, project, due, issue pattern, title]
+const sentences=[
+ ['沈禾下下周三交书墙小宅软装清单','u2','p2','2026-12-30','','软装清单'],
+ ['上周三客户提的意见让沈禾整理到书墙小宅','u2','p2','','',null],
+ ['请沈禾向客户说明天花板方案','u2','','','',null],
+ // F10: names, projects and dates in the middle of the sentence are part of what is meant and stay in the title.
+ ['陈屿每周一更新光影庭院进度','u1','p0','','','更新光影庭院进度'],
+ ['陈屿接手光影庭院的现状照片整理（原来沈禾在做）','','p0','','几位同事','接手光影庭院的现状照片整理（原来沈禾在做）'],
+ ['周四下午三点在所里接待林先生','','','2026-12-24','','周四下午三点在所里接待林先生'],
+ ['陈屿列离职交接清单（书墙小宅图纸交接给沈禾）','','p2','','几位同事','列离职交接清单（书墙小宅图纸交接给沈禾）'],
+ ['知夏月底前把报价单发客户','u0','','2026-12-31','','报价单发客户'],
+ ['小周下周三去原木公寓看地板','u3','p1','2026-12-23','','去原木公寓看地板'],
+ ['让然哥和沈禾一起后天去书墙小宅量尺','','p2','2026-12-22','几位同事',null],
+ ['周然周五前把公司营业执照年检办了','u3','','2026-12-25','','公司营业执照年检'],
+ ['陈屿明天把光影庭院的餐厅图给我','u1','p0','2026-12-21','','餐厅图'],
+ ['沈禾明天交软装清单，不要漏了窗帘','u2','','2026-12-21','','软装清单'],
+ ['沈禾明天把已经确认的图纸发我','u2','','2026-12-21','',null],
+ ['沈禾明天把图纸发我，我来审','u2','','2026-12-21','','图纸'],
+ ['小王明天交图','','','2026-12-21','没认出「小王」',null],
+ ['许宁明天不用来','','','','变更或说明',null]
+]
+test('一句话识别：称呼、别名、最长匹配、标题不带人名和相对日期',()=>{
+ for(const [text,owner,project,due,issue,title] of sentences){
+  const r=O.infer(s,text,d)
+  assert.equal(r.owner,owner,text+' 的负责人');assert.equal(r.project,project,text+' 的项目');assert.equal(r.due,due,text+' 的日期')
+  if(issue)assert.match(r.issue,new RegExp(issue),text);else assert.equal(r.issue,'',text+' 不应有提示')
+  if(title!==null)assert.equal(r.title,title,text+' 的标题')
+  assert.equal(r.said,text)
+ }
+ assert.deepEqual(O.infer(s,'许宁明天不用来',d).suggest,{owner:'u4',due:'2026-12-21'})
+ assert.match(O.infer(s,'沈禾下下周三交书墙小宅软装清单',d).summary,/沈禾 · 书墙小宅 · 12月30日 周三/)
+})
+test('同姓称呼有歧义时提示选人，项目名里的人名不算被提到',()=>{
+ const t=structuredClone(s)
+ t.people.push({id:'u9',name:'周宁',nick:'',role:'助理',groups:[],wx:'',added:d})
+ const r=O.infer(t,'小周明天交图',d)
+ assert.equal(r.owner,'');assert.match(r.issue,/小周.*周然.*周宁|小周.*周宁.*周然/)
+ t.projects.unshift({...t.projects[0],id:'pz',name:'沈禾自宅',closed:''})
+ const z=O.infer(t,'陈屿明天去沈禾自宅量尺',d)
+ assert.equal(z.owner,'u1');assert.equal(z.project,'pz')
+ t.projects.unshift({...t.projects[2],id:'p2b',name:'书墙小宅二期',closed:''})
+ assert.equal(O.infer(t,'沈禾明天交书墙小宅二期效果图',d).project,'p2b')
+})
+test('建任务用稳定标题，原话另存；消息里的日期与截止日不打架',()=>{
+ const body='沈禾下下周三交书墙小宅软装清单',r=O.infer(s,body,d)
+ const n=change(s,{type:'o-entry',body,owner:r.owner,project:r.project,due:r.due},d,'w1')
+ const t=n.tasks[0]
+ assert.equal(t.title,'软装清单');assert.equal(t.said,body);assert.equal(t.description,body)
+ const m=D.message(n,t,d)
+ assert.doesNotMatch(m,/下下周三/);assert.match(m,/最晚12月30日/)
+ const clash=change(s,{type:'o-entry',body:'沈禾下下周三交书墙小宅软装清单',owner:'u2',project:'p2',due:'2026-12-23'},d,'w2')
+ const text=D.message(clash,clash.tasks[0],d)
+ assert.match(text,/下下周三/);assert.doesNotMatch(text,/12月23日/)
+})
+test('句首「让 / 叫 / 找 + 本人名字」不重复进消息',()=>{
+ for(const [body,bad] of [['让沈禾后天把书墙小宅的木地板样板拿来给我看',/让沈禾/],['叫沈禾明天交书墙小宅软装清单',/叫沈禾/],['找沈禾明天核对书墙小宅的灯具',/找沈禾/],['沈禾明天交书墙小宅软装清单',/沈禾，.*沈禾/]]){
+  const r=O.infer(s,body,d),n=change(s,{type:'o-entry',body,owner:r.owner,project:r.project,due:r.due},d,'w1')
+  const m=D.message(n,n.tasks[0],d)
+  assert.match(m,/^沈禾，/,body);assert.doesNotMatch(m,bad,body)
+ }
+})
+test('同事自己答应的事：消息提醒他答应过什么，不把原话再「麻烦你」一遍',()=>{
+ const body='你答应的：好的，我周五前把书墙小宅的软装清单发你'
+ for(const [due,want] of [['2026-12-18',/原定12月18日，现在进展怎么样/],['2026-12-20',/今天能发我吗/],['2026-12-25',/最晚12月25日发我/]]){
+  const n=change(s,{type:'o-entry',body,owner:'u2',project:'p2',due,title:'书墙小宅的软装清单'},d,'w1')
+  const m=D.message(n,n.tasks[0],d)
+  assert.match(m,/^沈禾，你答应的「书墙小宅的软装清单」/);assert.match(m,want);assert.doesNotMatch(m,/麻烦你|你答应的：/)
+ }
+})

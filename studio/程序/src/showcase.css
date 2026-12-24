@@ -1,38 +1,34 @@
-
-#employeeDemo{margin:0;padding:0;color:var(--ink);width:100%;max-width:none;max-height:none;height:100dvh;background:#f4f3ee;border-radius:0;box-shadow:none;overflow:auto;overscroll-behavior:contain}
-.demoTop{background:#fffefa;border-bottom:1px solid var(--line);padding:0 max(calc((100% - 650px)/2),18px);min-height:55px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
-.demoTop button{min-height:42px;font-size:14px;color:#3c4e3a}
-.demoTop span{font-size:13px;color:#6e7166}
-.showcaseBanner{background:#e8ece1;color:#40553c;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;line-height:1.6;min-height:30px;padding:5px 16px}
+#employeeDemo{margin:0;padding:0;color:var(--ink);width:100%;max-width:none;max-height:none;height:100dvh;background:var(--wash);border-radius:0;box-shadow:none;overflow:auto;overscroll-behavior:contain}
+.demoTop{background:var(--paper);border-bottom:1px solid var(--line);padding:0 max(calc((100% - 650px)/2),18px);min-height:55px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+.demoTop button{min-height:42px;font-size:14px;color:var(--ok)}
+.demoTop span{font-size:13px;color:var(--dim)}
+.showcaseBanner{background:var(--ok-wash);color:var(--ok);display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;line-height:1.6;min-height:30px;padding:5px 16px}
 .showcaseBanner svg{width:14px;height:14px}
-.showcaseBanner b{font-weight:560}
+.showcaseBanner b{font-weight:600}
 .demoTop+ .ticketRoot .ticketMore:has([hidden]){display:none}
-body:has(.showcaseBanner) .spaceBtn{background:#e8eee2;color:#44583f}
-@media(max-width:520px){
- .showcaseBanner{font-size:11.5px;letter-spacing:0;gap:6px;min-height:27px;padding:4px 8px}
+body:has(.showcaseBanner) .spaceBtn{background:var(--ok-wash);color:var(--ok)}
+@media(max-width:720px){
+ .showcaseBanner{font-size:12px;letter-spacing:0;gap:6px;min-height:27px;padding:4px 8px}
  .showcaseBanner svg{display:none}
- .showcaseBanner b{font-weight:550}
+ .showcaseBanner b{font-weight:500}
  .demoTop button{font-size:13px}
 }
-
-#dlg .demoNext{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:10px 0 20px;background:#edf2e8;color:#384f40;padding:17px;border:1px solid #dee7d9;border-radius:13px}
-#dlg .demoNext b{font-weight:560;font-size:15px}
-#dlg .demoNext p{font-size:13px;line-height:1.6;color:#576c5c;margin:4px 0 0}
-#dlg .demoNext button{background:#435d4b;border-color:#435d4b;gap:7px;color:#fff}
-#dlg .demoNext button:hover{background:#354b3c}
-#employeeDemo .demoExample{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:13px 0 0;border-bottom:1px solid #edebe5;padding:0 0 10px}
-#employeeDemo .demoExample span{line-height:1.5;color:#69695e;font-size:13px}
-#employeeDemo .demoExample button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:6px 11px;background:#eaf0e6;color:#405942;font:540 14px/1.6 var(--wf-font);border-radius:9px}
+#dlg .demoNext{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:10px 0 20px;background:var(--ok-wash);color:var(--ok);padding:17px;border:1px solid var(--ok-line);border-radius:var(--r-lg)}
+#dlg .demoNext b{font-weight:600;font-size:15px}
+#dlg .demoNext p{font-size:13px;line-height:1.6;color:var(--ok);margin:4px 0 0}
+#dlg .demoNext button{gap:7px}
+#employeeDemo .demoExample{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:13px 0 0;border-bottom:1px solid var(--line);padding:0 0 10px}
+#employeeDemo .demoExample span{line-height:1.5;color:var(--dim);font-size:13px}
+#employeeDemo .demoExample button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:6px 11px;background:var(--ok-wash);color:var(--ok);font:var(--w-medium) var(--fs-base)/1.6 var(--wf-font);border-radius:var(--r-md)}
 #employeeDemo .demoExample button svg{width:16px;height:16px}
 #employeeDemo .demoExample button:disabled{opacity:.63;cursor:default}
 #employeeDemo .demoExample+#fields{margin-top:15px}
 #employeeDemo #primary{scroll-margin-bottom:34px}
-@media(max-width:550px){
+#employeeDemo .ticketRoot{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+@media(max-width:720px){
  #dlg .demoNext{gap:10px;padding:14px}
  #dlg .demoNext button{width:100%;justify-content:center;min-height:44px}
  #employeeDemo .demoExample span{font-size:12px}
 }
-@media(max-width:360px){
- #employeeDemo .demoExample button{font-size:13px;padding-inline:9px}
-}
-
+@media(max-width:380px){#employeeDemo .demoExample button{font-size:13px;padding-inline:9px}}
+#dlg .demoPitch{margin:0 0 var(--s-4);font-size:var(--fs-md);line-height:1.8;color:var(--ink)}

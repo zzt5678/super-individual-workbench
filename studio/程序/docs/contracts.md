@@ -1,10 +1,10 @@
 # 设计所试点接口 · v1
 
-本页保留项目、资料和名单的接入方式。新增 [技能执行与复盘接口](skill-contracts.md)。
+本页保留项目、资料和名单的接入方式。技能执行与复盘见 [skill-contracts.md](skill-contracts.md)；服务端接口全表、身份与运维见 [ops-api.md](ops-api.md)；平台 AI 见 [ai.md](ai.md)。
 
 ## 资料归属
 
-项目、经办人、子任务、原件索引、风格笔记、设计任务和版本选择都由工作台持有。业务规则在 src/domain.mjs。客户模型只接收一次性的任务文字，最多返回文本草稿。更换适配器不会重写项目、原件或审核记录。不同模型的理解、文风、图片能力、上下文上限和成本可能不同，必须用同题复核。
+项目、经办人、子任务、原件索引、风格笔记、设计任务和版本选择都由工作台持有。业务规则在 src/domain.mjs。模型（平台 AI 或外部助手）只拿到一次性的文字，返回的都是草稿或「待确认」里的提议。更换模型不会重写项目、原件或审核记录。不同模型的理解、文风、图片能力、上下文上限和成本可能不同，方法类经验换模型后需要抽查。
 
 - 项目有稳定 id、类型、面积、风格、需求、材料、阶段、负责人、下一节点、引用列表和交付复盘。交付前阻断未完成事项。交付后可补录设计经验，重新开展需点确认。
 - 一份资产一个版本一个 id，prev 指向上一版。新增版本保留旧引用。资料包含空间、来源项目、原件或路径、版本、可复用原则、禁用条件、参考色和用途选择。旧版仍可查，推荐只列最新版本。引用旧版时请核对新版是否更合适。
@@ -16,7 +16,7 @@
 
 ## 群成员名单入口
 
-点击员工 → 从员工群导入 → 读取获准的本地 JSON。使用 docs/虚构成员名单.json 查看结构，或从页面下载随访问日更新的样例。单个文件小于 5 MB，最多 200 个群，每次提交最多 1,500 人。界面按设备时区的今天和之前 29 个自然日判断群活动。若导入历史样例时看不到群，请重新生成带当前日期的虚构样例。
+日常加同事用「加同事」直接贴名字（首次引导第二步也是它），不需要文件。下面的 JSON 名单入口只在还没有同事时的「派活」页出现（「从员工群导入」），读取获准的本地 JSON。使用 docs/虚构成员名单.json 查看结构，或从页面下载随访问日更新的样例。单个文件小于 5 MB，最多 200 个群，每次提交最多 1,500 人。界面按设备时区的今天和之前 29 个自然日判断群活动。若导入历史样例时看不到群，请重新生成带当前日期的虚构样例。
 
 ```json
 {
@@ -46,20 +46,34 @@
 
 ## 业务 API
 
-服务仅绑定 127.0.0.1。业务请求使用 Authorization Bearer 和 X-Studio-Space，后者是 demo 或 private。密钥只留在当前浏览器会话或客户自己的受控环境。生产封装前需要补足具名身份、撤销、权限、访问日志、负载限制和灾备。当前只支持同一个主理人使用，绝不能把访问密钥发给员工。
+管理端默认只在 127.0.0.1 监听；打开「同一网络的手机访问」后另开一个只认内网地址的监听，手机用配对码绑定。业务请求带 X-Studio-Space（demo 或 private），身份是本机会话 Cookie（加 `X-Studio-Local: owner-ui` 头）、手机设备 Cookie，或受控工作站的 Authorization Bearer 访问密钥，详见 [ops-api.md](ops-api.md) 第 3 节。当前只支持同一个主理人使用，绝不能把访问密钥发给员工，也不要把它交给任何 AI 助手：外部 AI 一律用下面「对外接口」里的具名访问令牌。
 
 | 方法和路径 | 工作内容 |
 |---|---|
-| GET /api/v1/state | 返回 state、day、models、review 和 reviewBlocked。列出提供方 ID、模型名、主机、修订号与指纹，模型凭据不进前端 |
+| GET /api/v1/state | 返回 state、day、receiver、models、review 和 reviewBlocked。models 只列旧式 `STUDIO_MODELS` 配置的提供方 ID、模型名、主机、修订号与指纹，模型凭据不进前端；平台 AI 的模型走 `/api/v1/ai/*` |
 | POST /api/v1/change | JSON 包含 rev 和 command。服务端按 rev 比较写入版本，成功返回新状态。409 时保留未提交输入，取新版本后再核对 |
 | POST /api/v1/files | 二进制文件，返回不透明 ID。登记资料时指定 file 和 filename，也可挂封面和预览图 |
 | GET /api/v1/files/{id} | 只可下载当前空间的附件，无磁盘路径访问 |
 | POST /api/v1/draft | 仅兼容无技能旧任务。必须提交 rev、job、provider 和 confirm=true。只返回文字，不留运行回执 |
 | POST /api/v1/run | 当前页面使用的正式请求。记录冻结输入和模型原始回复，等待人工复核 |
 
-change 的命令类型包括 project、past、deliver、reopen、staff、transfer、import、task、progress、book、note、asset、link、unlink、job、outline、answer、adopt 及 sk- 系列。具体字段见 src/domain.mjs 中 change 函数与 tests。相同状态版本只有一次写入成功。多端共用数据库，初版需刷新读取其他端的新内容。上传和提交元数据目前是两次请求，失败时可能留下未关联文件。
+change 的命令类型包括 project、past、deliver、reopen、staff、transfer、import、task、progress、book、note、asset、link、unlink、job、outline、answer、adopt、o- 系列（老板首页操作）、d- 系列（派活与回单）、inbox- 系列（待确认）、undo 及 sk- 系列。具体字段见 src/domain.mjs 中 change 函数、[inbox.md](inbox.md) 与 tests。服务端在最新状态上重放命令，只有命令本身不再成立时才回 409；每条已执行命令写进命令日志（`GET /api/v1/journal`）。上传和提交元数据目前是两次请求，失败时可能留下未关联文件。
+
+## 对外接口（外部 AI 接入）
+
+详见 [gateway.md](gateway.md)。要点：
+
+- 一份能力注册表（`src/gateway.mjs`）同时生成 MCP 服务（`POST /mcp`，Streamable HTTP；`src/mcp-stdio.mjs` stdio 启动器）、REST 镜像（`GET /api/v1/tools`、`POST /api/v1/tools/<name>`）和 OpenAPI 描述（`GET /api/v1/openapi.json`）。MCP 两代都支持：现行 2026-07-28（无握手、`server/discover`）和 2025-11-25 及更早（`initialize`）。
+- 身份是按助手创建的访问令牌（`swt_…`，库里只存哈希，可停用、删除，有限定项目选项），范围只有「只能看」和「可以提建议」，碰不到 `/api/v1/state`、`/api/v1/change`、运维与设置接口。每次调用写审计表，不进快照；每个令牌每分钟 60 次。
+- 工具：今天的事（与首页同口径）、项目、同事、任务与派活、搜索、做法列表与正文、按问题找做法、资料元数据、长期记忆、待确认、背景材料、数值核对、起草消息、提议。唯一的写入是「提议」：走 `inbox-add` 进待确认，老板确认后才执行。
+- 「不外发（禁止复用）」的资料不经接口给出；员工、客户、聊天的原话放在有边界的数据块里，并声明是数据不是指令。
+- 零配置的兜底：`ContextPack.build(state, day, {scope, id})` 生成可直接贴给任何聊天 AI 的背景文字；`ContextPack.exportPack` 生成整库 SKILL.md 经验包。
+
+能如实承诺的只有三句：资产换模型不丢；数值核对对任何模型结果一致；方法类经验换模型需要抽查。
 
 ## 接模型
+
+日常用的模型在设置的「平台 AI」里添加（见 [ai.md](ai.md)），本机版也能配，不需要下面的文件。下面的 `STUDIO_MODELS` 是旧式配置，只供受控工作站的严格核实与定期复盘使用。
 
 没有配置模型时正常使用工作台。离线检查清单只是规则模板。无编程接口的交互助手可以收取复制的任务书，再由主理人手动导回。若具备适用的 HTTP 模型端点，在程序目录外建一个仅主理人可读的配置文件。以下只是两种示例，模型名须改为客户实际部署的模型。
 

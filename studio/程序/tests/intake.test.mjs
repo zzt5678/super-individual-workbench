@@ -55,9 +55,10 @@ test('任务保存请求全文，修改模板后旧请求不漂移；兼容既�
 })
 test('便携说明与当前生成器逐字一致。两套只读脚本与内置检查对同一输入给出相同结果',()=>{
  for(const t of Starters){
-  const doc=P.markdown({...t,n:t.rev},{id:t.id,project:''})
+  const doc=P.markdown({...t,n:t.rev},{id:t.id,project:'',files:P.templateFiles(t,'2026-01-01')})
   const file=name=>new URL('../examples/skills/'+doc.name+'/'+name,import.meta.url)
   assert.equal(readFileSync(file('SKILL.md'),'utf8'),doc.body)
+  for(const f of P.templateFiles(t,'2026-01-01'))assert.equal(readFileSync(file(f.path),'utf8'),f.text,'附带文件与模板一致 '+f.path)
   if(!doc.script)continue
   assert.equal(readFileSync(file('references/check.md'),'utf8'),doc.reference)
   assert.equal(readFileSync(file('scripts/check.mjs'),'utf8'),doc.script)
