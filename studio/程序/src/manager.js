@@ -85,7 +85,7 @@ function ownerNav(){
  const items=[[0,'今天','sun','nav:0'],[8,'派活','send','txQueue'],[1,'项目','folder-kanban','nav:1'],[3,'员工','users-round','nav:3'],[2,'设计库','library-big','nav:2'],[9,'技能库','sparkles','nav:9']]
  const selected=i=>view===i||i===9&&(view===5||view===10)
  return '<div class="cap"><button class="brand" data-act="nav:0">'+logo+'<span>设计所工作台</span></button><nav aria-label="主菜单">'+items.map(([i,title,icon,act])=>'<button type="button" class="navbtn '+(selected(i)?'chosen':'')+'" data-act="'+act+'" '+(selected(i)?'aria-current="page"':'')+'>'+ic(icon)+h(title)+(i===8&&badge?'<span class="count pip" aria-label="'+badge+' 条要处理">'+badge+'</span>':'')+'</button>').join('')+'</nav><div class="utils">'+ib('搜索','search','search')+b(showcase?'体验版':space==='demo'?'演示数据':'我的设计所','oSpace','spaceBtn','chevron-down')+ib('设置','oSettings','settings-2')+'</div></div>'+
- '<button type="button" class="fab" data-act="oEntry">'+ic('plus')+'交代工作</button>'
+ (view===11?'':'<button type="button" class="fab" data-act="oEntry">'+ic('plus')+'交代工作</button>')
 }
 function ownerItem(t){
  const urgent=t.state==='受阻'||t.due&&t.due<d,approve=t.state==='待验收',mine=!otherPerson(t)

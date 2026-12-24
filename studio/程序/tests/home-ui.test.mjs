@@ -116,3 +116,11 @@ test('派活消息像人说话，编号放最后一行，没有填空模板',()=
  assert(!text.includes('处理一下'))
  const m=Dispatch.match(s,'做完了\n'+lines.at(-1),d);assert.equal(m.status,'ok');assert.equal(m.item.id,x.id)
 })
+
+test('窄屏设置与授权不放遮挡内容的派工悬浮按钮，回到首页保留入口',()=>{
+ const src=readFileSync(new URL('../src/manager.js',import.meta.url),'utf8')
+ const nav=src.slice(src.indexOf('function ownerNav(){'),src.indexOf('\n}',src.indexOf('function ownerNav(){'))+2)
+ const render=new Function('view','h','b','D','s','d','let justDone=null;const ic=()=>"",ib=()=>"",logo="",showcase=true;'+nav+';return ownerNav()')
+ assert.doesNotMatch(render(11,h,b,Dispatch,demoData(d),d),/class="fab"/)
+ assert.match(render(0,h,b,Dispatch,demoData(d),d),/class="fab" data-act="oEntry"/)
+})
