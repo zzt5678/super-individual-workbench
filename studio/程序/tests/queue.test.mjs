@@ -36,7 +36,7 @@ test('交回内容的整理：三种活各自的写法、内置 AI 的写法和�
   ['review',{notes:'尺寸齐了',suggest:'pass'},r=>r.notes==='尺寸齐了'&&r.suggest==='pass'],
   ['review',{verdict:'return',checks:[{item:'拉椅空间',status:'missing',note:'没标'}],reasons:['拉椅空间没标']},r=>r.suggest==='return'&&/拉椅空间/.test(r.notes)&&r.reason==='拉椅空间没标'],
   ['review','看过了，交回的平面图齐全。',r=>r.notes==='看过了，交回的平面图齐全。'&&r.suggest===''],
-  ['brief',{text:'先看陈屿的平面图',first:'task:t2'},r=>r.first==='task:t2'],
+  ['brief',{text:'先看灰鲸的平面图',first:'task:t2'},r=>r.first==='task:t2'],
   ['brief','```\n{"first":"task:t2","reason":"今天到期"}\n```',r=>r.text==='今天到期'&&r.first==='task:t2']
  ]
  for(const [kind,v,check] of ok)assert(check(resultOf(kind,v)),kind+' '+JSON.stringify(v))
@@ -48,15 +48,15 @@ test('提议逐条反馈：缺信息的不入账，说清缺什么；入账的�
  let sent=null
  const c=ctx({state:s,propose:items=>{sent=items;return {ids:items.map((_,i)=>'x'+i),msg:''}}})
  // The three Fable tried on purpose: no content, a person who does not exist, a client requirement without a project.
- const bad=runTool('propose',{items:[{kind:'task',payload:{owner:'陈屿'}},{kind:'task',payload:{body:'画立面',owner:'张三丰'}},{kind:'requirement',payload:{body:'吊灯不要太低'}}]},c)
+ const bad=runTool('propose',{items:[{kind:'task',payload:{owner:'灰鲸'}},{kind:'task',payload:{body:'画立面',owner:'访客丙'}},{kind:'requirement',payload:{body:'吊灯不要太低'}}]},c)
  assert(bad.ok);assert.equal(sent,null,'一条都不合格时不碰待确认')
  assert.deepEqual(bad.data.added,[]);assert.deepEqual(bad.data.rejected.map(x=>x.index),[0,1,2])
  for(const x of bad.data.rejected)assert(x.problems.length&&x.problems.every(p=>typeof p==='string'&&p.length>2))
  assert.match(bad.text,/一条都没有放进/)
  const odd=runTool('propose',{items:[{kind:'nonsense',payload:{x:1}}]},c)
  assert.deepEqual(odd.data.rejected.map(x=>x.index),[0],'不认识的 kind 也逐条说明')
- const two=runTool('propose',{items:[{kind:'requirement',payload:{body:'吊灯不要太低'}},{kind:'task',payload:{body:'把餐厅立面的插座补上',owner:'陈屿',project:'光影庭院'}}]},c)
- assert.deepEqual(two.data.added.map(x=>[x.index,x.id]),[[1,'x0']]);assert.match(two.data.added[0].what,/陈屿/)
+ const two=runTool('propose',{items:[{kind:'requirement',payload:{body:'吊灯不要太低'}},{kind:'task',payload:{body:'把餐厅立面的插座补上',owner:'灰鲸',project:'光影庭院'}}]},c)
+ assert.deepEqual(two.data.added.map(x=>[x.index,x.id]),[[1,'x0']]);assert.match(two.data.added[0].what,/灰鲸/)
  assert.deepEqual(two.data.rejected.map(x=>x.index),[0])
  assert.equal(sent.length,1)
  // A duplicate (no id back from the inbox) is reported, not silently dropped.
@@ -189,7 +189,7 @@ test('收不了文件时（离线、没有数据目录）成果提议直接说�
 })
 test('提议的检查：缺省时退回现有校验，认不出的种类照实说',()=>{
  const s=demoData(d)
- const cases=[[{kind:'task',payload:{}},false],[{kind:'task',payload:{body:'画立面',owner:'陈屿'}},true],[{kind:'memory',payload:{text:'报价一律发 PDF'}},true],[{kind:'nonsense',payload:{}},false],[{kind:'task',payload:null},false]]
+ const cases=[[{kind:'task',payload:{}},false],[{kind:'task',payload:{body:'画立面',owner:'灰鲸'}},true],[{kind:'memory',payload:{text:'报价一律发 PDF'}},true],[{kind:'nonsense',payload:{}},false],[{kind:'task',payload:null},false]]
  for(const [item,ok] of cases){const r=proposalCheck(s,{...item,source:{kind:'agent',name:'x',ref:''}},d);assert.equal(r.ok,ok,JSON.stringify(item));if(!ok)assert(r.problems.length);else assert(r.what)}
 })
 
@@ -240,9 +240,9 @@ test('待处理：验收意见与简报（我的 AI 方式）、租约、交两�
  // the page: list with the last run, then hand back a pasted answer (fenced JSON) for the brief
  const page=await admin('/api/v1/queue')
  assert.equal(page.body.hasProcessToken,true);assert.equal(page.body.lastRun.by,'Claude');assert(page.body.counts.total>=0)
- assert.equal((await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看陈屿的平面图","first":"task:t2"}\n```'})).status,409,'Codex 还拿着租约')
+ assert.equal((await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看灰鲸的平面图","first":"task:t2"}\n```'})).status,409,'Codex 还拿着租约')
  server.studio.store.db.prepare('UPDATE queue_leases SET until=0').run()
- const pasted=await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看陈屿的平面图","first":"task:nope"}\n```'})
+ const pasted=await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看灰鲸的平面图","first":"task:nope"}\n```'})
  assert.equal(pasted.status,200,JSON.stringify(pasted.body));assert.match(pasted.body.warn,/first/)
  // modes: off takes the drafts away from the queue, builtin without a model runs as mine
  assert.equal((await admin('/api/v1/ai/mode',{mode:'nope'})).status,400)
@@ -251,12 +251,12 @@ test('待处理：验收意见与简报（我的 AI 方式）、租约、交两�
  const run=await admin('/api/v1/ai/run',{purpose:'brief',input:{}})
  assert.equal(run.status,409);assert.equal(run.body.code,'mode')
  // chosen 我的 AI: an import without any AI choice waits for it; 先不用 AI keeps the rules-only import
- const plain=await admin('/api/v1/chat/batches',{name:'规则',source:'chat',text:'[2026-12-01 09:00] 沈禾：好的，我周四上午发你'})
+ const plain=await admin('/api/v1/chat/batches',{name:'规则',source:'chat',text:'[2026-12-01 09:00] 橙鹿：好的，我周四上午发你'})
  assert.equal(plain.body.batch.status,'done')
  await admin('/api/v1/ai/mode',{mode:'mine'})
- const waits=await admin('/api/v1/chat/batches',{name:'等我的 AI',source:'chat',text:'[2026-12-02 09:00] 周然：岩板报价 680 一平'})
+ const waits=await admin('/api/v1/chat/batches',{name:'等我的 AI',source:'chat',text:'[2026-12-02 09:00] 蓝雀：岩板报价 680 一平'})
  assert.equal(waits.body.batch.status,'waiting');assert.equal(waits.body.mine,true)
- const opt=await admin('/api/v1/chat/batches',{name:'只要规则',source:'chat',text:'[2026-12-03 09:00] 周然：明天进场',ai:{mine:false}})
+ const opt=await admin('/api/v1/chat/batches',{name:'只要规则',source:'chat',text:'[2026-12-03 09:00] 蓝雀：明天进场',ai:{mine:false}})
  assert.equal(opt.body.batch.status,'done')
  // a waiting import can still be finished by the rules alone
  assert.equal((await admin('/api/v1/chat/batches/'+waits.body.batch.id+'/rules',{})).body.batch.status,'done')
@@ -281,10 +281,10 @@ test('待处理：导入交给我的 AI，按块领、逐条反馈、交两次�
  const job=(await tool(A,'get_queue')).body.data.jobs.find(j=>j.kind==='extract')
  assert(job,'导入的块在待处理里')
  const took=(await tool(A,'take_job',{id:job.id})).body
- assert.match(took.text,/聊天记录或资料/);assert.match(took.text,/沈禾/);assert.match(took.text,/"items"/)
+ assert.match(took.text,/聊天记录或资料/);assert.match(took.text,/橙鹿/);assert.match(took.text,/"items"/)
  const fin=await tool(A,'finish_job',{id:job.id,result:{items:[
-  {kind:'waiting',payload:{who:'沈禾',body:'光影庭院餐厅的软装方案',project:'光影庭院'},quote:'好的，我周四上午发你',speaker:'沈禾',confidence:0.9},
-  {kind:'task',payload:{owner:'周然'},quote:'麻烦明天把进场照片发群里'},
+  {kind:'waiting',payload:{who:'橙鹿',body:'光影庭院餐厅的软装方案',project:'光影庭院'},quote:'好的，我周四上午发你',speaker:'橙鹿',confidence:0.9},
+  {kind:'task',payload:{owner:'蓝雀'},quote:'麻烦明天把进场照片发群里'},
   {kind:'oops',payload:{}}
  ]}})
  assert.equal(fin.status,200,JSON.stringify(fin.body))

@@ -27,8 +27,8 @@
     "date": "2026-12-19",
     "complete": true,
     "members": [
-      {"id": "member-01", "nick": "小北", "seen": ""},
-      {"id": "member-02", "nick": "林深", "seen": "2026-12-18"}
+      {"id": "member-01", "nick": "小苔", "seen": ""},
+      {"id": "member-02", "nick": "青鹭", "seen": "2026-12-18"}
     ]
   }]
 }

@@ -51,7 +51,7 @@ test('增量：只带变了的部分，套回去和整份一模一样',()=>{
 
 test('增量：真实命令前后的状态也能还原',()=>{
  let s=demoData(d)
- const commands=[{type:'staff',name:'新同事',role:'助理'},{type:'o-entry',body:'沈禾后天发软装清单'},{type:'note',project:s.projects[0].id,source:'现场',body:'窗台要加宽'}]
+ const commands=[{type:'staff',name:'新同事',role:'助理'},{type:'o-entry',body:'橙鹿后天发软装清单'},{type:'note',project:s.projects[0].id,source:'现场',body:'窗台要加宽'}]
  for(const [i,c] of commands.entries()){
   const next=change(s,c,d,'id'+i)
   const delta=Delta.diff(s,next)
@@ -95,8 +95,8 @@ test('页面脚本策略：只放行页面自己的脚本，不允许内联注�
   if(o.frames===false)assert.doesNotMatch(csp,/frame-ancestors/)
  }
  assert.match(pageCSP([]),/script-src 'none'/)
- const m=manifest({name:'青木设计'})
- assert.equal(m.name,'青木设计 · 工作台');assert.equal(m.short_name,'青木设计')
+ const m=manifest({name:'示例设计'})
+ assert.equal(m.name,'示例设计 · 工作台');assert.equal(m.short_name,'示例设计')
  assert.deepEqual(m.icons.map(i=>i.src),['/icon-180.png','/icon-512.png'])
  assert.equal(manifest().name,'设计所工作台')
  assert.deepEqual(hexRGB('#9c5b3c'),[156,91,60]);assert.equal(hexRGB('red'),null)
@@ -146,15 +146,15 @@ test('员工交回多附件：逐个校验，数量和总量有上限，预览�
 test('员工页抬头：只带所名、标志和主色，不合规的值丢掉',()=>{
  const cases=[
   [null,{name:'',logo:'',accent:''}],
-  [{name:'青木设计',accent:'#336699',logo:'data:image/png;base64,AAAA'},{name:'青木设计',logo:'data:image/png;base64,AAAA',accent:'#336699'}],
-  [{name:'x'.repeat(60),accent:'red',logo:'javascript:alert(1)',roster:['林知夏']},{name:'x'.repeat(40),logo:'',accent:''}],
+  [{name:'示例设计',accent:'#336699',logo:'data:image/png;base64,AAAA'},{name:'示例设计',logo:'data:image/png;base64,AAAA',accent:'#336699'}],
+  [{name:'x'.repeat(60),accent:'red',logo:'javascript:alert(1)',roster:['青松鼠']},{name:'x'.repeat(40),logo:'',accent:''}],
   [{logo:'data:image/svg+xml;base64,PHN2Zz4='},{name:'',logo:'',accent:''}]
  ]
  for(const [v,want] of cases)assert.deepEqual(firmCard(v),want)
 })
 
 test('所名设置的校验：长度、标志格式、看不清的颜色',()=>{
- assert.deepEqual(brandInput({name:' 青木设计 ',accent:'#9C5B3C'}),{name:'青木设计',logo:'',accent:'#9c5b3c'})
+ assert.deepEqual(brandInput({name:' 示例设计 ',accent:'#9C5B3C'}),{name:'示例设计',logo:'',accent:'#9c5b3c'})
  assert.deepEqual(brandInput({name:'<b>坏</b>'}),{name:'b坏/b',logo:'',accent:''})
  const bad=[[null,/格式不对/],[{logo:'http://x/y.png'},/标志/],[{accent:'#ffffff'},/太浅/],[{accent:'blue'},/颜色格式/],[{logo:'data:image/png;base64,'+'A'.repeat(400001)},/标志/]]
  for(const [v,re] of bad)assert.throws(()=>brandInput(v),re)

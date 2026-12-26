@@ -57,7 +57,7 @@ const Onboarding=(()=>{
  function nextItems(st){
   const lessons=list(st?.practice?.lessons).filter(x=>x.status!=='停用')
   return [
-   {id:'entry',title:'交代一件事',note:'比如「周然周五前把平面图给我」。',act:'oEntry',done:!!(list(st?.tasks).length||list(st?.dispatch?.work).length||list(st?.office?.jots).length)},
+   {id:'entry',title:'交代一件事',note:'比如「蓝雀周五前把平面图给我」。',act:'oEntry',done:!!(list(st?.tasks).length||list(st?.dispatch?.work).length||list(st?.office?.jots).length)},
    {id:'lesson',title:'记一条经验',note:'比如「报价单一律发 PDF，增项单独列」。以后派活、验收时相似的事会提醒。',act:'slNote',done:lessons.some(x=>x.source?.kind!=='template')},
    {id:'starter',title:'采用一份行业模板',note:'技能库里有现成的行业做法，采用后就是你的，可以按你们的做法改。',act:'nav:9',done:lessons.some(x=>x.source?.kind==='template')}
   ]
@@ -80,11 +80,11 @@ const Onboarding=(()=>{
    const now=pickedColor||brand.accent||''
    return '<label class="obField">你们所叫什么<input id="obFirm" type="text" maxlength="40" autocomplete="organization" enterkeyhint="done" placeholder="比如，青禾设计" value="'+h(brand.name||'')+'"></label>'+
    '<div class="obField"><span>主色</span><span class="setSwatches">'+presets().map(x=>'<button type="button" class="swatch" data-act="obColor:'+h(x.slice(1))+'" style="background:'+h(x)+'" aria-label="用这个颜色 '+h(x)+'" aria-pressed="'+(x===now)+'"></button>').join('')+'</span></div>'+
-   say(step.after)+(c.ai==='here'?'<div class="entryRoute">'+ic('settings-2')+'<span>第一次部署？检查本机工具，准备好工作目录。</span>'+b('检查环境','obPrepare','link')+'</div>':'')+'<div class="obBtns">'+b('跳过','obSkip','link')+b('保存，下一步','obFirm','mainBtn','arrow-right')+'</div>'
+   say(step.after)+(c.ai==='here'?'<div class="entryRoute">'+ic('settings-2')+'<span>查图纸、检查任务表，或接入其他工具。</span>'+b('本机助手','obPrepare','link')+'</div>':'')+'<div class="obBtns">'+b('跳过','obSkip','link')+b('保存，下一步','obFirm','mainBtn','arrow-right')+'</div>'
   }
   if(i===1){
    const have=s.people.filter(x=>!x.left)
-   return '<label class="obField">同事的名字<textarea id="obNames" maxlength="3000" rows="4" placeholder="林知夏 主案&#10;周然、陈屿、沈禾"></textarea></label>'+
+   return '<label class="obField">同事的名字<textarea id="obNames" maxlength="3000" rows="4" placeholder="青松鼠 主案&#10;蓝雀、灰鲸、橙鹿"></textarea></label>'+
    hint('一行一个，或者用逗号、顿号隔开，可以带岗位。从微信群成员列表里复制过来也行。')+'<p id="obNamesCount" class="hint" role="status">'+(have.length?'已经有 '+have.length+' 位：'+h(have.slice(0,6).map(x=>x.name).join('、'))+(have.length>6?'…':''):'')+'</p>'+
    say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+(have.length?b('下一步','obNext','plain','arrow-right'):'')+b('添加','obMates','mainBtn','user-plus')+'</div>'
   }
@@ -128,12 +128,14 @@ const Onboarding=(()=>{
   write({started:true,step:from+1,done});draw();window.scrollTo(0,0)
  }
  function finish(done){
+  if(typeof deskUI==='function'&&deskUI())sessionStorage.removeItem('desk-tour')
   write({started:true,finished:true,done:done||read().done})
   draw();window.scrollTo(0,0)
   notice('准备好了。首页的「接下来试试」里有三件可以先做的事。')
  }
  function start(){
   if(ctxNow().showcase){if(typeof showcaseTour==='function')showcaseTour();return}
+  if(typeof deskUI==='function'&&deskUI())sessionStorage.setItem('desk-tour','1')
   write({...blank(),started:true})
   if(typeof space!=='undefined'&&space!=='private'&&typeof action==='function')return action('swap')
   if(typeof navigate==='function')navigate(0);else draw()
@@ -176,7 +178,7 @@ const Onboarding=(()=>{
    case 'obFirst':
     write({started:true,done:[...new Set([...f.done,2])]})
     return captureOne()
-   case 'obPrepare':return Settings.open('managed')
+   case 'obPrepare':return Settings.open('agent')
    case 'obAi':
     write({started:true,finished:true,done:[...new Set([...f.done,3])]})
     if(typeof Assistant!=='undefined'&&typeof Assistant.openSettings==='function')return Assistant.openSettings()
@@ -185,6 +187,7 @@ const Onboarding=(()=>{
    case 'obSkip':return advance(f.step,false)
    case 'obFinish':return finish()
    case 'obSkipAll':
+    if(typeof deskUI==='function'&&deskUI())sessionStorage.removeItem('desk-tour')
     write({started:true,skipped:true})
     draw();window.scrollTo(0,0)
     return notice('好的。想再走一遍，到「设置 → 上手引导」。')
@@ -309,7 +312,7 @@ const Onboarding=(()=>{
   }})
  // After the first page is drawn: the demo page offers its tour once.
  function afterBoot(){
-  if(ctxNow().showcase&&typeof showcaseFirstRun==='function')try{showcaseFirstRun()}catch(e){console.error(e)}
+  if(ctxNow().showcase&&!(typeof DayView!=='undefined'&&DayView.enabled())&&typeof showcaseFirstRun==='function')try{showcaseFirstRun()}catch(e){console.error(e)}
  }
  return {start,shouldShow,home,act,afterBoot,tour,end:()=>tourEnd(false),firstVisible,isEmpty,eligible,plan,nextItems,nextVisible,clean}
 })()

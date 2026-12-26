@@ -22,8 +22,9 @@ export function options(argv=process.argv.slice(2),env=process.env){
  let u=null
  try{u=new URL(url)}catch{}
  if(!u||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))problem='工作台地址只能是本机地址（http://127.0.0.1:端口/mcp）或 https 地址'
+ else if(token.startsWith('swh_')&&(!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||u.username||u.password||u.pathname!=='/mcp'||u.search||u.hash))problem='交接连接只用于这台电脑的工作台'
  else if(!token)problem=problem||'没有令牌：请在工作台「设置 → 连接我的 AI」里新建连接，把令牌放进 STUDIO_TOKEN 环境变量'
- else if(!/^swt_[A-Za-z0-9_-]{20,80}$/.test(token))problem='令牌格式不对，请从工作台重新复制'
+ else if(!/^sw[th]_[A-Za-z0-9_-]{20,80}$/.test(token))problem='令牌格式不对，请从工作台重新复制'
  return {url,token,problem}
 }
 const err=(id,code,message)=>({jsonrpc:'2.0',id:id??null,error:{code,message}})
@@ -35,7 +36,7 @@ export function bridge({url,token,problem='',fetchImpl=fetch,log=m=>process.stde
  function post(msg,headers,id){
   const ac=new AbortController()
   if(id!==undefined)live.set(key(id),ac)
-  return fetchImpl(url,{method:'POST',headers,body:JSON.stringify(msg),signal:AbortSignal.any([ac.signal,AbortSignal.timeout(60000)])}).finally(()=>{if(id!==undefined&&live.get(key(id))===ac)live.delete(key(id))})
+  return fetchImpl(url,{method:'POST',redirect:'error',headers,body:JSON.stringify(msg),signal:AbortSignal.any([ac.signal,AbortSignal.timeout(60000)])}).finally(()=>{if(id!==undefined&&live.get(key(id))===ac)live.delete(key(id))})
  }
  function down(e,id){
   const why=[e?.cause?.code,e?.cause?.message,e?.message].filter(Boolean).join(' ')

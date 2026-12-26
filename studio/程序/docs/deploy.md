@@ -7,13 +7,12 @@
 | 场景 | 做法 | 前置条件 |
 |---|---|---|
 | 员工都在所里，连同一个 Wi-Fi | 在工作台设置里打开「同一网络的手机访问」，填写链接自动换成电脑的内网地址 | 电脑开着、不休眠；路由器没有开「访客隔离/AP 隔离」 |
-| 员工在外面也要交 | 本文下面的公网部署 | 一台能被公网访问的机器、一个域名、HTTPS 证书，境内还要备案（见下） |
+| 员工在外面也要交 | 本文下面的公网部署 | 一台能被公网访问的机器、一个域名、HTTPS 证书，并核对部署地的要求 |
 | 不想维护服务器 | 继续用「复制派活消息」，员工在微信里按格式直接回复，老板粘贴回工作台 | 无 |
 
 ## 1. 先说清楚的前提（如实）
 
-- **境内服务器需要备案**：在中国大陆的云服务器上用域名对外提供网站（80/443 端口），按规定要先做 ICP 备案，一般要 1–3 周，需要营业执照和负责人信息。未备案的域名会被云厂商拦截。
-- **境外或香港服务器**不需要备案，但从境内手机访问可能慢、偶尔打不开，微信内置浏览器里还可能出现「非官方网页」之类的提示。适合先试用，不适合长期依赖。
+- 上线前请核对部署地和服务商的要求，并从员工实际使用的网络测试连接和回单流程。
 - **微信内打开**：备案过的域名在微信里通常能正常打开，但微信有自己的安全策略，域名被举报或被误判时会被拦截，部署后请用几台员工手机实测。
 - 本文的配置**没有在真实公网环境里验证过**，按步骤做完请自己走一遍「派活 → 员工手机提交 → 老板验收」。
 - 管理端（老板用的那部分）**不要**直接放到公网。老板在外面要用，请按 [mobile.md](mobile.md) 走私网，或者只在所里用。
@@ -39,11 +38,11 @@ cd /path/to/studio/程序
 STUDIO_KEY="$(openssl rand -hex 32)"      # 固定的主理人密钥，只给老板本人；也可以不设，默认用数据目录里的 install.key
 export STUDIO_KEY
 STUDIO_STAFF_PORT=4181 \
-STUDIO_STAFF_ORIGIN=https://reply.example.cn \
+STUDIO_STAFF_ORIGIN=https://reply.example.org \
 node src/server.mjs
 ```
 
-- `STUDIO_STAFF_ORIGIN` 必须是 `https://`、不带路径，且不能和管理端地址相同。设置后，工作台生成的填写链接就是 `https://reply.example.cn/#<凭据>`，界面上会显示为「对外链接」。
+- `STUDIO_STAFF_ORIGIN` 必须是 `https://`、不带路径，且不能和管理端地址相同。设置后，工作台生成的填写链接就是 `https://reply.example.org/#<凭据>`，界面上会显示为「对外链接」。
 - 数据位置默认和双击版相同（见 [ops-api.md](ops-api.md) 第 2 节），也可以用 `STUDIO_DATA` 指定。**不要**让双击版和受控版同时打开同一个数据目录。
 - 密钥要固定：用 `STUDIO_KEY` 环境变量，或者保留数据目录里的 `install.key`。不要每次启动换一个，否则老板的浏览器每次都要重新输入。
 - 让它常驻：macOS 可以用 `launchd` 的用户级 LaunchAgent，Linux 用 `systemd --user`，都不需要管理员权限之外的东西；具体文件按客户机器写，并在重启后实测。
@@ -53,7 +52,7 @@ node src/server.mjs
 ### Caddy（自动申请证书）
 
 ```
-reply.example.cn {
+reply.example.org {
 	encode gzip
 	reverse_proxy 127.0.0.1:4181 {
 		header_up Host {host}
@@ -69,9 +68,9 @@ reply.example.cn {
 ```
 server {
     listen 443 ssl http2;
-    server_name reply.example.cn;
-    ssl_certificate     /etc/ssl/reply.example.cn/fullchain.pem;
-    ssl_certificate_key /etc/ssl/reply.example.cn/privkey.pem;
+    server_name reply.example.org;
+    ssl_certificate     /etc/ssl/reply.example.org/fullchain.pem;
+    ssl_certificate_key /etc/ssl/reply.example.org/privkey.pem;
     client_max_body_size 12m;
     location / {
         proxy_pass http://127.0.0.1:4181;
@@ -80,12 +79,12 @@ server {
         proxy_read_timeout 60s;
     }
 }
-server { listen 80; server_name reply.example.cn; return 301 https://$host$request_uri; }
+server { listen 80; server_name reply.example.org; return 301 https://$host$request_uri; }
 ```
 
 要点：
 
-- 必须把原始 Host（`reply.example.cn`）传给填写端，它会核对 Host 和 Origin，不一致就拒绝。不要为了「先跑通」去掉这些检查。
+- 必须把原始 Host（`reply.example.org`）传给填写端，它会核对 Host 和 Origin，不一致就拒绝。不要为了「先跑通」去掉这些检查。
 - 只代理填写端口 4181。**不要**代理 4179。
 - 附件上限 8 MB，Base64 后约 11 MB，代理的请求体上限设 12 MB 左右。
 - 填写端自带防缓存、禁止嵌入、内容安全策略等响应头，代理不要覆盖。
@@ -96,7 +95,7 @@ server { listen 80; server_name reply.example.cn; return 301 https://$host$reque
 1. 在工作台派一件测试工作，复制填写链接，用一台不连公司 Wi-Fi 的手机在微信里打开。
 2. 填写并提交，确认工作台里出现「待验收」，命令日志（`GET /api/v1/journal`）里有一条 `staff:<姓名>` 的 `d-reply`。
 3. 再打开同一个链接，应提示「填写页已经交回、过期或撤回」。
-4. 用浏览器直接访问 `https://reply.example.cn/api/v1/state`，应返回「这里只接收工作回单」。
+4. 用浏览器直接访问 `https://reply.example.org/api/v1/state`，应返回「这里只接收工作回单」。
 5. 查看数据目录 `logs/` 里没有报错；自动备份在 `backups/` 里按天生成。
 
 ## 6. 信任边界（老板应知道）

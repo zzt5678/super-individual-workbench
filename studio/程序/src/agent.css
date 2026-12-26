@@ -1,0 +1,52 @@
+.agBox{line-height:1.6;padding-top:6px}
+.agBox button,.agBox input,.agBox select{font:inherit}
+.agPrompt{margin-bottom:14px}
+.agField,.agTitle,.agControls,.agProgress,.agHit,.agStats,.agSuccess,.agFileRow{display:flex;align-items:center;gap:10px}
+.agField,.agTitle,.agControls,.agStats,.agProgress{flex-wrap:wrap}
+.agField input,.agField select{flex:1 1 165px;min-width:0;max-width:100%;min-height:44px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:var(--r-md);padding:9px 12px;font-size:16px}
+.agField input:focus,.agField select:focus{outline:2px solid var(--accent-strong);outline-offset:2px}
+.agChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.agBox .agChoice{display:flex;align-items:center;text-align:left;justify-content:flex-start;gap:10px;min-height:65px;padding:12px 16px;color:var(--ink);font-size:var(--fs-base);font-weight:var(--w-strong);background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md)}
+.agChoice small{margin-left:auto;font-size:var(--fs-sm);font-weight:var(--w-medium);color:var(--ink-2)}
+.agChoice small.msOK{color:#385840}
+.agBox .agChoice[aria-pressed=true]{border-color:var(--accent-strong);background:var(--wash-2);color:var(--accent-strong)}
+.agChoice[aria-pressed=true] svg{color:var(--accent-strong)}
+.agChoice svg{width:21px;height:21px}
+.agIntro{margin:14px 0}
+.agBox p.agTip{margin:6px 0 10px;max-width:68ch}
+.agIntro .agControls p{margin:0}
+.agControls{margin:8px 0;gap:12px}
+.agProgress,.agSuccess{min-height:26px;color:var(--accent-strong);font-weight:var(--w-medium)}
+.agSuccess{color:#385840}
+.agTitle,.agFileRow,.agHit{justify-content:space-between}
+.agFileRow small,.agHit small{display:block;color:var(--ink-2);font-size:var(--fs-sm)}
+.agWork{border-top:1px solid var(--line);padding:15px 0 4px}
+.agFile{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:7px;min-height:42px;cursor:pointer}
+.agFile:focus-within{outline:2px solid var(--accent-strong);outline-offset:2px}
+.agFile input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.agBox .agOutcome,.agBox .agPage{background:var(--wash-2);border-radius:var(--r-md);padding:10px 16px;margin:12px 0;scroll-margin-block:110px}
+.agBox .agHit,.agBox .agFileRow{border-top:1px solid var(--line);padding:11px 0}
+.agHit b,.agTitle strong,.agFileRow span{color:var(--ink)}
+.agHit p{margin:4px 0 0;color:var(--ink-2);white-space:pre-wrap}
+.agHit>button,.agFileRow button{flex-shrink:0}
+.agOutcome{max-height:420px;overflow:auto;overscroll-behavior:contain}
+.agStats{margin-bottom:12px}
+.agStats b:first-child{color:#385840}
+.agStats b:last-child{color:var(--accent-strong)}
+.agPage img{display:block;width:100%;height:auto;background:var(--paper);border-radius:var(--r-md)}
+.agLedger,.agLibrary{margin:10px 0;border-top:1px solid var(--line)}
+.agBox pre{font:var(--fs-sm)/1.8 var(--mono);white-space:pre-wrap}
+.agSteps{line-height:1.85;padding-left:21px;margin:4px 0 10px;column-count:2}
+.agSteps li{break-inside:avoid}
+.agFeedback{scroll-margin-block:90px}
+@media(max-width:720px){
+ .agBox .agChoice{position:relative;display:grid;grid-template-columns:18px 1fr;gap:4px 9px;padding:10px;font-size:var(--fs-sm)}
+ .agChoice svg{width:18px;height:18px}
+ .agChoice small{grid-column:2;margin:0}
+ .agField input,.agField select{flex-basis:130px}
+ .agHit{flex-wrap:wrap}
+ .agSteps{column-count:1}
+ .agBox .agControls{gap:6px}
+ .agBox .agControls button{white-space:normal}
+ .agBox .agOutcome{padding-inline:12px}
+}

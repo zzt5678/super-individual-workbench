@@ -70,7 +70,7 @@ test('临时 SQLite 工作站与两个客户端',async t=>{
    assert.equal(r.code,provider==='fail'?502:200)
    if(r.code===200)assert.equal(r.v.answer,'fixture-'+provider)
   }
-  assert.equal(calls.length,3);assert.equal(calls[0][1],calls[1][1]);assert(!calls[0][1].includes('林知夏'))
+  assert.equal(calls.length,3);assert.equal(calls[0][1],calls[1][1]);assert(!calls[0][1].includes('青松鼠'))
   assert.deepEqual(await load(),current)
  })
  await t.test('重启保留引用、项目和任务',async()=>{

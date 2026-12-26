@@ -45,7 +45,7 @@ test('收回单统一查找：任务和派活单都能按人、项目、关键�
  const byPerson=D.find(s,{owner:'u1'},d)
  assert(byPerson.some(r=>r.kind==='task'&&r.id==='t2'));assert(byPerson.every(r=>r.owner==='u1'))
  assert(D.find(s,{project:'p1'},d).every(r=>r.project==='p1'))
- const hit=D.find(s,{text:'陈屿说平面图改好了'},d)
+ const hit=D.find(s,{text:'灰鲸说平面图改好了'},d)
  assert.equal(hit[0].owner,'u1')
  assert.equal(D.find(s,{text:'回复 '+D.code(w)},d)[0].id,w.id)
  const r=D.find(s,{text:'材质意向板'},d)[0]

@@ -85,7 +85,7 @@ function queueBody(r){
  // 等你处理 says what is in it, the same two numbers as the home page (等你验收 / 进度受阻).
  const split=reviewing?'<p class="queueSplit">待验收 '+r.reviewN+' · 卡住了 '+r.stuckN+'</p>':''
  const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'对方已经回消息、交东西了？</span>'+b('贴进来记下','txImport','lineAction','arrow-down-to-line')+'</div>':''
- return split+quick+(arr.length?'<div class="assignRows">'+arr.map((x,i)=>x.fromTask?taskQueueRow(x,i):queueRow(x,i,fresh,park)).join('')+'</div>':blank(dispatchSearch?'没找到对应工作。':empty[dispatchTab]))+
+ return split+quick+(arr.length?'<div class="assignRows">'+arr.map((x,i)=>x.fromTask?taskQueueRow(x,i):queueRow(x,i,fresh,park)).join('')+'</div>':blank(dispatchSearch?'没找到对应工作。':empty[dispatchTab],dispatchSearch?b('清空搜索','txClearSearch','plain','rotate-ccw'):''))+
  '<details class="finePrint"><summary>这些事从哪来？</summary>'+hint('「待派」里是你记下的反馈、还没核实的经验、改过的返工、新做法，以及缺文件的资料。派出去以后就不再列在这里。不重要的可以收起，原记录不删。')+hint('员工交回后由你验收，验收后才算完成。反馈不会自己变成全公司的规矩。')+'</details>'
 }
 function queueRow(x,i,fresh,park){
@@ -392,6 +392,7 @@ async function txAction(kind,a,z,node){
  case 'txQueue':return deskNav(a)
  case 'txChoose':return deskNav('avail',a)
  case 'txStage':dispatchTab=a;dispatchSearch='';$('dispatchQuery').value='';updateDispatch();break
+ case 'txClearSearch':dispatchSearch='';if($('dispatchQuery')){$('dispatchQuery').value='';$('dispatchQuery').focus()}updateDispatch();break
  case 'txAssign':return assignmentForm(a)
  case 'txTask':return assignmentForm('',a)
  case 'txDetail':return workCard(a)
@@ -521,7 +522,7 @@ async function syncWork(force=false){
  doingSync=true;visibleSync=Date.now()
  try{
   const metadata=await api('revision')
-  if(metadata.rev===rev&&d===metadata.day){if(force)notice('已经是最新记录');return}
+  if(metadata.rev===rev&&d===metadata.day){if(force===true)notice('已经是最新记录');return}
   const out=await api('state')
   if(saving||space!==k||s?.rev!==rev||isOpenEditor())return
   const watching=activeShare(),oldRound=watching?assignment(watching).round:null,before=new Set(D.inbox(s,d).review.map(a=>a.id))
@@ -538,8 +539,8 @@ async function syncWork(force=false){
    else if(target.round!==oldRound)await sharePanel(target)
   }
   if(fresh.length)ownerToast('收到 '+fresh.length+' 份交回',b('查看','txQueue:review'))
-  else if(force)notice('已更新')
- }catch{if(force)notice('暂时无法更新，请稍后再试')}finally{doingSync=false}
+  else if(force===true)notice('已更新')
+ }catch{if(force===true)notice('暂时无法更新，请稍后再试')}finally{doingSync=false}
 }
 document.addEventListener('change',ev=>{
  if(ev.target.name==='owner'&&$('assignRepeat')&&$('form')?.dataset.form?.startsWith('txAssign'))$('assignRepeat').innerHTML=assignRepeat(ev.target.value,$('form').elements.body?.value||'')

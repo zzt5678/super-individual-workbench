@@ -8,7 +8,7 @@ import {ledger,issue,inventory,revoke,createRelay,deepseek} from './relay.mjs'
 import {serviceOrigin} from '../studio/程序/src/managed-policy.mjs'
 const root=fileURLToPath(new URL('../studio/',import.meta.url))
 // Only release files from the reviewed checksum list. Never enumerate a customer's working folder.
-export function bundle(out,origin){
+export function bundle(out,origin,{desktop=false}={}){
  if(origin)serviceOrigin(origin)
  if(existsSync(out))throw Error('请使用不存在的新目录')
  const lines=readFileSync(new URL('./client.sha256',import.meta.url),'utf8').trimEnd().split(/\r?\n/)
@@ -27,10 +27,11 @@ export function bundle(out,origin){
  mkdirSync(out,{mode:0o700})
  const list=[]
  for(const {rel,data} of all){
+  if(desktop&&(!rel.startsWith('程序/')||rel.startsWith('程序/scripts/')))continue
   const to=join(out,rel)
   mkdirSync(dirname(to),{recursive:true})
   writeFileSync(to,data,{flag:'wx'})
-  if(rel.endsWith('.command'))chmodSync(to,0o755)
+  if(rel.endsWith('.command')||rel==='程序/src/agent/vendor/pdf-reader')chmodSync(to,0o755)
   list.push(rel)
  }
  if(origin)writeFileSync(join(out,'程序','managed-service.json'),JSON.stringify({origin})+'\n',{flag:'wx'})
@@ -66,10 +67,10 @@ function main(){
   else{
    const keyFile=process.env.DEEPSEEK_KEY_FILE||(process.env.CREDENTIALS_DIRECTORY&&join(process.env.CREDENTIALS_DIRECTORY,'deepseek'))
    const key=keyFile?readFileSync(keyFile,'utf8').trim():process.env.DEEPSEEK_API_KEY?.trim()
-   if(!key||/\s/.test(key))throw Error('请在服务端配置 DeepSeek 凭证')
+   if(key&&/\s/.test(key))throw Error('invalid credential')
    const port=Number(process.env.STUDIO_OPERATOR_PORT||4781)
    if(!Number.isInteger(port)||port<1024||port>65535)throw Error('端口无效')
-   const {server}=createRelay({db,provider:(kind,facts,signal)=>deepseek(key,kind,facts,{signal}),
+   const {server}=createRelay({db,ready:()=>Boolean(key),provider:(kind,facts,signal)=>deepseek(key,kind,facts,{signal}),
     dailyCap:Number(process.env.STUDIO_DAILY_CAP||50),perMinute:Number(process.env.STUDIO_MINUTE_CAP||6),
     concurrency:Number(process.env.STUDIO_CONCURRENCY||2)})
    server.on('close',()=>db.close())

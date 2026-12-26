@@ -25,8 +25,8 @@ async function fakeModel(t){
   if(state.mode==='slow')await new Promise(r=>setTimeout(r,300))
   let text
   if(state.mode==='garbage')text='我觉得挺好的，没有格式'
-  else if(system.includes('只返回一个 JSON 数组'))text='```json\n[{"kind":"task","payload":{"body":"周三前出平面","owner":"沈禾"},"quote":"周三前出平面","speaker":"老板","confidence":0.9},{"kind":"memory","payload":{"text":"报价一律发 PDF"},"confidence":0.8},{"kind":"bad"}]\n```'
-  else if(system.includes('"route"'))text='{"route":"task","owner":"沈禾","project":"","due":"","title":"出平面","body":"出平面图"}'
+  else if(system.includes('只返回一个 JSON 数组'))text='```json\n[{"kind":"task","payload":{"body":"周三前出平面","owner":"橙鹿"},"quote":"周三前出平面","speaker":"老板","confidence":0.9},{"kind":"memory","payload":{"text":"报价一律发 PDF"},"confidence":0.8},{"kind":"bad"}]\n```'
+  else if(system.includes('"route"'))text='{"route":"task","owner":"橙鹿","project":"","due":"","title":"出平面","body":"出平面图"}'
   else if(system.includes('"answer"'))text='{"answer":"还在做","refs":[]}'
   else if(system.includes('"first"'))text='{"first":"","reason":"先看验收","next":[]}'
   else if(system.includes('这是一次连接测试'))text='好的'
@@ -70,9 +70,9 @@ test('工作站：添加模型、测试连接、各用途调用、缓存、上�
  await api('POST','ai/models/'+id+'/test',{})
  assert.equal(fake.seen.at(-1).auth,'Bearer '+SECRET)
  const before=(await api('GET','state')).v.state
- const parsed=await api('POST','ai/run',{purpose:'parse',input:'让沈禾出平面图',ruleFirst:false})
+ const parsed=await api('POST','ai/run',{purpose:'parse',input:'让橙鹿出平面图',ruleFirst:false})
  assert.equal(parsed.code,200);assert.equal(parsed.v.data.route,'task');assert(parsed.v.data.owner);assert.equal(parsed.v.draft,true)
- const extracted=await api('POST','ai/run',{purpose:'extract',input:{text:'老板：沈禾周三前出平面\n老板：报价一律发 PDF',source:{name:'设计组群',ref:'file1#1'}}})
+ const extracted=await api('POST','ai/run',{purpose:'extract',input:{text:'老板：橙鹿周三前出平面\n老板：报价一律发 PDF',source:{name:'设计组群',ref:'file1#1'}}})
  assert.equal(extracted.code,200);assert.equal(extracted.v.data.length,2);assert.match(extracted.v.text,/1 条信息不全/)
  assert.deepEqual(extracted.v.data[0].source,{kind:'ai',name:'内置 AI · 假模型二',ref:'file1#1'})
  // The AI never writes: the snapshot is unchanged until the owner puts proposals into the inbox.
@@ -99,7 +99,7 @@ test('工作站：添加模型、测试连接、各用途调用、缓存、上�
  assert.equal(bad.code,502);assert.equal(bad.v.code,'format');assert.match(bad.v.error,/格式不对/)
  fake.mode='ok'
  await api('POST','ai/limits',{limits:{draft:{calls:1,chars:100000}}})
- assert.equal((await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'催一下沈禾'}})).code,200)
+ assert.equal((await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'催一下橙鹿'}})).code,200)
  const over=await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'再催一下'}})
  assert.equal(over.code,429);assert.equal(over.v.code,'limit')
  const usage=(await api('GET','ai/usage')).v

@@ -38,7 +38,7 @@ export const Dispatch=(()=>{
  function cleanRequest(s,t,v){
   const who=person(s,t.owner),names=who?Owner.callNames(who).own.concat(Owner.callNames(who).derived).sort((a,b)=>b.length-a.length):[]
   let req=cleanLine(v)
-  // 「让沈禾后天…」：开头的让 / 叫 / 请 / 找 跟着本人名字时一起去掉，免得写成「沈禾，麻烦你让沈禾…」。
+  // 「让橙鹿后天…」：开头的让 / 叫 / 请 / 找 跟着本人名字时一起去掉，免得写成「橙鹿，麻烦你让橙鹿…」。
  const lead=names.flatMap(n=>['','让','叫','找','请','帮我让','帮我叫'].map(p=>p+n)).find(x=>req.startsWith(x)&&req.length>x.length)
  if(lead)req=req.slice(lead.length).replace(/^[，,。 ：:、]+/,'')
   const base=t.assigned||t.created
@@ -48,7 +48,7 @@ export const Dispatch=(()=>{
   }
   return req||cleanLine(v)
  }
- // A message is said to the person: 「周然尚未交」 in his own message reads 「你尚未交」.
+ // A message is said to the person: 「蓝雀尚未交」 in his own message reads 「你尚未交」.
  function toYou(s,t,text){
   const who=person(s,t.owner)
   if(!who)return text

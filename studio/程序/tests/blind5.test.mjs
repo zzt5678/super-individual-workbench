@@ -19,15 +19,15 @@ const step=(s,c,day=d)=>change(s,c,day,'c'+Math.random().toString(36).slice(2,8)
 
 test('A-F3 list_work / list_assets：owner、project 写名字也认，认不出就报错并列出现有的',()=>{
  const s=demoData(d)
- const table=[['周然','u3'],['u3','u3'],['老板自己','self'],['我','self'],['老板','self']]
+ const table=[['蓝雀','u3'],['u3','u3'],['老板自己','self'],['我','self'],['老板','self']]
  for(const [v,want] of table)assert.equal(personArg(s,v),want,v)
- assert.throws(()=>personArg(s,'王五'),/没认出「王五」是谁[\s\S]*周然（u3）/)
+ assert.throws(()=>personArg(s,'访丙'),/没认出「访丙」是谁[\s\S]*蓝雀（u3）/)
  assert.equal(projectArg(s,'光影庭院'),'p0');assert.equal(projectArg(s,'p1'),'p1')
  assert.throws(()=>projectArg(s,'不存在的项目'),/没认出项目[\s\S]*光影庭院（p0）/)
- const byName=run('list_work',{owner:'周然'}),byId=run('list_work',{owner:'u3'})
+ const byName=run('list_work',{owner:'蓝雀'}),byId=run('list_work',{owner:'u3'})
  assert(byName.ok&&byName.data.total>0);assert.deepEqual(byName.data.items,byId.data.items)
- const bad=run('list_work',{owner:'王五'})
- assert.equal(bad.ok,false);assert.match(bad.text,/没认出「王五」/)
+ const bad=run('list_work',{owner:'访丙'})
+ assert.equal(bad.ok,false);assert.match(bad.text,/没认出「访丙」/)
  const self=run('list_work',{owner:'老板自己'})
  assert(self.data.items.length&&self.data.items.every(r=>r.owner==='老板自己'&&r.status==='待办'||r.owner==='老板自己'),JSON.stringify(self.data.items))
  assert(run('list_assets',{project:'光影庭院'}).data.items.every(a=>a.project==='p0'))
@@ -44,7 +44,7 @@ test('A-F4 propose 去重：换了原话、换了会话再提同一件事，或�
  ]
  s=step(s,{type:'note',project:'p0',body:'餐厅改成能坐八个人的长桌',source:'老板决定'})
  cases.push([{kind:'decision',payload:{body:'餐厅改成能坐八个人的长桌。',project:'光影庭院'}},/项目「光影庭院」里已经记过这条/])
- cases.push([{kind:'task',payload:{body:(s.tasks.find(t=>t.id==='t5').description||s.tasks.find(t=>t.id==='t5').title),owner:'沈禾',project:'光影庭院'}},/已经有这件事了/])
+ cases.push([{kind:'task',payload:{body:(s.tasks.find(t=>t.id==='t5').description||s.tasks.find(t=>t.id==='t5').title),owner:'橙鹿',project:'光影庭院'}},/已经有这件事了/])
  for(const [item,re] of cases){
   const r=inboxCheck(s,{...item,source:mine},d)
   assert.equal(r.ok,false,JSON.stringify(item));assert(r.problems.some(p=>re.test(p)),r.problems.join('；'))
@@ -190,7 +190,7 @@ test('B-F15 导出包：description 标点、不适用条件和案例；规矩�
 })
 
 test('A-F10 交回时间按老板的时区写成「几点前」',()=>{
- assert.equal(clock('2026-12-21T13:36:11Z','Asia/Shanghai'),'21:36')
+ assert.equal(clock('2026-12-21T13:36:11Z','Asia/Singapore'),'21:36')
  assert.equal(clock('2026-12-21T13:36:11Z','UTC'),'13:36')
  assert.match(clock('2026-12-21T13:36:11Z','坏的/时区'),/^\d\d:\d\d$/)
 })
@@ -212,7 +212,7 @@ test('待处理：验收建议顺手成提议，简报能更新、领不到时�
  assert(existsSync(join(folder,INBOX_DIR,IMPORTED_DIR)),'启动就建好收件夹')
  const A=await mint('老板的Claude','process')
  // A-F2: suggest=return → a review proposal in 待确认, with the same reason
- const took=(await tool(A,'take_job',{id:'review:task:t2'},{'X-Studio-Time-Zone':'Asia/Shanghai'})).body
+ const took=(await tool(A,'take_job',{id:'review:task:t2'},{'X-Studio-Time-Zone':'Asia/Singapore'})).body
  assert.match(took.text,/请在 \d\d:\d\d 前交回/);assert.match(took.text,/项目「光影庭院」的客户要求和老板定的事/);assert.match(took.text,/## 交回的附件/)
  const fin=(await tool(A,'finish_job',{id:'review:task:t2',result:{notes:'拉椅空间没标',suggest:'return',reason:'请标出两侧拉椅空间'}})).body.data
  assert.equal(fin.added.length,1);assert.match(fin.added[0].what,/退回修改「复核餐厅平面图 v03」/)
@@ -229,7 +229,7 @@ test('待处理：验收建议顺手成提议，简报能更新、领不到时�
  // A-F5: brief — wrong day, written, unchanged, then the home lists change and an update job appears
  assert.match((await tool(A,'take_job',{id:'brief:2020-01-01'})).body.error,/只能写今天/)
  await tool(A,'take_job',{id:'brief:'+day})
- assert.equal((await tool(A,'finish_job',{id:'brief:'+day,result:{text:'先看陈屿的平面图'}})).status,200)
+ assert.equal((await tool(A,'finish_job',{id:'brief:'+day,result:{text:'先看灰鲸的平面图'}})).status,200)
  assert(!(await tool(A,'get_queue')).body.data.jobs.some(j=>j.kind==='brief'))
  assert.match((await tool(A,'take_job',{id:'brief:'+day})).body.error,/已经写过了，首页的事没有变/)
  const rev=(await admin('/api/v1/state')).body.state.rev

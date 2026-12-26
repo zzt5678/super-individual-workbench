@@ -125,3 +125,16 @@ test('客户展示的三组虚构回单可交回、验收或说明困难，标�
  }
 })
 
+
+test('通用门店用工单和订单举例，设计行业及原版保留原有示例',()=>{
+ const src=read('src/forms.js')
+ const header=src.slice(src.indexOf('const fieldExamples='),src.indexOf('\n}',src.indexOf('const fieldExamples='))+2)
+ const fn=src.slice(src.indexOf('function fieldExample('),src.indexOf('function decorateField('))
+ const sample=new Function('deskUI','globalThis',header+'\n'+fn+'\nreturn fieldExample')
+ const get=(project,library='资料库',on=true)=>sample(()=>on,{deskPrefs:{project,library}})
+ assert.match(get('工单')('oProject.name'),/到店检查/)
+ assert.match(get('订单')('oProject.name'),/客户补货/)
+ assert.match(get('项目')('oProject.name'),/开业/)
+ assert.match(get('项目','设计库')('oProject.name'),/茶室/)
+ assert.match(get('订单','资料库',false)('oProject.name'),/茶室/)
+})

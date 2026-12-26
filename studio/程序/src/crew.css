@@ -22,7 +22,6 @@
 .rosterRow[aria-pressed=true] .portrait{box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--accent)}
 .portrait{width:46px;height:46px;display:inline-grid;isolation:isolate;flex:none;place-items:center;overflow:hidden;border-radius:50%;font:600 19px/1 var(--serif);background-color:var(--warn-wash);color:var(--warn);position:relative;transition:box-shadow var(--t-base),transform var(--t-base);vertical-align:middle}
 .portrait:after{content:"";position:absolute;inset:0;border:1px solid #37240d0f;border-radius:inherit}
-.portrait.demoFace{background-size:300% 200%;background-repeat:no-repeat}
 .portrait.hue1{background-color:var(--ok-wash);color:var(--ok)}
 .portrait.hue2{background-color:var(--info-wash);color:var(--info)}
 .portrait.hue3{background-color:var(--accent-wash);color:var(--accent)}

@@ -1,0 +1,48 @@
+/* The companion uses the same controls and tenant data as the standalone assistant. */
+:host{display:block;font:400 14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+:host([hidden]){display:none}
+#dockBody{position:relative;inset:auto;height:100%;width:100%;isolation:isolate}
+#dockBody #rail{position:absolute;inset:0 auto 0 0;width:268px;max-width:88%;overflow:auto;display:none}
+#dockBody.drawer #rail{display:flex;transform:none;visibility:visible}
+#dockBody.drawer #veil{position:absolute;inset:0;z-index:3;background:#171d213d}
+#dockBody .mobile{display:inline-flex}
+#dockBody main{width:100%;height:100%;min-width:0}
+#dockBody header{padding:10px 13px;gap:3px;min-height:61px;border-bottom:1px solid var(--line)}
+#dockBody #title{font-size:15px;margin:0 4px;color:var(--ink);font-weight:600}
+#dockBody .symbol{display:none}
+#dockBody h1{font-size:20px;line-height:1.5;letter-spacing:0}
+#dockBody #welcome{padding:0 0 14px}
+#dockBody #current{font-size:13px;overflow-wrap:anywhere}
+#dockBody .blank:before{flex:.55 0 30px}
+#dockBody .endBlank{flex:1 0 18px}
+#dockBody #editor,#dockBody #welcome,#dockBody #feed{width:calc(100% - 28px)}
+#dockBody #editor{padding:8px 0 14px}
+#dockBody #composer{padding:12px 11px 9px;border-radius:16px;box-shadow:0 4px 13px #2f362f08}
+#dockBody #feed{padding:18px 1px 10px}
+#dockBody .user{margin-bottom:12px;padding:8px 12px;max-width:92%}
+#dockBody .turn,#dockBody #text{font-size:clamp(15px,calc(var(--size) - 1px),19px)}
+#dockBody .turn{margin-bottom:18px}
+#dockBody .answer{line-height:1.65}
+#dockBody .resultActions{gap:2px;flex-wrap:wrap}
+#dockBody .resultActions .link{font-size:12px;gap:4px;padding:6px}
+#dockBody #method .link,#dockBody .chip{font-size:13px;padding:6px 9px}
+#dockBody #chips{gap:7px}
+#dockBody dialog{width:min(420px,92vw);color:var(--ink);max-height:90dvh}
+#dockBody #footnote{line-height:1.5}
+#dockBody #text{min-height:64px}
+#dockBody .toolbar{gap:3px}
+#dockBody .create{margin-top:4px}
+#dockBody #threads{min-height:108px}
+#dockBody .brand span{min-width:0}
+#dockBody .bottom .section[href="/"]{display:none}
+@media(max-height:610px){#dockBody #welcome{padding-top:12px}#dockBody .blank:before,#dockBody .endBlank{flex-basis:0}}
+
+#dockBody .receipt{padding:12px 14px}
+#dockBody .receipt .record{grid-template-columns:1fr auto;row-gap:4px}
+#dockBody .receipt strong{grid-column:1/-1;grid-row:2}
+#dockBody .receipt time{grid-column:2;grid-row:1}
+#dockBody .receipt small{font-size:12px}
+#dockBody #title{padding-left:4px}
+#dockBody #chips{display:grid;grid-template-columns:1fr 1fr}
+#dockBody .chip{border-radius:12px;justify-content:flex-start;padding:11px 10px}
+#dockBody .chip svg{color:var(--accent)}

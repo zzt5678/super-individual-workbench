@@ -7,7 +7,7 @@ import {Dispatch} from './dispatch.mjs'
 import {today} from './domain.mjs'
 import {fail} from './http.mjs'
 import {checkTools,prepareWorkspace,workspacePlan} from './workspace.mjs'
-import {GROUPS,kinds,payloadBytes,serviceOrigin,validFacts,validAdvice,suggestions} from './managed-policy.mjs'
+import {validDeployment,GROUPS,kinds,payloadBytes,serviceOrigin,validFacts,validAdvice,suggestions} from './managed-policy.mjs'
 
 const messages={denied:'这张卡无效、已过期、已停用或已经绑定另一台电脑。请向发行方核对。',exhausted:'额度已经用完。需要继续时请联系发行方。',clock:'电脑时间与授权服务相差较大，请校准后再试。',used:'本期额度已经使用，请刷新授权状态。',pending:'这一份已经在处理，请稍后刷新状态，不要重复提交。',limit:'服务用量达到上限，请稍后再试。',busy:'服务正在忙，请稍后再试。',upstream:'模型未能返回有效方案，本次调用已计入额度。请改用本地方案，或联系发行方。',offline:'暂时无法核对授权。请先刷新状态，工作台的本地功能仍然可用。'}
 const unavailable=code=>fail(400,messages[code]||messages.offline,{code})
@@ -46,7 +46,7 @@ export function client({folder,origin=config(),fetcher=fetch,now=Date.now,home,r
   renameSync(tmp,file)
  }
  const summary=()=>({
-  host,enabled:state.enabled,groups:GROUPS,
+  host,enabled:state.enabled,groups:GROUPS,deploy:state.cards.setup?.deploy===1,repair:state.cards.setup?.repair===1,
   cards:Object.fromEntries(kinds.flatMap(k=>{
    const c=state.cards[k]
    return c?[[k,{suffix:c.id.slice(-6),expires:c.expires,remaining:c.remaining,state:c.expires<=now()?'expired':c.state,period:c.period}]]:[]
@@ -81,11 +81,46 @@ export function client({folder,origin=config(),fetcher=fetch,now=Date.now,home,r
   }
   if(data?.kind!==kind||data.id!==id||!Number.isSafeInteger(data.expires)||!Number.isSafeInteger(data.remaining)||data.remaining<0||!['ready','ok','pending','failed'].includes(data.state)||!/^([0-9]{4}-[0-9]{2}-[0-9]{2}|once)$/.test(data.period))throw unavailable('offline')
   const {expires,remaining,period,state:result}=data
-  state.cards[kind]={id,expires,remaining,period,state:result}
+  state.cards[kind]={id,expires,remaining,period,state:result,deploy:data.deploy===1?1:0,repair:data.repair===1?1:0}
   if(kind==='daily'&&(op==='activate'||remaining===0||result==='failed'))state.enabled=false
   if(op==='activate'&&kind==='daily')delete state.daily
   save()
   return data
+ }
+ // Internal capability only. There is deliberately no route accepting a browser-supplied model turn.
+ let deployment=null
+ function decide(task,facts){
+  return exclusive(async()=>{
+   const card=state.cards.setup,round=facts.tried.length,body={task,round,facts}
+   if(!validDeployment(body))throw fail(400,'检查结果不符合当前部署方案，请重新检查')
+   if(card?.deploy!==1)throw fail(400,'请先刷新部署卡状态。该服务尚未启用项目部署时，可用本机方案')
+   if(round===0){
+    if(!card.remaining||card.expires<=now()||card.state!=='ready')throw fail(409,'请先激活未使用的部署卡')
+    deployment={id:card.id,task}
+   }
+   if(deployment?.id!==card.id||deployment.task!==task)throw fail(409,'授权已变化，本次修复停止')
+   const r=await request('setup','deploy',body)
+   if(!validAdvice('deploy',facts,r.advice))throw unavailable('offline')
+   return r.advice.route
+  })
+ }
+ function repairAdvisor(){
+  const c=state.cards.setup
+  if(!c||c.repair!==1||c.state!=='ready'||c.remaining<1||c.expires<=now())throw fail(409,'请核对部署卡和服务版本')
+  let tried=false
+  return (v,signal)=>exclusive(async()=>{
+   const {capability,system,arch,problem}=v
+   const facts={capability,system,arch,problem}
+   if(tried||signal?.aborted||c!==state.cards.setup||!validFacts('repair',facts))throw unavailable('used')
+   tried=true
+   const abort=()=>controller?.abort()
+   signal?.addEventListener('abort',abort,{once:true})
+   try{
+    const r=await request('setup','repair',facts)
+    if(!validAdvice('repair',facts,r.advice))throw unavailable('offline')
+    return r.advice.route
+   }finally{signal?.removeEventListener('abort',abort)}
+  })
  }
  function activate(kind,code){
   const parts=/^WB1-([SD])-([a-f0-9]{24})-[a-zA-Z0-9_-]{32}$/.exec(String(code||'').trim())
@@ -166,15 +201,15 @@ export function client({folder,origin=config(),fetcher=fetch,now=Date.now,home,r
    save()
   })
  }
- return {summary,activate,refresh,scan,plan,apply,enable,tick,close:()=>controller?.abort()}
+ return {summary,activate,refresh,scan,plan,apply,enable,tick,decide,repairAdvisor,close:()=>controller?.abort()}
 }
-export function registerManaged(A,{store,localSeat,home,options={}}){
+export function registerManaged(A,{store,localSeat,home,options={},dayProject}){
  if(!localSeat)return null
  const m=client({folder:store.folder,home,readCounts:()=>{const day=today();return dayCounts(store.get('private',day),day)},...options})
  const local=fn=>async ctx=>{
   if(ctx.via!=='loop'||!['session','key'].includes(ctx.identity.kind))throw fail(403,'只允许在工作台所在电脑上操作')
   const result=await fn(ctx.req.method==='GET'?{}:await ctx.json(1024))
-  ctx.send(200,{...m.summary(),...result})
+  ctx.send(200,{...m.summary(),...(dayProject&&ctx.identity.kind==='session'?{dayProject:true}:{}),...result})
  }
  A('GET','/api/v1/managed',local(()=>({})))
  const post=(id,fn)=>A('POST','/api/v1/managed/'+id,local(fn))

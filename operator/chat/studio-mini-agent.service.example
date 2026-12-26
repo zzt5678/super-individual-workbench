@@ -1,0 +1,37 @@
+[Unit]
+Description=Studio Workbench single-device agent
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/studio-mini-agent
+Environment=NODE_NO_WARNINGS=1
+ExecStart=/opt/studio-assist/node /opt/studio-mini-agent/operator/chat/device.mjs <HOST_TAILNET_IP> <MINI_TAILNET_IP> <PORT> <DEVICE_PUBLIC_KEY_SHA256>
+StateDirectory=studio-mini-agent
+StateDirectoryMode=0700
+LoadCredential=deepseek:/etc/studio-assist/deepseek.key
+LoadCredential=identity:/etc/studio-mini-agent/server.key
+LoadCredential=public:/etc/studio-mini-agent/server.pem
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=95
+UMask=0077
+MemoryMax=256M
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

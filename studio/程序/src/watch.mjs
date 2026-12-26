@@ -70,7 +70,7 @@ export function watchPathProblem(raw,{home=homedir(),dataDir='',dirs=[]}={}){
 const extOf=name=>(/\.([A-Za-z0-9]{1,6})$/.exec(name)||[])[1]?.toLowerCase()||''
 // Walks one folder, read only. → {files:[{rel,size,mtime}], skipped:[{rel,why}], settling:[rel], truncated, error?}.
 // Names starting with a dot are passed over; links (to files or folders) are never followed.
-export function scanDir(root,{settle=20,now=Date.now()}={}){
+export function scanDir(root,{settle=20,now=Date.now(),localOnly=false}={}){
  const files=[],skipped=[],settling=[]
  let seen=0,truncated=false
  let st
@@ -96,6 +96,7 @@ export function scanDir(root,{settle=20,now=Date.now()}={}){
     continue
    }
    if(!s.isFile()){skipped.push({rel,why:'不是普通文件'});continue}
+   if(localOnly&&(s.nlink!==1||!['txt','csv','html','htm','json','jsonl','ndjson'].includes(extOf(name)))){skipped.push({rel,why:'仅接受独立的聊天导出文件'});continue}
    if(!INBOX_EXTS.includes(extOf(name))){skipped.push({rel,why:'类型不支持（只读 '+INBOX_EXTS.join('、')+'）'});continue}
    if(s.size>INBOX_MAX){skipped.push({rel,why:'超过 30 MB'});continue}
    if(!s.size){skipped.push({rel,why:'空文件'});continue}
@@ -107,28 +108,28 @@ export function scanDir(root,{settle=20,now=Date.now()}={}){
  return {files,skipped,settling,truncated}
 }
 // Reads one file without following links and without changing it. → {bytes,size,mtime} or throws.
-export function readOnly(file){
+export function readOnly(file,maxBytes=INBOX_MAX){
  const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0))
  try{
   const st=fstatSync(fd)
   if(!st.isFile())throw Error('不是普通文件')
-  if(st.size>INBOX_MAX)throw Error('超过 30 MB')
+  if(st.size>maxBytes)throw Error(maxBytes===INBOX_MAX?'超过 30 MB':'读取时文件变大，请重新检查')
   const buf=Buffer.alloc(st.size)
   let off=0
   while(off<st.size){const n=readSync(fd,buf,off,st.size-off,off);if(!n)break;off+=n}
-  return {bytes:off<st.size?buf.subarray(0,off):buf,size:st.size,mtime:Math.floor(st.mtimeMs),ino:st.ino,dev:st.dev}
+  return {bytes:off<st.size?buf.subarray(0,off):buf,size:st.size,mtime:Math.floor(st.mtimeMs),ino:st.ino,dev:st.dev,links:st.nlink}
  }finally{closeSync(fd)}
 }
 // Reads <root>/<rel> only when no part of the way is a link and the file really is inside root (checked before
 // and after opening, so a folder swapped for a link in between is caught). root is the folder's saved realpath.
-export function readInside(root,rel){
+export function readInside(root,rel,maxBytes=INBOX_MAX){
  const parts=String(rel).split('/')
  let p=root
  const r0=lstatSync(root)
  if(r0.isSymbolicLink()||!r0.isDirectory()||realpathSync.native(root)!==root)throw Error('文件夹的位置变了')
  for(const x of parts.slice(0,-1)){p=join(p,x);const s=lstatSync(p);if(s.isSymbolicLink()||!s.isDirectory())throw Error('路上有快捷方式（链接）')}
  const file=join(root,...parts)
- const got=readOnly(file)
+ const got=readOnly(file,maxBytes)
  const again=lstatSync(file)
  if(again.isSymbolicLink()||again.ino!==got.ino||again.dev!==got.dev||realpathSync.native(file)!==file)throw Error('文件的位置变了')
  return got
@@ -152,7 +153,7 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  const count=(dir,status)=>db.prepare('SELECT COUNT(*) AS n FROM watch_files WHERE space=? AND dir=? AND status=?').get(SPACE,dir,status).n
  function pub(d){
   const l=last.get(d.id)
-  return {id:d.id,path:d.path,label:d.label,on:d.on!==false,lastScan:l?.at?new Date(l.at).toISOString():null,files:l?.files??0,pending:count(d.id,'new'),skipped:(l?.skipped||[]).slice(0,SKIP_SHOWN),skippedCount:l?.skipped?.length||0,settling:l?.settling||0,...(l?.truncated?{truncated:true}:{}),...(l?.error?{error:l.error}:{})}
+  return {id:d.id,path:d.path,label:d.label,on:d.on!==false,...(d.localOnly?{localOnly:true}:{}),lastScan:l?.at?new Date(l.at).toISOString():null,files:l?.files??0,pending:count(d.id,'new'),skipped:(l?.skipped||[]).slice(0,SKIP_SHOWN),skippedCount:l?.skipped?.length||0,settling:l?.settling||0,...(l?.truncated?{truncated:true}:{}),...(l?.error?{error:l.error}:{})}
  }
  const list=()=>({dirs:dirs().map(pub)})
  function check(path,label){
@@ -165,9 +166,13 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
   const c=check(path,label),r=scanDir(c.path,{settle,now:now()})
   return {id:'',path:c.path,label:c.label,on:true,lastScan:null,files:r.files.length,pending:r.files.length,skipped:r.skipped.slice(0,SKIP_SHOWN),skippedCount:r.skipped.length,settling:r.settling.length,...(r.truncated?{truncated:true}:{}),...(r.error?{error:r.error}:{})}
  }
- function add(path,label){
+ function add(path,label,{localOnly=false}={}){
   const c=check(path,label)
   const d={id:'w_'+randomBytes(4).toString('hex'),path:c.path,label:c.label,on:true}
+  if(localOnly){
+   const st=lstatSync(c.path)
+   d.localOnly=true;d.identity=st.dev+'-'+st.ino
+  }
   save([...dirs(),d])
   log?.info?.('watch-add',{dirs:dirs().length})
   scanOne(d)
@@ -193,7 +198,12 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  // Registers what changed in one folder. Only reads. A file still being written (changed within `settle`
  // seconds, or changing while it is read) waits for the next scan.
  function scanOne(d){
-  const t=now(),r=scanDir(d.path,{settle,now:t})
+  const t=now()
+  if(d.localOnly&&!matches(d)){
+   last.set(d.id,{at:t,files:0,skipped:[],error:'导出文件夹已经更换，请重新选择'})
+   return 0
+  }
+  const r=scanDir(d.path,{settle,now:t,localOnly:d.localOnly})
   if(!r.error){try{if(realpathSync.native(d.path)!==d.path)r.error='这个位置现在不是原来那个文件夹了（被换成了快捷方式），请移除后重新添加'}catch{}}
   if(!r.error&&chatAppDir(d.path))r.error='这是聊天软件自己的数据位置，不读'
   if(r.error)r.files=[]
@@ -234,24 +244,29 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  // Scans when the last scan is older than 30 seconds (get_queue, the page's 待处理 list).
  const maybeScan=()=>now()-lastAll>=WATCH_THROTTLE?scan():0
  // Files with new content in folders that are on, oldest first.
- function pending(space){
+ function matches(d){
+  try{const s=lstatSync(d.path);return s.isDirectory()&&!s.isSymbolicLink()&&realpathSync.native(d.path)===d.path&&d.identity===s.dev+'-'+s.ino}catch{return false}
+ }
+ function pending(space,localOnly=false){
   if(space!==SPACE)return []
-  const on=new Map(dirs().filter(d=>d.on!==false).map(d=>[d.id,d]))
+  const on=new Map(dirs().filter(d=>d.on!==false&&!!d.localOnly===localOnly&&(!localOnly||matches(d))).map(d=>[d.id,d]))
   if(!on.size)return []
-  return db.prepare("SELECT id,dir,rel,size,at FROM watch_files WHERE space=? AND status='new' ORDER BY at,id").all(SPACE).filter(r=>on.has(r.dir)).map(r=>({id:r.id,rel:oneLine(r.rel),size:r.size,label:on.get(r.dir).label,source:on.get(r.dir).label+'/'+oneLine(r.rel)}))
+  return db.prepare("SELECT id,dir,rel,size,at FROM watch_files WHERE space=? AND status='new' ORDER BY at,id").all(SPACE).filter(r=>on.has(r.dir)).map(r=>({id:r.id,...(localOnly?{dir:r.dir}:{}),rel:oneLine(r.rel),size:r.size,label:on.get(r.dir).label,source:on.get(r.dir).label+'/'+oneLine(r.rel)}))
  }
  // One registered file, read now (read only). → {row, dir, source, bytes, sha} or throws a 4xx.
- function open(id){
+ function open(id,localOnly=false){
   const row=db.prepare('SELECT * FROM watch_files WHERE id=? AND space=?').get(Number(id),SPACE)
   if(!row)throw fail(404,'没有这件活，请用 get_queue 重新看',{code:'gone'})
   const d=byId(row.dir)
   if(!d||d.on===false)throw fail(409,'这个聊天记录文件夹已经移除或关掉了',{code:'done'})
+  if(!!d.localOnly!==localOnly||localOnly&&!matches(d))throw fail(403,'请核对文件夹授权')
   if(row.status!=='new')throw fail(409,'这个文件的新内容已经读过了',{code:'done'})
   if(!relOk(row.rel))throw fail(400,'文件位置不对')
   if(ODD_NAME.test(row.rel))throw fail(400,'文件名里有特殊字符，不读')
   let got
   try{got=readInside(d.path,row.rel)}
   catch{db.prepare("UPDATE watch_files SET status='gone',note='文件已经不在了' WHERE id=?").run(row.id);throw fail(404,'「'+d.label+'/'+row.rel+'」已经不在了，或者路上换成了快捷方式（链接），没读',{code:'gone'})}
+  if(localOnly&&(got.links!==1||!matches(d)))throw fail(409,'导出文件已替换，请重新检查')
   const h=sha(got.bytes)
   // What is read must be what the scan registered; a file changed since then waits for the next scan (hashed again then).
   if(h!==row.sha){db.prepare("UPDATE watch_files SET size=-1 WHERE id=?").run(row.id);throw fail(409,'「'+d.label+'/'+row.rel+'」刚刚变过，下一次读的时候再领（大约 30 秒后用 get_queue 再看）',{code:'changed'})}

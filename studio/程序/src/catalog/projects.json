@@ -1,0 +1,17 @@
+[
+  {
+    "id": "voice",
+    "name": "远端语音桥",
+    "about": "给远程 Mac 使用本地麦克风。支持浏览器版和离线单文件。",
+    "repo": "bundled/voice-bridge",
+    "commit": "02a3c88296f8adb34aa663b85bc9ed4d0045148d",
+    "files": {
+      "bridge.js": "232191f137fb5e2e173bd5fed94f0d66d3d965e8f25d98778ecf83e281cddc11",
+      "index.html": "1d31801a1dd5b9be03db25b106d37c692382b72246190b6d08a82224fe255478",
+      "signaling.js": "44df7bed9cf2e47eb32b135e413c1d55084342e08c55ed251160ac9dcb14dd64",
+      "style.css": "21502ef026b0ca8d3be31a3b9d724591a8db3d25c16eb2e554d9c60952a10321",
+      "LICENSE": "b43e36fa9436e797a00d32b56195ec3e0a3faf19b4ef2cd2e501b09f9957c96a",
+      "QUICKSTART.txt": "911602e0234880713d83aea228d59564c9f41b7c0d43d57479f7c334d3d29549"
+    }
+  }
+]

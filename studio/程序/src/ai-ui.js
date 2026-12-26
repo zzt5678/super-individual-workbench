@@ -214,7 +214,7 @@ const Assistant=(()=>{
    btn('测试连接','test:'+m.id)+' '+btn('删除','remove:'+m.id,'plain dangerBtn'))).join('')
  }
  function addPanel(){
-  if(!adding)return '<div class="setRow"><div><b>添加模型</b><small>国内常用服务都有预设地址，模型名也可以自己填。</small></div><div>'+btn('添加模型','add','mainBtn')+'</div></div>'
+  if(!adding)return '<div class="setRow"><div><b>添加模型</b><small>常用服务都有预设地址，模型名也可以自己填。</small></div><div>'+btn('添加模型','add','mainBtn')+'</div></div>'
   const p=presetOf(adding.preset)||{},cli=String(p.kind||'').startsWith('cli-'),found=cli?pre.cli[p.kind]:''
   const list=(adding.list||p.models||[])
   return '<div class="aiAdd" data-ai-form>'+
@@ -270,6 +270,7 @@ const Assistant=(()=>{
   if(a==='close'){if(typeof closeDialog==='function')closeDialog();else document.getElementById('dlg')?.close();return}
   if(a==='copy'){
    const t=el.closest('dialog,section,body')?.querySelector('[data-ai-text]')?.value||''
+   if(typeof copyText==='function')return copyText(t,el)
    try{await navigator.clipboard.writeText(t);el.dataset.copied='已复制';setTimeout(()=>delete el.dataset.copied,1500)}catch{if(typeof notice==='function')notice('没能复制，请手动选中文字')}
    return
   }

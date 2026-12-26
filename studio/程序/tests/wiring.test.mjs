@@ -103,7 +103,7 @@ test('技能附带文件经网关取到（Practice.skillFiles），编号带 ski
 test('导入：「只按规则」不排队，「交给我的 AI」进待处理',async t=>{
  const {admin}=await boot(t)
  assert.equal((await admin('/api/v1/ai/mode',{mode:'mine'})).status,200)
- const text='[2026-12-20 09:00] 沈禾：我周四上午发你软装方案'
+ const text='[2026-12-20 09:00] 橙鹿：我周四上午发你软装方案'
  const rules=await admin('/api/v1/chat/batches',{name:'群一',source:'chat',text,ai:{on:false,mine:false}})
  assert.equal(rules.status,201,JSON.stringify(rules.body));assert.notEqual(rules.body.batch.status,'waiting')
  const mine=await admin('/api/v1/chat/batches',{name:'群二',source:'chat',text:text.replace('周四','周五'),ai:{on:false,mine:true}})

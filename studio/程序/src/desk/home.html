@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>工作台</title>
+<style>/*desk-skin*/</style>
+</head>
+<body>
+<div id="veil" hidden></div>
+<aside id="rail">
+  <div class="brand"><svg viewBox="0 0 34 33" aria-hidden="true"><path d="M1 10 12 4v22L1 32zM14 7l11-6v22l-11 6zM27 4l6 3v21l-6-3z" fill="currentColor"/></svg><span id="firm">工作台</span><button class="icon mobile" id="hide" aria-label="收起菜单" data-i="x"></button></div>
+  <button class="section create" id="new"><i data-i="notebook-pen"></i>新对话<span class="key">⌘ N</span></button>
+  <nav aria-label="工作">
+    <button class="section" id="inbox"><i data-i="clipboard-list"></i>今天的事</button>
+    <a class="section" href="/#projects"><i data-i="folder-kanban"></i><span id="projectName">项目</span></a>
+    <a class="section" href="/#employees"><i data-i="users"></i><span id="peopleName">团队</span></a>
+    <button class="section" id="machine"><i data-i="box"></i>本机工具</button>
+    <a class="section" id="wechat" href="/projects/wechat" hidden><i data-i="archive"></i>微信资料库</a>
+  </nav>
+  <div class="railSub">最近对话</div>
+  <div id="threads" aria-label="最近对话"></div>
+  <div class="bottom"><a href="/" class="section"><i data-i="layout-grid"></i>业务工作台<i data-i="arrow-up-right"></i></a>
+   <a class="section" id="switch" href="/assistant?space=demo"></a>
+   <button class="section" id="settings"><i data-i="settings-2"></i>设置</button>
+  </div>
+</aside>
+<main>
+  <header>
+    <button type="button" class="icon" aria-label="切换侧栏" id="sidebar" data-i="panels-top-left"></button>
+    <span id="title">新对话</span>
+    <button class="icon" aria-label="开始新对话" data-i="plus" id="add"></button>
+    <button class="icon" aria-label="管理对话" data-i="trash-2" id="trash" hidden></button>
+  </header>
+  <div id="stage" class="blank">
+    <section id="welcome">
+      <svg viewBox="0 0 60 56" class="symbol" aria-hidden="true"><path fill="currentColor" d="M2 17 21 6v37L2 54zM24 12 43 1v37L24 49zM46 6l11 6v36l-11-6z"/></svg>
+      <h1 id="greeting">今天想办点什么？</h1>
+
+    </section>
+    <div id="feed" role="log" aria-label="对话内容"></div>
+    <div id="editor">
+      <div id="notices" role="alert" hidden></div>
+      <form id="composer">
+        <textarea id="text" rows="1" aria-label="给工作台发消息" placeholder="交代一件事，或直接说想改什么…" maxlength="3500" autofocus></textarea>
+        <div class="toolbar">
+          <button type="button" id="attach" class="icon" aria-label="在本机处理 PDF 或 CSV" title="在本机处理 PDF 或 CSV" data-i="plus"></button>
+          <input type="file" id="upload" accept=".pdf,.csv" hidden>
+          <span class="spacer"></span><span id="counter"></span>
+          <button type="button" id="stop" aria-label="停止执行" class="send" hidden><span></span></button>
+          <button type="submit" class="send" id="send" aria-label="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+        </div>
+      </form>
+      <div id="chips"></div>
+
+      <div id="footnote"></div>
+    </div>
+    <div class="endBlank"></div>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalTop"><h2 id="modalTitle">选择处理方式</h2><button class="icon" aria-label="关闭" id="close" data-i="x"></button></div><div id="modalBody"></div></dialog>
+<script>/*desk-frontend*/</script>
+</body>
+</html>

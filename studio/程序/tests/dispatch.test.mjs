@@ -16,7 +16,7 @@ const doIt=(s,type,extra={})=>act(s,{type,id:first(s).id,...extra})
 test('原待接单有首次派活正文，跟进与退回使用不同消息，复制不会改变台账',()=>{
  const s=fresh(),before=structuredClone(s)
  const m=D.message(s,s.tasks[0],date)
- for(const part of ['林知夏','光影庭院','餐厅复尺时间','周三','今天'])assert(m.includes(part))
+ for(const part of ['青松鼠','光影庭院','餐厅复尺时间','周三','今天'])assert(m.includes(part))
  assert.doesNotMatch(m,/目前进展|未接单|待接单|127\.0\.0\.1/)
  assert.match(D.message(s,s.tasks[0],date,true),/目前进展/);assert.deepEqual(s,before)
  const re=act(s,{type:'o-return',id:'t2',body:'补画一张轨迹图'})
@@ -28,7 +28,7 @@ test('只有演示空间有虚构来源，旧版私有项目初始化不制造�
  assert.equal(all(s).avail.length,0)
  const older=fresh();delete older.dispatch
  D.init(older,date,false);assert.equal(older.dispatch.notes.length,0)
- const small=act(s,{type:'staff',name:'张三',role:'运营'})
+ const small=act(s,{type:'staff',name:'访甲',role:'运营'})
  const t=order(small,{owner:small.people[0].id})
  assert.equal(first(t).project,'');assert.equal(t.projects.length,0)
  assert.equal(D.overview(t,t.people[0].id,date).open.length,1)
@@ -52,7 +52,7 @@ test('一项任务只给员工开放必要字段，既不带原始材料也不�
  const card=D.exposed(first(s))
  assert.deepEqual(Object.keys(card).sort(),['format','code','label','title','body','due','correct','expires','fields','blocked'].sort())
  const html=ticketPage({...card,title:'<script>invalid()</script>'})
- assert.doesNotMatch(html,/林知夏|陈屿|staff0|[a-z]{2}id_|Bearer |\/api\/v1\/state|<script>invalid/)
+ assert.doesNotMatch(html,/青松鼠|灰鲸|staff0|[a-z]{2}id_|Bearer |\/api\/v1\/state|<script>invalid/)
  assert.equal((html.match(/<\/script>/g)||[]).length,1)
  assert.match(html,/connect-src 'none'/)
  assert.doesNotMatch(D.broadcast(s,first(s)),/127\.0\.0\.1|localhost/)
@@ -177,9 +177,9 @@ test('消息原文可以预填，但过期、空话、错误编号和坏文件�
  assert.equal(D.overview(n,x.owner,date).recent[0].submission.answers.result,'已到货，清点了六箱。')
 })
 test('把口述中的员工名和重复的相对日期合并，保留约定的具体时刻',()=>{
- const next=act(fresh(),{type:'o-entry',owner:'u0',project:'p0',body:'林知夏，明天把光影庭院的柜门色卡核对完',due:shift(date,1)})
+ const next=act(fresh(),{type:'o-entry',owner:'u0',project:'p0',body:'青松鼠，明天把光影庭院的柜门色卡核对完',due:shift(date,1)})
  const t=next.tasks[0],text=D.message(next,t,date)
- assert.equal(text.match(/林知夏/g).length,1);assert.doesNotMatch(text,/明天/)
+ assert.equal(text.match(/青松鼠/g).length,1);assert.doesNotMatch(text,/明天/)
  assert.match(text,/最晚.*月.*日/);assert.match(text,/把光影庭院的柜门色卡核对完/)
  const timed={...t,description:'明天下午三点去光影庭院',title:'明天下午三点去光影庭院'}
  assert.match(D.message(next,timed,date),/明天下午三点/)
@@ -191,5 +191,5 @@ test('同事自己答应的事生成派活单：消息说「你答应的」，�
  const t=next.tasks[0]
  const other=order(next,{kind:'task',task:t.id,title:t.title,body:t.description})
  const text=D.broadcast(other,first(other))
- assert.match(text,/^沈禾，你答应的「光影庭院的软装方案」，最晚.*交给我。/);assert.doesNotMatch(text,/麻烦你|你答应的：/)
+ assert.match(text,/^橙鹿，你答应的「光影庭院的软装方案」，最晚.*交给我。/);assert.doesNotMatch(text,/麻烦你|你答应的：/)
 })

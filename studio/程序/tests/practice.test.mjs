@@ -89,7 +89,7 @@ test('明确不用、仅工具和手动指定技能的模型输入可单独核�
  assert.doesNotMatch(instructions(plain.packet),/550|专业技能/)
  assert.match(instructions(tool.packet),/仅执行内置核对/);assert.doesNotMatch(instructions(tool.packet),/专业判断|专业技能/)
  assert.match(instructions(pilot.packet),/专业技能.*v1/);assert.match(instructions(pilot.packet),/580 mm/)
- assert.doesNotMatch(instructions(pilot.packet),/林知夏|A17|复尺单|demo\/staff/)
+ assert.doesNotMatch(instructions(pilot.packet),/青松鼠|A17|复尺单|demo\/staff/)
  assert.throws(()=>P.route(s,'p0','效果图','庭院借景','~garden_1','',day))
 })
 test('岗位变更只转进行中项目与未完成工作，作者快照、验收单、技能、历史均保留',()=>{
@@ -99,7 +99,7 @@ test('岗位变更只转进行中项目与未完成工作，作者快照、验�
  assert.throws(()=>step(s,{type:'transfer',id:'u0',next:'u0',confirm:true}))
  const after=step(s,{type:'transfer',id:'u0',next:'u1',confirm:true})
  assert.deepEqual(after.practice,r)
- assert.equal(after.practice.cases[0].author,'林知夏')
+ assert.equal(after.practice.cases[0].author,'青松鼠')
  assert.equal(after.projects.find(x=>x.id==='p0').owner,'u1')
  assert.deepEqual(after.tasks.filter(t=>t.owner==='u0'),old)
  assert.deepEqual(after.projects.filter(t=>t.owner==='u0'),closed)
@@ -132,7 +132,7 @@ test('只有核实且另行授权的同组材料才合并。撤回、分项目�
  assert.equal(groups.filter(g=>g.project==='p3').length,1)
  s=step(s,{type:'sk-consent',record:'case0',allowAI:false})
  assert.equal(P.batches(s).length,3)
- assert(!P.digestPlan(s).prompt.includes('proof-'));assert(!P.digestPlan(s).prompt.includes('林知夏'))
+ assert(!P.digestPlan(s).prompt.includes('proof-'));assert(!P.digestPlan(s).prompt.includes('青松鼠'))
 })
 test('复盘拒绝无编号与假引文；模型无法授予权限、替换工具或覆盖现用版本',()=>{
  const s=companyEvidence()
@@ -237,7 +237,7 @@ test('有在用版本时加第四个对照，平手不换；升级后保留原�
 test('便携包只有受控文档路径，不携带员工或客户证据，禁止相对路径穿越',async()=>{
  const f=P.read(fresh(),'dining'),doc=P.markdown(f.versions[0],f)
  assert(doc.body.includes('name: studio-dining'))
- assert(!/林知夏|A17|case_dining/.test(doc.body))
+ assert(!/青松鼠|A17|case_dining/.test(doc.body))
  assert((await archive([[doc.name+'/SKILL.md',doc.body],[doc.name+'/references/check.md',doc.reference]]).arrayBuffer()).byteLength>400)
  assert.throws(()=>archive([['demo/../leak.txt','no']]))
 })

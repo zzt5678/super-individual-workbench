@@ -64,7 +64,7 @@ test('任务可以作废（理由可选）、在已作废里恢复，统计和�
 test('改负责人不用填理由，老板可以记不挂项目的自己的待办',()=>{
  let s=act(demoData(d),{type:'o-assign',id:'t5',owner:'u4'})
  const t=s.tasks.find(t=>t.id==='t5')
- assert.equal(t.owner,'u4');assert.equal(t.state,'待接单');assert.match(t.logs[0].body,/改为许宁负责/)
+ assert.equal(t.owner,'u4');assert.equal(t.state,'待接单');assert.match(t.logs[0].body,/改为紫兔负责/)
  assert.throws(()=>act(s,{type:'o-assign',id:'t5',owner:'u4'}),/没有变/)
  s=act(s,{type:'o-assign',id:'t5',due:shift(d,3)});assert.equal(s.tasks.find(t=>t.id==='t5').due,shift(d,3))
  assert.throws(()=>act(s,{type:'o-assign',id:'t2',owner:'u0'}),/验收/)

@@ -2,7 +2,7 @@
 import {createHash,createPublicKey,randomBytes,verify} from 'node:crypto'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
-import {ACTIONS,TOOLS,PROFILES,GROUPS,kinds,exact,validFacts,validAdvice,payloadBytes,suggestions} from '../studio/程序/src/managed-policy.mjs'
+import {repairPrompt,deployPrompt,DEPLOY_TTL,validDeployment,ACTIONS,TOOLS,PROFILES,GROUPS,kinds,exact,validFacts,validAdvice,payloadBytes,suggestions} from '../studio/程序/src/managed-policy.mjs'
 
 const DAY=86400000
 const hash=text=>createHash('sha256').update(text).digest('hex')
@@ -20,6 +20,10 @@ export function ledger(path){
  id TEXT NOT NULL, period TEXT NOT NULL, at INTEGER NOT NULL, fingerprint TEXT NOT NULL,
  state TEXT NOT NULL, result TEXT, PRIMARY KEY(id,period));
  CREATE INDEX IF NOT EXISTS job_time ON jobs(at);
+ CREATE TABLE IF NOT EXISTS deploy_steps(
+ id TEXT NOT NULL, step INTEGER NOT NULL, at INTEGER NOT NULL, binding TEXT NOT NULL,
+ fingerprint TEXT NOT NULL, state TEXT NOT NULL, route TEXT, PRIMARY KEY(id,step));
+ CREATE INDEX IF NOT EXISTS deploy_time ON deploy_steps(at);
  CREATE TABLE IF NOT EXISTS used_nonces(id TEXT, nonce TEXT, at INTEGER, PRIMARY KEY(id,nonce));
  CREATE INDEX IF NOT EXISTS nonce_time ON used_nonces(at);`)
  return db
@@ -41,6 +45,9 @@ export function revoke(db,id){
 }
 export function promptFor(kind,facts){
  assert(validFacts(kind,facts),400,'input')
+ if(kind==='deploy'||kind==='repair'){
+  return {model:'deepseek-flash',thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:64,temperature:0,stream:false,messages:kind==='deploy'?deployPrompt(facts):repairPrompt(facts)}
+ }
  const instruction=kind==='setup'
   ?'你是本机部署规划员。根据系统、用途和工具检测，用下面审核过的开源项目说明选择适合的配置。只返回 JSON 对象 {"actions":["folders",...],"tools":[...]}。actions 以 folders 开头，只能从给定操作中选择，不重复。tools 是建议补齐的缺失工具 ID，已检测到的不要列。禁止输出命令、链接、解释或其他字段。'
   :'你是设计所的排程助手。根据各类积压数量和紧急程度优先处理阻塞和等验收的事项。只输出 JSON 对象 {"order":[...]}，把所有非零分组的英文 ID 各列一次，按优先级排序，不含其他字段。'
@@ -65,7 +72,7 @@ export async function deepseek(secret,kind,facts,{fetcher=fetch,signal}={}){
  return parsed
 }
 function proof(v,now){
- assert(exact(v,['op','id','publicKey','time','nonce','body','signature'])&&['activate','status','run'].includes(v.op),400,'input')
+ assert(exact(v,['op','id','publicKey','time','nonce','body','signature'])&&['activate','status','run','deploy','repair'].includes(v.op),400,'input')
  const match=(s,re)=>typeof s==='string'&&re.test(s)
  assert(match(v.id,/^[a-f0-9]{24}$/)&&match(v.publicKey,/^[a-zA-Z0-9_-]{59}$/)&&match(v.signature,/^[a-zA-Z0-9_-]{86}$/)&&match(v.nonce,/^[a-zA-Z0-9_-]{24}$/),400,'input')
  assert(Number.isSafeInteger(v.time)&&Math.abs(now-v.time)<=120000,400,'clock')
@@ -82,12 +89,41 @@ function transaction(db,fn){
 }
 // Charge the allowance BEFORE a provider call. An uncertain timeout never retries automatically.
 // The database stores only the device public key, operation metadata, a request digest and enumerated results.
-export function createRelay({db,provider,now=Date.now,dailyCap=50,perMinute=6,concurrency=2,requestCap=120}){
+export function createRelay({db,provider,now=Date.now,dailyCap=50,perMinute=6,concurrency=2,requestCap=120,ready=()=>true}){
  if(!db||typeof provider!=='function'||![dailyCap,perMinute,concurrency,requestCap].every(x=>cap(x,100000)))throw Error('invalid service settings')
  const card=db.prepare('SELECT * FROM cards WHERE id=?')
  const usage=db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE id=?')
  const jobs=db.prepare('SELECT * FROM jobs WHERE id=? AND period=?')
  const active=new Map()
+ const steps=db.prepare('SELECT * FROM deploy_steps WHERE id=? ORDER BY step')
+ const countCalls=db.prepare('SELECT (SELECT COUNT(*) FROM jobs WHERE at>=?) + (SELECT COUNT(*) FROM deploy_steps WHERE step>0 AND at>=?) AS n')
+ function allowance(at){
+  assert(ready(),503,'offline')
+  assert(active.size<concurrency,429,'busy')
+  const start=Date.parse(windowOf(at)+'T00:00:00Z')
+  const since=ms=>countCalls.get(ms,ms).n
+  assert(since(start)<dailyCap&&since(at-60000)<perMinute,429,'limit')
+ }
+ function authorizeDeployment(c,v,info,job,at){
+  assert(c.kind==='setup'&&validDeployment(v.body),400,'input')
+  const {task,round,facts}=v.body
+  const binding=hash(JSON.stringify([task,facts.os,facts.arch,facts.source,facts.tools,facts.available,facts.guide]))
+  const fingerprint=hash(JSON.stringify(v.body)),rows=steps.all(c.id)
+  if(job){
+   assert(rows.length&&rows[0].binding===binding&&at-job.at<DEPLOY_TTL,409,'used')
+   if(rows[round]){
+    const old=rows[round]
+    assert(old.state==='ok'&&old.fingerprint===fingerprint,409,old.state==='pending'&&job.state==='pending'?'pending':'used')
+    return {reply:{...info,state:'ok',advice:{route:old.route}}}
+   }
+   assert(job.state==='ok'&&round===rows.length&&rows.every((r,i)=>r.route!=='stop'&&r.route===facts.tried[i]),409,'used')
+  }else assert(round===0&&info.remaining>0,409,'used')
+  allowance(at)
+  if(!job)db.prepare("INSERT INTO jobs VALUES(?,'once',?,?,'pending',NULL)").run(c.id,at,fingerprint)
+  else db.prepare("UPDATE jobs SET state='pending' WHERE id=? AND period='once'").run(c.id)
+  db.prepare("INSERT INTO deploy_steps VALUES(?,?,?,?,?,'pending',NULL)").run(c.id,round,at,binding,fingerprint)
+  return {info:{...info,remaining:0},round}
+ }
  function auth(v,at){
   const c=card.get(v.id)
   assert(c&&!c.disabled&&c.expires>at,403,'denied')
@@ -100,24 +136,23 @@ export function createRelay({db,provider,now=Date.now,dailyCap=50,perMinute=6,co
   assert(db.prepare('INSERT OR IGNORE INTO used_nonces VALUES(?,?,?)').run(c.id,v.nonce,at).changes===1,409,'replay')
   const period=c.kind==='setup'?'once':windowOf(at)
   const job=jobs.get(c.id,period)
-  if(job?.state==='pending'&&at-job.at>90000&&!active.has(c.id+':'+period)){
+  if(job?.state==='pending'&&at-(steps.all(c.id).at(-1)?.at||job.at)>90000&&!active.has(c.id+':'+period)){
    db.prepare("UPDATE jobs SET state='failed' WHERE id=? AND period=? AND state='pending'").run(c.id,period)
    job.state='failed'
   }
-  const info={id:c.id,kind:c.kind,expires:c.expires,remaining:c.budget-usage.get(c.id).n,period,state:job?.state||'ready'}
-  const reply=job?.state==='ok'?{...info,advice:JSON.parse(job.result)}:info
-  if(v.op!=='run')return {reply}
-  assert(validFacts(c.kind,v.body),400,'input')
+  const info={id:c.id,kind:c.kind,deploy:1,repair:1,expires:c.expires,remaining:c.budget-usage.get(c.id).n,period,state:job?.state||'ready'}
+  if(v.op==='deploy')return authorizeDeployment(c,v,info,job,at)
+  const reply=job?.state==='ok'&&job.result?{...info,advice:JSON.parse(job.result)}:info
+  if(v.op!=='run'&&v.op!=='repair')return {reply}
+  if(v.op==='repair')assert(c.kind==='setup',403,'denied')
+  assert(validFacts(v.op==='repair'?'repair':c.kind,v.body),400,'input')
   const fingerprint=hash(JSON.stringify(v.body))
   if(job){
    assert(job.state==='ok'&&job.fingerprint===fingerprint,409,job.state==='pending'?'pending':'used')
    return {reply}
   }
   assert(info.remaining>0,403,'exhausted')
-  assert(active.size<concurrency,429,'busy')
-  const start=Date.parse(windowOf(at)+'T00:00:00Z')
-  const since=ms=>db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE at>=?').get(ms).n
-  assert(since(start)<dailyCap&&since(at-60000)<perMinute,429,'limit')
+  allowance(at)
   db.prepare("INSERT INTO jobs VALUES(?,?,?,?,'pending',NULL)").run(c.id,period,at,fingerprint)
   return {info}
  }
@@ -125,19 +160,24 @@ export function createRelay({db,provider,now=Date.now,dailyCap=50,perMinute=6,co
   const at=now()
   proof(v,at)
   if(v.op==='status')assert(exact(v.body,[]),400,'input')
-  const {info,reply}=transaction(db,()=>auth(v,at))
+  const {info,reply,round}=transaction(db,()=>auth(v,at))
   if(reply)return reply
   const {id,kind,period}=info
   const key=id+':'+period,ctrl=new AbortController()
   active.set(key,ctrl)
   try{
-   const result=await provider(kind,v.body,ctrl.signal)
-   if(!validAdvice(kind,v.body,result))throw Error('format')
+   const task=v.op==='repair'?'repair':round===undefined?kind:'deploy',facts=task==='deploy'?v.body.facts:v.body
+   const result=await provider(task,facts,ctrl.signal)
+   if(!validAdvice(task,facts,result))throw Error('format')
    const c=card.get(id)
    assert(c&&!c.disabled&&c.expires>now(),403,'denied')
-   db.prepare("UPDATE jobs SET state='ok',result=? WHERE id=? AND period=?").run(JSON.stringify(result),id,period)
-   return {...info,state:'ok',remaining:info.remaining-1,advice:result}
+   transaction(db,()=>{
+    if(task==='deploy')db.prepare("UPDATE deploy_steps SET state='ok',route=? WHERE id=? AND step=?").run(result.route,id,round)
+    db.prepare("UPDATE jobs SET state='ok',result=? WHERE id=? AND period=?").run(task==='deploy'?null:JSON.stringify(result),id,period)
+   })
+   return {...info,state:'ok',remaining:task==='deploy'?0:info.remaining-1,advice:result}
   }catch(e){
+   if(round!==undefined)db.prepare("UPDATE deploy_steps SET state='failed' WHERE id=? AND step=?").run(id,round)
    db.prepare("UPDATE jobs SET state='failed' WHERE id=? AND period=?").run(id,period)
    throw problem(e.code==='denied'?403:502,e.code==='denied'?'denied':'upstream')
   }finally{active.delete(key)}
@@ -146,6 +186,7 @@ export function createRelay({db,provider,now=Date.now,dailyCap=50,perMinute=6,co
  const server=createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
   const send=(status,v)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(v))}
   try{
+   if(req.method==='GET'&&req.url==='/health'&&req.socket.remoteAddress==='127.0.0.1')return send(200,{service:'studio-assist',configured:ready()})
    const w=Math.floor(now()/60000)
    if(window!==w){window=w;requests=0}
    assert(++requests<=requestCap,429,'busy')

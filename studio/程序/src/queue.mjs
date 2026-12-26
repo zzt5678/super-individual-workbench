@@ -217,7 +217,7 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
  }
  const release=(space,id)=>db.prepare('DELETE FROM queue_leases WHERE space=? AND id=?').run(space,id)
  const FINISH={
-  extract:'{"items":[{"kind":"task","payload":{"body":"…","owner":"周然","project":"光影庭院","due":"2026-12-24"},"quote":"原话","speaker":"说话人","when":"2026-12-20","confidence":0.6}]}',
+  extract:'{"items":[{"kind":"task","payload":{"body":"…","owner":"蓝雀","project":"光影庭院","due":"2026-12-24"},"quote":"原话","speaker":"说话人","when":"2026-12-20","confidence":0.6}]}',
   review:'{"notes":"做到了：…；还缺：…；要老板当面确认：…","suggest":"pass 或 return（拿不准就不写）","reason":"建议退回时写给员工的原因"}',
   brief:'{"text":"给老板看的今日简报，五六句话以内","first":"最该先办那件事的编号，如 task:t1（可不写）"}'
  }

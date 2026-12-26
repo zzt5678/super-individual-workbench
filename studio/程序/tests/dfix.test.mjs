@@ -23,30 +23,30 @@ const human=(t,where)=>{assert(/[\u4e00-\u9fa5]/.test(String(t)),where+'：'+t);
 
 // ---------------- D1 ----------------
 test('D1(a) 改项目：目标项目还在待确认里，预览、检查、list_inbox 的说法都是「改项目「X」：…（要先确认新增的「X」，这条才能确认）」',()=>{
- let s=propose(emptyState(),[{kind:'project',payload:{name:'云栖茶空间',brief:'茶空间'}}])
- const item={kind:'project-update',payload:{project:'云栖茶空间',set:{phase:'设计深化',client:'秦若岚'}}}
+ let s=propose(emptyState(),[{kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'}}])
+ const item={kind:'project-update',payload:{project:'茶室样例甲',set:{phase:'设计深化',client:'小海鸥'}}}
  const c=inboxCheck(s,{source:mine,...item},d)
- assert.equal(c.ok,true,c.problems.join());assert.match(c.what,/^改项目「云栖茶空间」：阶段 需求沟通 → 设计深化；客户 没写 → 秦若岚$/)
- assert.equal(c.warn,'要先确认新增的「云栖茶空间」，这条才能确认')
+ assert.equal(c.ok,true,c.problems.join());assert.match(c.what,/^改项目「茶室样例甲」：阶段 需求沟通 → 设计深化；客户 没写 → 小海鸥$/)
+ assert.equal(c.warn,'要先确认新增的「茶室样例甲」，这条才能确认')
  s=propose(s,[item])
  const x=lastOpen(s,'project-update'),p=inboxPreview(s,x,d)
- assert.equal(p.ok,false);assert.deepEqual(p.waitFor,['云栖茶空间']);human(p.text,'预览')
- const want='改项目「云栖茶空间」：阶段 需求沟通 → 设计深化；客户 没写 → 秦若岚（要先确认新增的「云栖茶空间」，这条才能确认）'
+ assert.equal(p.ok,false);assert.deepEqual(p.waitFor,['茶室样例甲']);human(p.text,'预览')
+ const want='改项目「茶室样例甲」：阶段 需求沟通 → 设计深化；客户 没写 → 小海鸥（要先确认新增的「茶室样例甲」，这条才能确认）'
  assert.equal(inboxWhat(s,x,d),want)
  assert.equal(c.what+'（'+c.warn+'）',want,'提议时和 list_inbox 一样')
- assert.throws(()=>act(s,{type:'inbox-accept',id:x.id}),/^Error: 没能确认：要先确认新增的「云栖茶空间」，这条才能确认$/)
+ assert.throws(()=>act(s,{type:'inbox-accept',id:x.id}),/^Error: 没能确认：要先确认新增的「茶室样例甲」，这条才能确认$/)
  // 先确认新项目，再确认这条
  s=act(s,{type:'inbox-accept',id:lastOpen(s,'project').id})
  assert.equal(inboxPreview(s,x,d).ok,true)
  s=act(s,{type:'inbox-accept',id:x.id})
- const pr=s.projects.find(v=>v.name==='云栖茶空间');assert.equal(pr.phase,'设计深化');assert.equal(pr.client,'秦若岚')
+ const pr=s.projects.find(v=>v.name==='茶室样例甲');assert.equal(pr.phase,'设计深化');assert.equal(pr.client,'小海鸥')
 })
 
 // One state with everything an 「改已有的事」 proposal can point at in its three bad situations.
 function world(){
  let s=propose(demoData(d),[
   {kind:'project',payload:{name:'新项目甲',brief:'还没确认'}},
-  {kind:'person',payload:{name:'苏棠',role:'助理设计'}},
+  {kind:'person',payload:{name:'金燕',role:'助理设计'}},
   {kind:'task',payload:{body:'整理现场照片',owner:'我'}},
   {kind:'lesson',payload:{problem:'踢脚线高度漏标',fix:'立面统一标踢脚'}}
  ])
@@ -65,12 +65,12 @@ test('D1(b) 改已有的事的每一种 × 目标还没确认 / 不存在 / 已�
   ['project-update','不存在',{project:'没有的项目',set:{phase:'概念设计'}},/没认出项目「没有的项目」/],
   ['project-update','已删',{project:'书墙小宅',set:{phase:'设计深化'}},/没认出项目「书墙小宅」/,null,gone],
   ['project-update','已交付',{project:'借景小院',set:{phase:'设计深化'}},/已经交付了/],
-  ['person-update','还没确认',{who:'苏棠',set:{team:'二组'}},/要先确认新增的「苏棠」/,'苏棠'],
+  ['person-update','还没确认',{who:'金燕',set:{team:'二组'}},/要先确认新增的「金燕」/,'金燕'],
   ['person-update','不存在',{who:'没这人',set:{team:'二组'}},/没认出「没这人」是谁/],
-  ['person-update','已删',{who:'许宁',set:{team:'二组'}},/「许宁」已经离岗了/],
-  ['alias','还没确认',{name:'棠棠',is:'苏棠'},/要先确认新增的「苏棠」/,'苏棠'],
-  ['alias','不存在',{name:'老钱',is:'钱多多'},/没认出「钱多多」是谁/],
-  ['alias','已删',{name:'宁宁',is:'许宁'},/「许宁」已经离岗了/],
+  ['person-update','已删',{who:'紫兔',set:{team:'二组'}},/「紫兔」已经离岗了/],
+  ['alias','还没确认',{name:'燕燕',is:'金燕'},/要先确认新增的「金燕」/,'金燕'],
+  ['alias','不存在',{name:'老紫',is:'访客丁'},/没认出「访客丁」是谁/],
+  ['alias','已删',{name:'兔兔',is:'紫兔'},/「紫兔」已经离岗了/],
   ['update','还没确认',{ref:'task:t0',project:'新项目甲'},/要先确认新增的「新项目甲」/,'新项目甲'],
   ['update','不存在',{ref:'task:nope',due:'2026-12-30'},/没找到这件事/],
   ['update','已删',{ref:'task:t5',due:'2026-12-30'},/已经作废了/],
@@ -137,12 +137,12 @@ test('D1(c) 预览和检查里的程序异常：老板和 AI 只看到一句人�
 test('D1(e) 升级前存进库里的改项目提议（目标当时还在待确认）：升级后能正常显示，确认新项目后能确认',()=>{
  // 和旧版本存下的一模一样：两条 open 的提议，第二条指着第一条要新建的项目。
  const old={...emptyState(),rev:9,inbox:[
-  {id:'old_1',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project-update',payload:{project:'云栖茶空间',set:{phase:'设计深化',client:'秦若岚'}},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k1',via:'外部助手 · Claude',by:'tok_c'},
-  {id:'old_0',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project',payload:{name:'云栖茶空间',brief:'茶空间'},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k0',via:'外部助手 · Claude',by:'tok_c'}
+  {id:'old_1',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project-update',payload:{project:'茶室样例甲',set:{phase:'设计深化',client:'小海鸥'}},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k1',via:'外部助手 · Claude',by:'tok_c'},
+  {id:'old_0',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k0',via:'外部助手 · Claude',by:'tok_c'}
  ]}
  let s=old
  const x=s.inbox[0]
- assert.equal(inboxWhat(s,x,d),'改项目「云栖茶空间」：阶段 需求沟通 → 设计深化；客户 没写 → 秦若岚（要先确认新增的「云栖茶空间」，这条才能确认）')
+ assert.equal(inboxWhat(s,x,d),'改项目「茶室样例甲」：阶段 需求沟通 → 设计深化；客户 没写 → 小海鸥（要先确认新增的「茶室样例甲」，这条才能确认）')
  s=act(s,{type:'inbox-accept',id:'old_0'})
  s=act(s,{type:'inbox-accept',id:'old_1'})
  assert.equal(s.projects[0].phase,'设计深化');assert.equal(s.inbox.find(v=>v.id==='old_1').status,'accepted')
@@ -173,7 +173,7 @@ test('D2 往年项目表：中止、取消这类的行不变成进行中的项�
   else assert.match(p.text,/^新建项目「旧项目\d+」/,st)
  })
  assert.equal(ChatParse.tableStopped(t),rows.filter(r=>r[2]==='stop').length)
- assert.equal(ChatParse.tableStopped(ChatParse.table('姓名,岗位\n张三,设计师\n李四,中止')),0,'不是项目表不算')
+ assert.equal(ChatParse.tableStopped(ChatParse.table('姓名,岗位\n访甲,设计师\n访乙,中止')),0,'不是项目表不算')
 })
 
 // ---------------- D3 ----------------
@@ -200,27 +200,27 @@ test('D4 标题开头的称呼：只裁对负责人本人的称呼，「向总�
  for(const [text,want] of [
   ['向总包要消防原始资料，周五前','向总包要消防原始资料，周五前'],
   ['向总包要消防原始资料','向总包要消防原始资料'],
-  ['王总，户型图今晚发你','户型图'],
-  ['周总 户型图今晚发你','户型图'],
+  ['白总，户型图今晚发你','户型图'],
+  ['蓝总 户型图今晚发你','户型图'],
   ['老板，书墙小宅的材质意向板我明天下午发你','书墙小宅的材质意向板'],
   ['好的，我周四上午发你',''],
   ['好的明天上午给你',''],
-  ['刘哥，样板明天到','样板明天到'],
+  ['红哥，样板明天到','样板明天到'],
   ['总包那边的图纸我明天发你','总包那边的图纸']
  ])assert.equal(promiseTitle(text),want,text)
- let s=act(emptyState(),{type:'staff',name:'小满',role:'行政'});s=act(s,{type:'staff',name:'一鸣',role:'深化'})
- const man=s.people.find(p=>p.name==='小满').id,ming=s.people.find(p=>p.name==='一鸣').id
+ let s=act(emptyState(),{type:'staff',name:'小棕',role:'行政'});s=act(s,{type:'staff',name:'银狐',role:'深化'})
+ const man=s.people.find(p=>p.name==='小棕').id,ming=s.people.find(p=>p.name==='银狐').id
  for(const [text,owner,want] of [
-  ['给一鸣开深化组工作站的账号',man,'给一鸣开深化组工作站的账号'],
-  ['跟一鸣核对工作站账号',man,'跟一鸣核对工作站账号'],
-  ['小满，给一鸣开深化组工作站的账号',man,'给一鸣开深化组工作站的账号'],
-  ['一鸣，周五前把平面图发我',ming,'平面图'],
-  ['一鸣，周五前把平面图发我','','平面图'],
+  ['给银狐开深化组工作站的账号',man,'给银狐开深化组工作站的账号'],
+  ['跟银狐核对工作站账号',man,'跟银狐核对工作站账号'],
+  ['小棕，给银狐开深化组工作站的账号',man,'给银狐开深化组工作站的账号'],
+  ['银狐，周五前把平面图发我',ming,'平面图'],
+  ['银狐，周五前把平面图发我','','平面图'],
   ['向总包要消防原始资料','self','向总包要消防原始资料']
  ])assert.equal(Owner.infer(s,text,d,{owner}).title,want,text)
- s=propose(s,[{kind:'task',payload:{body:'给一鸣开深化组工作站的账号',owner:'小满'}},{kind:'waiting',payload:{who:'总包',body:'向总包要消防原始资料'}},{kind:'task',payload:{body:'向总包要消防原始资料',owner:'我'}}])
+ s=propose(s,[{kind:'task',payload:{body:'给银狐开深化组工作站的账号',owner:'小棕'}},{kind:'waiting',payload:{who:'总包',body:'向总包要消防原始资料'}},{kind:'task',payload:{body:'向总包要消防原始资料',owner:'我'}}])
  const texts=s.inbox.map(x=>inboxPreview(s,x,d).text)
- assert(texts.some(t=>/^给小满派活：给一鸣开深化组工作站的账号/.test(t)),texts.join('\n'))
+ assert(texts.some(t=>/^给小棕派活：给银狐开深化组工作站的账号/.test(t)),texts.join('\n'))
  assert(texts.some(t=>/^记下等总包（外部）交：向总包要消防原始资料/.test(t)),texts.join('\n'))
  assert(texts.some(t=>/^加入我的待办：向总包要消防原始资料/.test(t)),texts.join('\n'))
 })
@@ -229,19 +229,19 @@ test('D4 标题开头的称呼：只裁对负责人本人的称呼，「向总�
 const T='2026-12-18 09:00'
 const rules=(s,rows,map={})=>ChatParse.extract(s,rows.map(([speaker,text,time],i)=>({n:i+1,speaker,time:time||T,text,kind:ChatParse.kindOf(text,speaker)})),{batch:'cb_t',name:'测试群',day:'2026-12-20',map,project:'auto'})
 test('D5 规则候选的噪音：四个实例不再出现，反例照旧找得出',()=>{
- const s=act(demoData(d),{type:'self-alias',add:['周总']})
+ const s=act(demoData(d),{type:'self-alias',add:['蓝总']})
  const cases=[
   // [说明, 消息, 不该有的, 该有的]
-  ['欢迎欢迎不是新同事',[['老周','秦经理好，欢迎欢迎']],x=>x.kind==='person',null],
-  ['欢迎新同事照旧',[['我','欢迎新同事苏棠，负责助理设计']],null,x=>x.kind==='person'&&x.payload.name==='苏棠'],
-  ['群里对客户说「您先看看」不是老板的待办',[['何启明','第二个好看'],['小许','这个是做好的扶手样式参考，您先看看'],['我','好的']],x=>x.kind==='task'&&/^回复/.test(x.payload.body),null],
-  ['群里叫老板看一下照旧',[['何启明','好的'],['许宁','老板，书墙小宅的提案封面您确认一下'],['我','嗯']],null,x=>x.kind==='task'&&/^回复许宁/.test(x.payload.body)],
-  ['私聊里「您看一下」照旧',[['许宁','书墙小宅的提案封面您看一下']],null,x=>x.kind==='task'&&/^回复许宁/.test(x.payload.body)],
-  ['问句不是规矩、不是要记住的节点',[['一鸣','周总，周四去何宅量房我需要去吗']],x=>x.kind==='memory'||x.kind==='decision',null],
+  ['欢迎欢迎不是新同事',[['老蓝','对接甲好，欢迎欢迎']],x=>x.kind==='person',null],
+  ['欢迎新同事照旧',[['我','欢迎新同事金燕，负责助理设计']],null,x=>x.kind==='person'&&x.payload.name==='金燕'],
+  ['群里对客户说「您先看看」不是老板的待办',[['小海豚','第二个好看'],['小紫','这个是做好的扶手样式参考，您先看看'],['我','好的']],x=>x.kind==='task'&&/^回复/.test(x.payload.body),null],
+  ['群里叫老板看一下照旧',[['小海豚','好的'],['紫兔','老板，书墙小宅的提案封面您确认一下'],['我','嗯']],null,x=>x.kind==='task'&&/^回复紫兔/.test(x.payload.body)],
+  ['私聊里「您看一下」照旧',[['紫兔','书墙小宅的提案封面您看一下']],null,x=>x.kind==='task'&&/^回复紫兔/.test(x.payload.body)],
+  ['问句不是规矩、不是要记住的节点',[['银狐','蓝总，周四去甲宅量房我需要去吗']],x=>x.kind==='memory'||x.kind==='decision',null],
   ['问号结尾也一样',[['我','以后都统一用 PDF 发报价？']],x=>x.kind==='memory',null],
-  ['陈述的节点照旧',[['周然','周四去光影庭院量房']],null,x=>x.kind==='project'||x.kind==='memory'],
+  ['陈述的节点照旧',[['蓝雀','周四去光影庭院量房']],null,x=>x.kind==='project'||x.kind==='memory'],
   ['老板定的规矩照旧',[['我','以后报价单一律发 PDF']],null,x=>x.kind==='memory'],
-  ['老板自己的聊天名（selfAliases）答应的事不是等对方',[['周总','好的，我明天发你']],x=>x.kind==='waiting',null]
+  ['老板自己的聊天名（selfAliases）答应的事不是等对方',[['蓝总','好的，我明天发你']],x=>x.kind==='waiting',null]
  ]
  for(const [name,rows,bad,good] of cases){
   const items=rules(s,rows)
@@ -249,33 +249,33 @@ test('D5 规则候选的噪音：四个实例不再出现，反例照旧找得�
   if(good)assert(items.some(good),name+'：'+JSON.stringify(items.map(x=>[x.kind,x.payload])))
  }
  // 已经在待确认里的「等对方」（读聊天时还不认识这些称呼）：老板自己的不标外部，同事的认出是谁，真的外部照旧。
- let st=act(s,{type:'alias',id:'u3',add:['老周']})
- st=act(st,{type:'inbox-add',items:[['周总','好的我明天发你'],['老周','岩板样品我周四带去工地'],['何启明','合同我周五寄过来']].map(([who,body],i)=>({source:{kind:'chat',name:'群',ref:'chat:cb_t#'+(i+1)},kind:'waiting',payload:{who,body},quote:body,speaker:who,confidence:0.6}))},'聊天导入')
+ let st=act(s,{type:'alias',id:'u3',add:['老蓝']})
+ st=act(st,{type:'inbox-add',items:[['蓝总','好的我明天发你'],['老蓝','岩板样品我周四带去工地'],['小海豚','合同我周五寄过来']].map(([who,body],i)=>({source:{kind:'chat',name:'群',ref:'chat:cb_t#'+(i+1)},kind:'waiting',payload:{who,body},quote:body,speaker:who,confidence:0.6}))},'聊天导入')
  const say=who=>{const x=st.inbox.find(v=>v.payload.who===who);return inboxPreview(st,x,d)}
- assert.equal(say('周总').ok,false);assert.match(say('周总').text,/「周总」是老板自己/);assert.doesNotMatch(say('周总').text,/外部/)
- assert.match(say('老周').text,/^记下等周然交：岩板样品/);assert.doesNotMatch(say('老周').text,/外部/)
- assert.match(say('何启明').text,/^记下等何启明（外部）交/)
+ assert.equal(say('蓝总').ok,false);assert.match(say('蓝总').text,/「蓝总」是老板自己/);assert.doesNotMatch(say('蓝总').text,/外部/)
+ assert.match(say('老蓝').text,/^记下等蓝雀交：岩板样品/);assert.doesNotMatch(say('老蓝').text,/外部/)
+ assert.match(say('小海豚').text,/^记下等小海豚（外部）交/)
  // 等的人自己还在待确认里（新同事）：不标外部，写清要先确认他
- let nx=propose(st,[{kind:'person',payload:{name:'宋知远',role:'深化设计师'}},{kind:'waiting',payload:{who:'宋知远',body:'可以，我周四下午把顶面图发你'}}])
+ let nx=propose(st,[{kind:'person',payload:{name:'金海豹',role:'深化设计师'}},{kind:'waiting',payload:{who:'金海豹',body:'可以，我周四下午把顶面图发你'}}])
  const w=lastOpen(nx,'waiting')
- assert.match(inboxWhat(nx,w,d),/^记下等宋知远交：.*（要先确认新增的「宋知远」，这条才能确认）$/)
+ assert.match(inboxWhat(nx,w,d),/^记下等金海豹交：.*（要先确认新增的「金海豹」，这条才能确认）$/)
  nx=act(nx,{type:'inbox-accept',id:lastOpen(nx,'person').id})
- assert.match(inboxPreview(nx,w,d).text,/^记下等宋知远交：/)
+ assert.match(inboxPreview(nx,w,d).text,/^记下等金海豹交：/)
 })
 
 // ---------------- D6 ----------------
 test('D6 原文：标题行不算消息；粗略数出称呼才列；还不知道老板叫什么时写明怎么办',()=>{
- const text=['### 导出：栖木设计内部群（6人）  导出工具 v0.3  共 62 条','=====','[12-18 09:01] 老周 > 早，今天大家把手上的事在群里报一下','[12-18 09:03] A栖木-林 > 方案组：何宅平面v2今天发客户','[12-18 09:05] 一鸣Tang > 何宅客厅效果图建模中','[12-18 09:08] 老周 > 好','[12-18 09:09] 一鸣Tang > 收到','[12-18 09:10] A栖木-林 > 好的'].join('\n')
+ const text=['### 导出：栖木设计内部群（6人）  导出工具 v0.3  共 62 条','=====','[12-18 09:01] 老蓝 > 早，今天大家把手上的事在群里报一下','[12-18 09:03] A栖木-林 > 方案组：甲宅平面v2今天发客户','[12-18 09:05] 银狐Tang > 甲宅客厅效果图建模中','[12-18 09:08] 老蓝 > 好','[12-18 09:09] 银狐Tang > 收到','[12-18 09:10] A栖木-林 > 好的'].join('\n')
  const msgs=ChatParse.rawMessages(text)
  assert.equal(msgs.length,6);assert(!msgs.some(m=>/导出|=====/.test(m.text)))
- assert.deepEqual(ChatParse.rawSpeakers(msgs.map(m=>m.text)).map(x=>x.name).sort(),['A栖木-林','一鸣Tang','老周'].sort())
+ assert.deepEqual(ChatParse.rawSpeakers(msgs.map(m=>m.text)).map(x=>x.name).sort(),['A栖木-林','银狐Tang','老蓝'].sort())
  assert.deepEqual(ChatParse.rawSpeakers(['今天天气不错','明天去工地','后天交图']),[],'数不出就不列')
  assert.deepEqual(ChatParse.rawSpeakers(['会议纪要','备注：明天去工地','时间：下午三点','地点：工地']),[],'「备注：」「时间：」不是称呼')
  const s=emptyState()
  const m=AIPrompt.job('extract',AIPrompt.material('extract',s,{text,raw:true},{day:d}))
  assert.match(m,/还不知道老板在聊天里叫什么，请根据内容判断，并用 alias 提议（is 写 self）/);assert.doesNotMatch(m,/显示为：未知/)
- const known=AIPrompt.job('extract',AIPrompt.material('extract',{...s,selfAliases:['老周']},{text},{day:d}))
- assert.match(known,/老板本人在聊天里可能显示为：老周/)
+ const known=AIPrompt.job('extract',AIPrompt.material('extract',{...s,selfAliases:['老蓝']},{text},{day:d}))
+ assert.match(known,/老板本人在聊天里可能显示为：老蓝/)
 })
 
 // ---------------- 服务端：D1(d)、D2、D3、D6、D7 走一遍 ----------------
@@ -295,8 +295,8 @@ async function boot(t){
 test('服务端：表格交给我的 AI（列出规则放进去的、中止的不登记）；改项目四处说法一致；交回回执分开说；材料正文只出现一次',async t=>{
  const {admin,mint,tool,mcp}=await boot(t)
  const ext=temp(t,'dfix-ext-')
- writeFileSync(join(ext,'往年项目.csv'),'项目,年份,客户,状态,交付日期,备注\n梧桐里旧宅,2023,陈先生（虚构）,已交付,2023-09-30,老洋房\n北岸样板间,2025,北岸地产（虚构）,中止,,甲方取消\n南湖办公室,2026,南湖（虚构）,进行中,,在做\n')
- mkdirSync(join(ext,'群'));writeFileSync(join(ext,'群','对接群.txt'),['[2026-12-17 10:03] 老周: 秦经理好，欢迎欢迎','[2026-12-17 10:05] 秦若岚: 云栖茶空间下周进入深化，我是业主方对接人','[2026-12-17 10:06] 老周: 好的，深化方案下周三前发你'].join('\n'))
+ writeFileSync(join(ext,'往年项目.csv'),'项目,年份,客户,状态,交付日期,备注\n旧房样板甲,2023,己先生（虚构）,已交付,2023-09-30,老洋房\n住宅样板戊,2025,开发商甲（虚构）,中止,,甲方取消\n办公样板甲,2026,客户戊（虚构）,进行中,,在做\n')
+ mkdirSync(join(ext,'群'));writeFileSync(join(ext,'群','对接群.txt'),['[2026-12-17 10:03] 老蓝: 对接甲好，欢迎欢迎','[2026-12-17 10:05] 小海鸥: 茶室样例甲下周进入深化，我是业主方对接人','[2026-12-17 10:06] 老蓝: 好的，深化方案下周三前发你'].join('\n'))
  assert.equal((await admin('/api/v1/watch',{path:ext,label:'聊天'})).status,201)
  const T=await mint('Claude','process')
  const jobs=(await tool(T,'get_queue')).body.data.jobs.filter(j=>j.id.startsWith('watch:'))
@@ -306,11 +306,11 @@ test('服务端：表格交给我的 AI（列出规则放进去的、中止的�
  assert.match(csv.text,/有 1 行状态是中止（或取消、暂停、流标这类），没有登记/)
  assert.match(csv.text,/规则直接放进待确认的 2 条/);assert.match(csv.text,/看一眼，有不对的告诉老板/)
  assert.equal(csv.data.placed.length,2);assert(csv.data.placed.every(x=>/^\S+$/.test(x.id)&&x.what),JSON.stringify(csv.data.placed))
- assert(csv.data.placed.some(x=>/^登记已交付的旧项目「梧桐里旧宅」/.test(x.what)));assert(csv.data.placed.some(x=>/^新建项目「南湖办公室」/.test(x.what)))
- assert.doesNotMatch(JSON.stringify(csv),/北岸样板间/)
+ assert(csv.data.placed.some(x=>/^登记已交付的旧项目「旧房样板甲」/.test(x.what)));assert(csv.data.placed.some(x=>/^新建项目「办公样板甲」/.test(x.what)))
+ assert.doesNotMatch(JSON.stringify(csv),/住宅样板戊/)
  let st=(await admin('/api/v1/state')).body.state
  const groups=inboxGroups(st,d)
- const south=groups.flatMap(g=>g.items).find(x=>x.payload.name==='南湖办公室')
+ const south=groups.flatMap(g=>g.items).find(x=>x.payload.name==='办公样板甲')
  assert.match(inboxBulkSkip(st,south,d,0.5),/表格里读出的/)
  // D1(d) + D7：整理聊天
  const took=(await mcp(T,'tools/call',{name:'take_job',arguments:{id:jobs.find(j=>/对接群/.test(j.source)).id}})).result
@@ -318,11 +318,11 @@ test('服务端：表格交给我的 AI（列出规则放进去的、中止的�
  assert(body.length>2000);assert.equal(JSON.stringify(took.structuredContent).includes(body.slice(0,400)),false,'材料正文只在 text 里出现一次')
  assert.equal(took.structuredContent.id,took.structuredContent.id||'x');assert.match(took.structuredContent.id,/^extract:/)
  const rulesThere=/规则先找到的候选/.test(body)
- const items=[{kind:'project',payload:{name:'云栖茶空间',brief:'茶空间'},quote:'云栖茶空间下周进入深化',confidence:0.7},
-  {kind:'project-update',payload:{project:'云栖茶空间',set:{phase:'设计深化',client:'秦若岚'}},quote:'云栖茶空间下周进入深化',confidence:0.7}]
+ const items=[{kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'},quote:'茶室样例甲下周进入深化',confidence:0.7},
+  {kind:'project-update',payload:{project:'茶室样例甲',set:{phase:'设计深化',client:'小海鸥'}},quote:'茶室样例甲下周进入深化',confidence:0.7}]
  const fin=await tool(T,'finish_job',{id:took.structuredContent.id,result:{items}})
  assert.equal(fin.status,200,JSON.stringify(fin.body))
- const want='改项目「云栖茶空间」：阶段 需求沟通 → 设计深化；客户 没写 → 秦若岚（要先确认新增的「云栖茶空间」，这条才能确认）'
+ const want='改项目「茶室样例甲」：阶段 需求沟通 → 设计深化；客户 没写 → 小海鸥（要先确认新增的「茶室样例甲」，这条才能确认）'
  const upd=fin.body.data.added.find(a=>a.index===1)
  assert.equal(upd.what,want,'finish_job')
  assert.match(fin.body.text,/^这一块整理完了。\n放进待确认 2 条：原样采用规则候选 \d+ 条，改过的规则候选 \d+ 条，你自己找到的 \d+ 条。/m)
@@ -330,8 +330,8 @@ test('服务端：表格交给我的 AI（列出规则放进去的、中止的�
  const listed=(await tool(T,'list_inbox')).body.data.items.find(x=>x.id===upd.id)
  assert.equal(listed.what,want,'list_inbox')
  // propose：再提一条同样等新项目的
- const pro=(await tool(T,'propose',{items:[{kind:'project-update',payload:{project:'云栖茶空间',set:{type:'商业'}}}]})).body.data
- assert.equal(pro.added[0].what,'改项目「云栖茶空间」：类型 其他 → 商业（要先确认新增的「云栖茶空间」，这条才能确认）','propose')
+ const pro=(await tool(T,'propose',{items:[{kind:'project-update',payload:{project:'茶室样例甲',set:{type:'商业'}}}]})).body.data
+ assert.equal(pro.added[0].what,'改项目「茶室样例甲」：类型 其他 → 商业（要先确认新增的「茶室样例甲」，这条才能确认）','propose')
  assert.equal((await tool(T,'list_inbox')).body.data.items.find(x=>x.id===pro.added[0].id).what,pro.added[0].what)
  // 页面卡片
  st=(await admin('/api/v1/state')).body.state
@@ -339,7 +339,7 @@ test('服务端：表格交给我的 AI（列出规则放进去的、中止的�
  assert.match(html,new RegExp('<div class="inboxWhat">'+want.replace(/[()（）]/g,'.')+'</div>'))
  assert.doesNotMatch(html,/Cannot|undefined/)
  // 老板先确认新项目，再确认改项目
- assert.equal((await admin('/api/v1/change',{command:{type:'inbox-accept',id:st.inbox.find(x=>x.kind==='project'&&x.payload.name==='云栖茶空间').id}})).status,200)
+ assert.equal((await admin('/api/v1/change',{command:{type:'inbox-accept',id:st.inbox.find(x=>x.kind==='project'&&x.payload.name==='茶室样例甲').id}})).status,200)
  const ok=await admin('/api/v1/change',{command:{type:'inbox-accept',id:upd.id}})
  assert.equal(ok.status,200,JSON.stringify(ok.body))
 })
@@ -366,9 +366,9 @@ test('待确认卡片：目标已存在 / 还在待确认里 / 已作废 / 找�
   ['project-update','还在待确认里',{project:'新项目甲',set:{phase:'设计深化'}},/^改项目「新项目甲」：阶段 需求沟通 → 设计深化（要先确认新增的「新项目甲」，这条才能确认）$/,[['阶段','需求沟通','设计深化']]],
   ['project-update','已作废',{project:'书墙小宅',set:{phase:'设计深化'}},/^还缺信息：没认出项目「书墙小宅」/,null,true],
   ['project-update','找不到',{project:'没有的项目',set:{phase:'设计深化'}},/^还缺信息：没认出项目「没有的项目」/,null],
-  ['person-update','已存在',{who:'陈屿',set:{team:'二组'}},/^改同事「陈屿」：组 没分组 → 二组$/,[['组','没分组','二组']]],
-  ['person-update','还在待确认里',{who:'苏棠',set:{team:'二组'}},/^改同事「苏棠」：组 没分组 → 二组（要先确认新增的「苏棠」，这条才能确认）$/,[['组','没分组','二组']]],
-  ['person-update','已作废',{who:'许宁',set:{team:'二组'}},/^还缺信息：「许宁」已经离岗了/,null],
+  ['person-update','已存在',{who:'灰鲸',set:{team:'二组'}},/^改同事「灰鲸」：组 没分组 → 二组$/,[['组','没分组','二组']]],
+  ['person-update','还在待确认里',{who:'金燕',set:{team:'二组'}},/^改同事「金燕」：组 没分组 → 二组（要先确认新增的「金燕」，这条才能确认）$/,[['组','没分组','二组']]],
+  ['person-update','已作废',{who:'紫兔',set:{team:'二组'}},/^还缺信息：「紫兔」已经离岗了/,null],
   ['person-update','找不到',{who:'没这人',set:{team:'二组'}},/^还缺信息：没认出「没这人」是谁/,null],
   ['update','已存在',{ref:'task:t3',due:'2026-12-25'},/^改「准备首轮材质意向板」：截止日 12月23日 → 12月25日$/,[['截止日','12月23日','12月25日']]],
   ['update','还在待确认里',{ref:'task:'+pend,due:'2026-12-25'},/^还缺信息：「整理现场照片」还在待确认里，老板确认后才能改/,null],

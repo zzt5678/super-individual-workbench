@@ -82,7 +82,7 @@ test('背景材料带上老板记下的经验，按范围只出本项目和所�
  const rows=[
   ['项目包带上本项目经验',ContextPack.build(s,d,{scope:'project',id:'p0'}),['900毫米过道'],['北侧采光差']],
   ['验收包按交代内容匹配本项目经验',ContextPack.build(s,d,{scope:'review',id:'task:t2'}),['900毫米过道'],['北侧采光差']],
-  ['派活起草按原话匹配经验',getPrompt(s,'dispatch_draft',{request:'周然下周三前把原木公寓卫生间贴砖的交底准备好'},{day:d,token:null}).messages[0].content.text,['闭水试验48小时'],['900毫米过道','北侧采光差']]
+  ['派活起草按原话匹配经验',getPrompt(s,'dispatch_draft',{request:'蓝雀下周三前把原木公寓卫生间贴砖的交底准备好'},{day:d,token:null}).messages[0].content.text,['闭水试验48小时'],['900毫米过道','北侧采光差']]
  ]
  for(const [what,text,want,not] of rows){
   for(const w of want)assert(text.includes(w),what+' 缺 '+w)

@@ -107,7 +107,7 @@ test('提议只交给 inbox-add，业务数据不变',()=>{
  const s=demoData(d)
  let seen=null
  let next=null
- const r=runTool('propose',{items:[{kind:'task',payload:{body:'陈屿明天交餐厅立面'},quote:'明天交立面',confidence:0.9}]},ctx({state:s,propose:items=>{seen=items;next=change(s,{type:'inbox-add',items},d,'x1','外部助手 · 测试助手');return {ids:next.inbox.map(x=>x.id),msg:next.changes[0].msg,pending:true}}}))
+ const r=runTool('propose',{items:[{kind:'task',payload:{body:'灰鲸明天交餐厅立面'},quote:'明天交立面',confidence:0.9}]},ctx({state:s,propose:items=>{seen=items;next=change(s,{type:'inbox-add',items},d,'x1','外部助手 · 测试助手');return {ids:next.inbox.map(x=>x.id),msg:next.changes[0].msg,pending:true}}}))
  assert(r.ok)
  assert.deepEqual(seen[0].source,{kind:'agent',name:'测试助手',ref:''})
  assert.deepEqual(r.data.added.map(x=>x.index),[0]);assert.equal(r.data.added[0].id,next.inbox[0].id);assert(r.data.added[0].what)
@@ -126,7 +126,7 @@ test('资源与提示词',()=>{
  const routine=getPrompt(s,'daily_routine',{},{day:d,token:{projects:[]},scopes:['read','propose','process']}).messages[0].content.text
  for(const w of ['get_queue','take_job','finish_job','待确认'])assert(routine.includes(w),w)
  assert.match(getPrompt(s,'daily_routine',{},{day:d,token:{projects:[]},scopes:['read']}).messages[0].content.text,/可以替我整理/)
- for(const [name,args] of [['daily_brief',{}],['review_helper',{ref:'task:t2'}],['dispatch_draft',{request:'让沈禾下周三前把面料样卡收齐',person:'沈禾'}]]){
+ for(const [name,args] of [['daily_brief',{}],['review_helper',{ref:'task:t2'}],['dispatch_draft',{request:'让橙鹿下周三前把面料样卡收齐',person:'橙鹿'}]]){
   const p=getPrompt(s,name,args,{day:d,token:{projects:[]}})
   assert.equal(p.messages[0].role,'user');assert(p.messages[0].content.text.includes('规矩'),name)
  }

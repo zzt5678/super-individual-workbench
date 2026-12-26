@@ -45,9 +45,9 @@
 .ownerProject>.photo,.ownerProject>.plainCover{width:99px;height:69px;flex-shrink:0;border-radius:var(--r-sm)}
 @media(hover:hover){.ownerProject:hover .pic{transform:scale(1.035)}.ownerProject:hover strong{color:var(--accent-strong)}}
 .ownerProject>.identityProj{flex:1;flex-direction:column;align-items:start}
-.ownerProject strong{font:var(--w-strong) 18px/1.5 var(--serif);overflow-wrap:anywhere;color:var(--ink)}
+.ownerProject strong{font:var(--w-strong) 18px/1.5 var(--serif);overflow-wrap:anywhere;color:var(--ink);transition:color var(--t-quick) var(--ease-out)}
 .ownerProject small{font-size:var(--fs-sm);margin-top:3px;line-height:1.65}
-.ownerProject>svg{color:var(--dim);flex:none;margin-left:auto;width:16px}
+.ownerProject>svg{color:var(--dim);flex:none;margin-left:auto;width:16px;transition:transform var(--t-base) var(--ease-out),color var(--t-quick) var(--ease-out)}
 .ownerProject.feature{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:13px;padding-top:0}
 .ownerProject.feature>.photo,.ownerProject.feature>.plainCover{grid-column:1/-1;width:100%;aspect-ratio:2.05;height:auto;border-radius:var(--r-md)}
 .ownerProject.feature strong{font-size:21px}
@@ -158,13 +158,13 @@
 /* Home: counts line, pending card, owed list, recent steps, this week (UX-6, BOSS-6, UX-5, BOSS-5). */
 .homeSub{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
 .homeSub .subAction{color:var(--ink-2)}
-.inboxCard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin:0 0 26px;padding:14px 18px;border:1px solid var(--accent-line);background:var(--accent-wash);border-radius:var(--r-lg);color:var(--ink)}
+.inboxCard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin:0 0 26px;padding:14px 18px;border:1px solid var(--accent-line);background:var(--accent-wash);border-radius:var(--r-lg);color:var(--ink);box-shadow:var(--sh-1)}
 .inboxCard>svg:first-child{width:22px;height:22px;color:var(--accent-strong);flex:none}
 .inboxCard>span{flex:1;min-width:0;display:grid;gap:2px}
 .inboxCard b{font-size:var(--fs-md);font-weight:var(--w-strong);color:var(--accent-strong)}
 .inboxCard small{font-size:var(--fs-sm);color:var(--ink-2);line-height:1.6}
-.inboxCard>svg:last-child{width:17px;color:var(--accent-strong);flex:none}
-@media(hover:hover){.inboxCard:hover{border-color:var(--accent)}}
+.inboxCard>svg:last-child{width:17px;color:var(--accent-strong);flex:none;transition:transform var(--t-base) var(--ease-out)}
+@media(hover:hover){.inboxCard:hover{border-color:var(--accent);box-shadow:var(--sh-2)}}
 .justDone{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--ok-line);background:var(--ok-wash);border-radius:var(--r-md)}
 .justDone>svg{width:20px;height:20px;color:var(--ok);flex:none}
 .justDone>span{flex:1;min-width:0;display:grid;gap:2px}
@@ -222,6 +222,10 @@
 .ownerItem.leaving,.inboxItem.leaving{opacity:.45;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
  /* MOT-3: small confirmations at the key moments; the reduced-motion setting turns all of them off */
+ @media(hover:hover){
+  .inboxCard:hover>svg:last-child{transform:translateX(3px)}
+  .ownerProject:hover>svg{color:var(--accent);transform:translate(2px,-2px)}
+ }
  .ownerItem.leaving,.inboxItem.leaving{transition:opacity var(--t-quick) var(--ease-out)}
  .ownerWelcome h1 em.bump{display:inline-block;animation:numIn var(--t-base) var(--ease-out) both}
  .justDone{animation:fromDay var(--t-enter) var(--ease-out) both}

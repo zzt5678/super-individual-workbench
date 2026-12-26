@@ -84,7 +84,7 @@ const apiWait=path=>/^(?:run|exam|digest|extract|draft)\b|^ai\//.test(path)?1500
 function apiError(message,status=0,data=null){const e=Error(message);e.human=true;e.status=status;e.data=data;e.conflict=status===409;return e}
 function apiDenied(status,data){
  if(status!==401)return null
- if(localSeat){connection('session');return apiError('登录已过期。请从桌面上的「打开设计所工作台」图标重新打开。',401,data)}
+ if(localSeat){connection('session');return apiError('登录已过期，请双击「打开设计所工作台」重新进入。',401,data)}
  if(token){token='';try{sessionStorage.removeItem('studio.session')}catch{};setTimeout(()=>login(),0)}
  return apiError('访问密钥已失效，请重新输入。',401,data)
 }
@@ -137,7 +137,7 @@ let linkText=''
 function connection(state){
  if(state===link||link==='session'&&state!=='up')return
  link=state
- const text=state==='down'?'暂时连不上工作台，页面上可能不是最新内容，连上后会自动更新。':state==='session'?'登录已过期。请从桌面上的「打开设计所工作台」图标重新打开。':''
+ const text=state==='down'?'暂时连不上工作台，页面上可能不是最新内容，连上后会自动更新。':state==='session'?'登录已过期，请双击「打开设计所工作台」重新进入。':''
  if(text){signal=text;linkText=text}else if(signal===linkText){signal='';linkText=''}
  if(s&&!sheetShown())draw()
 }
@@ -181,6 +181,12 @@ async function loadSpace(keepRoute=true){
  if(showcase){
   space='demo';dbOk=true;models=[];receiver=null;reviewSchedule=null;reviewBlocked=false;sessionFiles.clear();s=demoData(d)
  }else if(served){
+  if(deskUI()){
+   await SideDesk.profile()
+   const u=new URL(location.href);u.searchParams.set('space',space)
+   if(!keepRoute)u.searchParams.delete('panel')
+   history.replaceState(history.state,'',u)
+  }
   const r=await api('state');s=r.state;brandFromServer(r.brand);receiver=r.receiver||null;models=r.models;reviewSchedule=r.review;reviewBlocked=r.reviewBlocked;d=r.day
  }else{
   dbOk=true
@@ -280,23 +286,30 @@ function pageEnter(){
  enterTimer=setTimeout(()=>{delete root.dataset.enter},600)
 }
 function footLine(){
- const who=space==='demo'?'示例数据，人名和项目都是虚构的':firmName()
- const where=showcase?'演示页，刷新后恢复原样':served?'记录保存在所里的电脑上':dbOk?'记录保存在这个浏览器里':'这个页面不能保存，请先导出'
+ const who=space==='demo'?'示例数据，人名和项目都是虚构的':deskUI()&&!brand.name?'工作台':firmName()
+ const where=showcase?'演示页，刷新后恢复原样':served?(deskUI()?'记录保存在这台电脑上':'记录保存在所里的电脑上'):dbOk?'记录保存在这个浏览器里':'这个页面不能保存，请先导出'
  return '<span>'+h(who)+'　/　'+h(where)+'</span>'+b('设置','oSettings','link','settings')
 }
 function draw(move=false){
  const key=space+'|'+view+'|'+project,fresh=lastPage!==key,changed=lastPage!==null&&fresh
  lastPage=key
  syncRoute(changed)
- morph($('mast'),brandNav(ownerNav()))
+ const ownerMode=DayView.enabled()
+ if(ownerMode&&view!==0)justDone=null
+ document.body.classList.toggle('dyMode',ownerMode)
+ document.body.classList.toggle('dyToday',ownerMode&&view===0&&!project)
+ morph($('mast'),ownerMode?DayView.mast():brandNav(ownerNav()))
  morph($('foot'),footLine())
- const home=()=>typeof Onboarding!=='undefined'?Onboarding.home(ownerSummary):ownerSummary()
+ const home=()=>ownerMode&&(showcase||!sessionStorage.getItem('desk-tour'))?DayView.page():typeof Onboarding!=='undefined'?Onboarding.home(ownerSummary):ownerSummary()
  const pages=[home,projectsPage,libraryPage,teamView,reportPage,skLanding,projectsPage,todayPage,queuePage,slLibrary,slHistory,settingsPage]
  const page=project?(view===6?projectPage():ownerProjectPage()):(pages[view]||ownerSummary)()
  const html=(!dbOk?'<div class="warn">本页无法持久保存，关闭前请导出。请勿录入真实资料。</div>':'')+(signal?'<div class="warn" data-key="signal">'+h(signal)+(link==='session'?'':b('重新载入','reload','link'))+'</div>':'')+'<section class="enter">'+page+'</section>'
  if(fresh||move&&changed){$('main').innerHTML=html;pageEnter()}else morph($('main'),html)
  hydrate($('main'))
+ if(ownerMode){hydrate($('mast'));if(!brand.name||space==='demo')document.title=space==='demo'?'示例参考 · 工作台':'我的工作台'}
  if($('startStudio'))setupFields($('startStudio'))
+ if(fresh&&view!==11&&typeof ProvisionUI!=='undefined')ProvisionUI.leave()
+ if(fresh&&view!==11&&typeof AgentUI!=='undefined')AgentUI.leave()
  if(fresh&&view===11)Settings.enter()
 }
 function projectTile(a,t,assetCount){
@@ -305,6 +318,7 @@ function projectTile(a,t,assetCount){
  return '<button class="projectTile" data-act="'+h('project:'+a.id)+'"><div class="media">'+businessPhoto(a)+chip(a.closed?'已交付':a.phase,a.closed?'dim':'')+'<span class="launch">'+ic('arrow-up-right')+'</span></div><div class="tileBody"><div class="line"><h3>'+h(a.name)+'</h3><span class="sqm">'+(a.size?a.size+' m²':'面积待核')+'</span></div><div class="meta">'+h(a.style)+'<i></i>'+h(a.type)+'<i></i>'+h(u(a.owner).name)+'</div><div class="tileTail">'+ic(a.closed?'layers':late.length?'circle-alert':'clock-3')+'<span>'+h(line)+'</span>'+(a.closed?'':late.length?'<strong>'+late.length+' 逾期</strong>':'<small>'+t.length+' 未完</small>')+'</div></div></button>'
 }
 function projectList(){
+ const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
  const tasksByProject=new Map(),assetCounts=new Map()
  for(const t of sorted(D.ledger(s).tasks.filter(t=>!t.finished&&t.project))){
   if(!tasksByProject.has(t.project))tasksByProject.set(t.project,[])
@@ -312,11 +326,12 @@ function projectList(){
  }
  for(const a of s.assets)assetCounts.set(a.project,(assetCounts.get(a.project)||0)+1)
  const arr=s.projects.filter(a=>(!pTab||(pTab===1?!a.closed:a.closed))&&matches(q,a.name,a.type,a.style,a.brief,a.palette,u(a.owner).name))
- return arr.length?'<div class="gallery '+(layout?'rows':'')+'">'+arr.map(a=>projectTile(a,tasksByProject.get(a.id)||[],assetCounts.get(a.id)||0)).join('')+'</div>':blank('没有符合条件的项目。',b('新建项目','newProject','link','plus'))
+ return arr.length?'<div class="gallery '+(layout?'rows':'')+'">'+arr.map(a=>projectTile(a,tasksByProject.get(a.id)||[],assetCounts.get(a.id)||0)).join('')+'</div>':blank(s.projects.length?'没有符合条件的'+term+'。':'还没有'+term+'。',(s.projects.length&&(pTab||q.trim())?b('清空筛选','clearProj','plain','rotate-ccw'):'')+b('新建'+term,'newProject',s.projects.length?'link':'mainBtn','plus'))
 }
 function projectsPage(){
- return head('全部项目',b('新建项目','newProject','mainBtn','plus'),live().length+' 个进行中，'+(s.projects.length-live().length)+' 个已交付')+
- '<div class="filters">'+pills([['全部',s.projects.length],['进行中',live().length],['已交付',s.projects.length-live().length]],pTab,'pTab')+'<div class="tools">'+search('搜索项目、风格、负责人',q)+'<div class="tog">'+ib('画廊','layout:0','layout-grid',!layout?'selected':'')+ib('列表','layout:1','list',layout?'selected':'')+'</div></div></div><div id="results">'+projectList()+'</div>'
+ const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
+ return head('全部'+term,b('新建'+term,'newProject','mainBtn','plus'),live().length+' 个进行中，'+(s.projects.length-live().length)+' 个已交付')+
+ '<div class="filters">'+pills([['全部',s.projects.length],['进行中',live().length],['已交付',s.projects.length-live().length]],pTab,'pTab')+'<div class="tools">'+search(term==='项目'?'搜索项目、风格、负责人':'搜索'+term+'、负责人',q)+'<div class="tog">'+ib('画廊','layout:0','layout-grid',!layout?'selected':'')+ib('列表','layout:1','list',layout?'selected':'')+'</div></div></div><div id="results">'+projectList()+'</div>'
 }
 function projectForm(a){
  const covers=['庭院会客','木调餐厅','餐厅书墙','庭院借景','榻榻米茶室','中古客厅'].map((t,i)=>[i,t])
@@ -324,7 +339,7 @@ function projectForm(a){
   duo(select('负责人','owner',listU(),a?.owner),select('阶段','phase',phases,a?.phase))+
   duo(field('面积（㎡，选填）','size',a?.size,'number',15,false),field('设计风格（选填）','style',a?.style,'text',80,false))
  const brief=area('设计需求与现场限制（选填）','brief',a?.brief,1200,false)+field('材质、色彩与光线（选填）','palette',a?.palette,'text',240,false)+field('下个节点（选填）','next',a?.next,'text',180,false)
- const samplesVisible=space==='demo'&&!a?.cover
+ const samplesVisible=space==='demo'&&!a?.cover&&(typeof deskUI!=='function'||!deskUI()||/^p[0-5]$/.test(a?.id))
  const cover=(a?.cover?'<div class="coverLive">'+projectPhoto(a)+'</div>':'')+
   (samplesVisible?select('示意封面','art',covers,a?.art??0):'<input type="hidden" name="art" value="'+h(a?.art??0)+'">')+
   pictureField(a?.cover?'更换项目封面':'使用自己的项目封面')+
@@ -336,7 +351,7 @@ function projectPage(){
  const jobs=s.jobs.filter(t=>t.project===project),notes=s.notes.filter(t=>t.project===project)
  let detail=''
  const tasks=bar('项目任务',!done?b('派活','task:'+a.id,'smallBtn','plus'):'')+taskList(sorted(all.filter(x=>!x.finished)))+(all.some(t=>t.finished)?'<details><summary>已完成 '+all.filter(t=>t.finished).length+' 项</summary>'+taskList(all.filter(t=>t.finished))+'</details>':'')
- const brief=bar(done?'交付回顾':'项目简述')+row('设计需求',a.brief)+row('材质与光线',a.palette)+row(done?'交付日期':'下个节点',done||a.next)+(a.summary?row('项目复盘',a.summary):'')
+ const brief=bar(done?'交付回顾':'项目简述')+row('设计需求',a.brief||'未填写')+row('材质与光线',a.palette||'未填写')+row(done?'交付日期':'下个节点',done||a.next||'暂未安排')+(a.summary?row('项目复盘',a.summary):'')
  const timeline=bar('项目动态',done?'':b('补记','note:'+project,'link','notebook-pen'))+([...notes.map(n=>({date:n.created,t:n.source,body:n.body})),...all.flatMap(t=>t.logs.map(l=>({date:l.on,t:t.title+' · '+l.state,body:l.body})))].sort((x,y)=>y.date.localeCompare(x.date)).map((n,i)=>({...n,id:'n'+i})).reduce((html,n,i,all)=>i?html:paged('timeline|'+project+'|'+all.length,all,v=>row(v.date+' / '+v.t,v.body)),'')||hint('还没有补记。'))
  const own=bar('项目原件与经验',b('登记资料','assetNew:'+a.id,'smallBtn','plus'))+assetGrid(assets)
  const resource=bar('引用的设计资料',done?'':b('去设计库选取','pick:'+a.id,'link','library-big'))+assetGrid(linked,a.id)
@@ -350,10 +365,11 @@ function projectPage(){
  pills(['概览',['设计资料',assets.length+linked.length],['设计任务',jobs.length],'动态与任务','项目技能'],detailTab,'detailTab')+detail
 }
 function summary(id){
- const a=p(id);openBox('项目摘要',row('项目',a.name+' · '+(a.closed?'已交付':a.phase))+row('主理要求',a.brief)+row('下一步',a.closed?'已交付':a.next)+row('当前未完',D.ledger(s).tasks.filter(t=>!t.finished&&t.project===id).map(t=>taskWho(t)+' · '+t.title+' · '+(t.due||'时间待定')).join('\n')||'无')+row('参考来源',a.refs.map(r=>{let v=byId(s.assets,r);return v.title+' v'+v.ver+' · '+p(v.project).name}).join('\n')||'暂无')+hint('仅用于所内交接。'))
+ const a=p(id);openBox('项目摘要',row('项目',a.name+' · '+(a.closed?'已交付':a.phase))+row('项目要求',a.brief||'未填写')+row('下一步',a.closed?'已交付':a.next||'暂未安排')+row('当前未完',D.ledger(s).tasks.filter(t=>!t.finished&&t.project===id).map(t=>taskWho(t)+' · '+t.title+' · '+(t.due||'时间待定')).join('\n')||'无')+row('参考来源',a.refs.map(r=>{let v=byId(s.assets,r);return v.title+' v'+v.ver+' · '+p(v.project).name}).join('\n')||'暂无')+hint('仅用于所内交接。'))
 }
+const libFiltered=()=>!!(aTab||filterProject||filterStyle||q.trim())
 function assetGrid(arr,target=''){
- if(!arr.length)return blank('暂无资料。')
+ if(!arr.length)return view===2&&!project&&s.assets.length&&libFiltered()?blank('没有符合筛选条件的资料。',b('清空筛选','clearLib','plain','rotate-ccw')):blank('暂无资料。')
  return '<div class="assetGrid">'+paged('assets|'+target+'|'+arr.length+'|'+arr[0].id,arr,a=>{
  const linked=target&&p(target).refs.includes(a.id),lock=a.rights==='禁止复用'
  return '<article class="asset"><button class="assetOpen" data-act="'+h('asset:'+a.id)+'"><div class="media">'+thumb(a)+'<span class="badge">'+ic(kicons[kinds.indexOf(a.kind)])+h(a.kind)+'</span>'+(caption(a).startsWith('场景')?'<small class="illustration">场景示意</small>':'')+'</div><h3>'+h(a.title)+'</h3><small>'+h(p(a.project).name)+' · '+h(a.room)+' · v'+h(a.ver)+'</small></button><div class="line"><small>'+h(a.rights)+(a.path&&!a.file?' · 路径':'')+'</small>'+(linked&&!p(target).closed?b('取消引用','unlink:'+a.id+':'+target,'link'):!linked&&!lock?b('引用','link:'+a.id,'link','plus'):ib('查看资料','asset:'+a.id,'arrow-up-right'))+'</div></article>'
@@ -364,9 +380,11 @@ function filteredAssets(){
 }
 function libraryPage(){
  const styles=[...new Set(s.projects.map(a=>a.style))]
- return head('设计库',b('设计经验','oMethods','plain','layers')+(s.projects.length?b('添加资料','assetNew','mainBtn','plus'):b('新建项目','newProject','mainBtn','plus')),'找回交付过的图纸、模型和做法。')+
+ const general=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.library==='资料库'
+ return head(general?'资料库':'设计库',b(general?'常用做法':'设计经验','oMethods','plain','layers')+(s.projects.length?b('添加资料','assetNew','mainBtn','plus'):b(general?'新建'+globalThis.deskPrefs.project:'新建项目','newProject','mainBtn','plus')),general?'':'找回交付过的图纸、模型和做法。')+
  (pickFor?'<div class="context">正在为「'+h(p(pickFor).name)+'」选资料'+b('返回项目','project:'+pickFor+':1','link','arrow-left')+'</div>':'')+
- '<div class="filters">'+pills(['全部',...kinds],aTab,'aTab')+search('查空间、材质、风格、文件',q)+'</div><div class="selects"><select id="byProject" aria-label="筛选项目">'+opts([['','全部来源项目'],...listP()],filterProject)+'</select><select id="byStyle" aria-label="筛选风格">'+opts([['','全部风格'],...styles],filterStyle)+'</select>'+b('清空筛选','clearLib','link','rotate-ccw')+'</div><div id="results">'+assetGrid(filteredAssets(),pickFor)+'</div>'
+ (general?(s.assets.length?'<div class="filters">'+search('查资料或文件',q)+(libFiltered()?b('清空筛选','clearLib','link','rotate-ccw'):'')+'</div>':''):
+ '<div class="filters">'+pills(['全部',...kinds],aTab,'aTab')+search('查空间、材质、风格、文件',q)+'</div><div class="selects"><select id="byProject" aria-label="筛选项目">'+opts([['','全部来源项目'],...listP()],filterProject)+'</select><select id="byStyle" aria-label="筛选风格">'+opts([['','全部风格'],...styles],filterStyle)+'</select>'+(libFiltered()?b('清空筛选','clearLib','link','rotate-ccw'):'')+'</div>')+'<div id="results">'+assetGrid(filteredAssets(),pickFor)+'</div>'
 }
 function assetInfo(id){
  const a=byId(s.assets,id),source=p(a.project),used=s.projects.filter(v=>v.refs.includes(id))
@@ -473,18 +491,18 @@ function initials(a){return memberPhoto(a)}
 function personInfo(id,tab='0'){
  const a=u(id),st=stats(D.ledger(s),id,d)
  const arr=[st.open,st.today,st.all,st.done,st.late,st.review]
- openBox('员工详情','<div class="line">'+
+ openBox('同事详情','<div class="line">'+
  '<div class="identity">'+initials(a)+'<div><h3>'+h(a.name)+'</h3><small>'+h(a.role)+(a.nick?' · 群内昵称 '+h(a.nick):'')+'</small></div></div><div class="tools">'+ib('修改姓名与岗位','staffEdit:'+a.id,'pencil')+(a.left?'':b('派活','assign:'+id,'mainBtn','plus'))+'</div></div>'+
  hint(a.groups.length?'来自 '+a.groups.join('、'):'手动添加')+b(a.left?'恢复在岗':'离岗与经验交接','skTransfer:'+id,'link','history')+bar('近 30 天的交付记录')+hint(shift(d,-29)+' 至 '+d)+
- '<div class="statGrid">'+[['新交代',st.month.length],['已完成',st.done.length],['按期 / 有期限',st.dated.length?st.ontime.length+' / '+st.dated.length:'无样本'],['当前受阻',st.blocked.length]].map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
+ '<div class="statGrid">'+[['新交代',st.month.length],['已完成',st.done.length],['按期 / 有期限',st.dated.length?st.ontime.length+' / '+st.dated.length:'暂无'],['当前受阻',st.blocked.length]].map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
  hint('未完和逾期包含跨月任务。收到材料待验收的事项仍记未完。')+
  pills(['未完成','今日派工','全部交代','近月完成','逾期','待验收'].map((n,i)=>[n,arr[i].length]),+tab,'person:'+id)+taskList(+tab===3?[...arr[3]].sort((a,b)=>b.finished.localeCompare(a.finished)):sorted(arr[+tab]))+bar('留下的经验与任务反馈')+(repo().cases.filter(x=>x.who===id).map(caseRow).join('')||hint('还没有关联反馈。')), '','',true)
 }
 function staffForm(a){
  const avatar='<span class="avatarSample" aria-hidden="true">'+ic('user-plus')+'<span class="avatarLetter"></span>'+(a?.avatar?'<img data-file="'+h(a.avatar)+'" data-type="'+h(a.avatarType)+'" alt="">':'')+'</span>'
- openBox(a?'编辑员工':'添加员工',avatar+pictureField('员工头像')+(a?.avatar?tick('clearAvatar','改回姓名头像'):'')+
- (a?.nick?row('群内昵称（保留）',a.nick):'')+field('显示姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
- 'staff:'+(a?.id||''),a?'保存修改':'添加员工')
+ openBox(a?'修改同事资料':'添加同事',avatar+pictureField('头像')+(a?.avatar?tick('clearAvatar','改回文字头像'):'')+
+ (a?.nick?row('群内昵称（保留）',a.nick):'')+field('姓名','name',a?.name,'text',80)+field('岗位（选填）','role',a?.role==='未设岗位'?'':a?.role||'','text',50,false),
+ 'staff:'+(a?.id||''),a?'保存修改':'添加同事')
  if(!a)$('form').elements.name.focus({preventScroll:true})
 }
 function importBox(reset=true){
@@ -557,9 +575,9 @@ function findAll(term){
  let near=false
  if(!scored.length){near=true;const pieces=searchPieces(terms);scored=searchRows().map(r=>{const all=r.title+' '+r.kind+' '+r.text+' '+r.sub;return {...r,hits:searchNear(all,terms),inTitle:searchNear(r.title,terms)}}).filter(r=>r.hits);if(scored.length)terms.splice(0,terms.length,...pieces)}
  const full=near?[]:scored.filter(r=>r.hits===terms.length),list=(full.length?full:scored).sort((a,b)=>b.hits-a.hits||b.inTitle-a.inTitle).slice(0,40)
- morph(box,list.length?hint('找到 '+list.length+' 条'+(full.length||terms.length<2&&!near?'':'，没有同时含全部词的，下面是最接近的')+'。')+list.map(r=>{
+ morph(box,list.length?hint('找到 '+list.length+' 条'+(full.length||terms.length<2&&!near?'':'，没有同时含全部词的，下面是最接近的')+'（↑↓ 选择，回车打开）。')+list.map((r,i)=>{
   const snip=searchScore(r.text,terms)?marked(r.text,terms,64):''
-  return '<button type="button" class="hit searchHit" data-act="'+h(r.act)+'" data-key="'+h(r.kind+'|'+r.act+'|'+r.title)+'"><span class="hitKind">'+h(r.kind)+'</span><span class="hitBody"><b>'+marked(r.title,terms,120)+'</b>'+(r.sub?'<small>'+h(r.sub)+'</small>':'')+(snip?'<span class="hitSnip">'+snip+'</span>':'')+'</span>'+ic('arrow-up-right')+'</button>'
+  return '<button type="button" class="hit searchHit" aria-selected="'+(i===0)+'" data-act="'+h(r.act)+'" data-key="'+h(r.kind+'|'+r.act+'|'+r.title)+'"><span class="hitKind">'+h(r.kind)+'</span><span class="hitBody"><b>'+marked(r.title,terms,120)+'</b>'+(r.sub?'<small>'+h(r.sub)+'</small>':'')+(snip?'<span class="hitSnip">'+snip+'</span>':'')+'</span>'+ic('arrow-up-right')+'</button>'
  }).join(''):blank('没有找到。换个说法，或少写几个词试试。'))
 }
 function memoryInfo(id){
@@ -584,9 +602,13 @@ async function action(act,node){
  if(kind==='wfRestore')return restoreEditor()
  if(kind==='sheetBack')return sheetBack()
  if(kind==='set'||kind==='setGo')return Settings.act(act,node)
- if(kind==='oSettings'||kind==='settings')return navigate('settings')
+ if(kind==='day'&&DayView.enabled())return DayView.act(a,z)
+ if(kind==='oSettings'||kind==='settings'){
+  if(deskUI()){if(sheetShown())dismissEditor(true);return SideDesk.open('settings')}
+  return navigate('settings')
+ }
  if(showcase&&['oSpace','swap'].includes(kind))return showcaseGuide()
- if(kind==='oSpace')return spaceSheet()
+ if(kind==='oSpace')return deskUI()?ownerSpace():spaceSheet()
  if(kind==='srchMem')return memoryInfo(a)
  if(kind==='srchInbox')return inboxInfo(a)
  if(showcase&&kind==='demoReceipt')return previewReceipt(a)
@@ -638,6 +660,7 @@ async function action(act,node){
   if(sampleFiles[r.file])return download(r.file,sampleFiles[r.file])
   const blob=await fileRead(r.file);ensure(blob,'本机没有原件，请检查附件存储');return download(r.filename,blob)
  }
+ case 'clearProj':pTab=0;q='';break
  case 'clearLib':filterProject=filterStyle=q='';aTab=0;break
  case 'jobNew':return jobForm(a)
  case 'job':return view===5||view===6?jobInfo(a):plainJob(a)
@@ -660,9 +683,21 @@ async function action(act,node){
  case 'exampleGroups':return download('虚构群成员样例.json',JSON.stringify(groupSamples(d),null,2))
  case 'search':return searchBox()
  case 'swap':{
+  if(deskUI()){
+   const next=space==='demo'?'private':'demo'
+   location.assign('/?space='+next)
+   return
+  }
   if(!dbOk)return notice('这个页面不能保存，请先导出现有记录。')
-  const old=space;space=space==='demo'?'private':'demo'
-  try{await loadSpace(false);closeDialog();window.scrollTo(0,0)}catch(e){space=old;throw e}
+  if(typeof ProvisionUI!=='undefined')ProvisionUI.leave()
+  if(typeof AgentUI!=='undefined')AgentUI.leave()
+  const old=space
+  if(DayView.enabled())SideDesk.dismiss()
+  space=space==='demo'?'private':'demo'
+  try{
+   if(DayView.enabled())DayView.reset()
+   await loadSpace(false);closeDialog();window.scrollTo(0,0)
+  }catch(e){space=old;throw e}
   return
  }
  case 'export':return download((space==='demo'?'示例数据':firmName())+'-导出-'+d+'.json',JSON.stringify(s,null,2))
@@ -697,6 +732,7 @@ async function submitForm(form){
  const [key,a,z]=form.dataset.form.split(':')
  const data=new FormData(form),v=Object.fromEntries(data)
  if(showcase&&key==='demoRestart'){closeDialog();await loadSpace(false);window.scrollTo(0,0);return}
+ if(key==='dayTodo'&&DayView.enabled())return save({type:'o-entry',body:v.body,owner:'self',due:v.due||''},()=>{DayView.reset()})
  if(key==='slApply')return slSave(a,form)
  if(key==='slComment')return slSaveComment(a,v)
  if(key.startsWith('tx'))return txSubmit(key,a,z,v)
@@ -772,7 +808,9 @@ document.addEventListener('input',e=>{
  if(e.target.id==='angle')paint($('dlg').querySelector('canvas'),Number(e.target.value)/100)
  if(e.target.id==='q'){
   if($('dlg').open)return findAll(e.target.value)
-  q=e.target.value;results()
+  q=e.target.value
+  if(view===2){const clear=document.querySelector('[data-act="clearLib"]'),sel=document.querySelector('.selects');if(libFiltered()&&!clear&&sel){sel.insertAdjacentHTML('beforeend',b('清空筛选','clearLib','link','rotate-ccw'))}else if(!libFiltered()&&clear)clear.remove()}
+  results()
  }
  if(e.target.name==='groups')countCandidates()
  if(e.target.name==='who')countSelected()
@@ -793,13 +831,34 @@ document.addEventListener('change',async e=>{
    let data;try{data=JSON.parse(await el.files[0].text())}catch{throw Error('请选择格式正确的 JSON 文件')}
    recentGroups(data,d);importData=data;importIds=[];importBox(false)
   }
-  if(el.id==='byProject'){filterProject=el.value;results()}
-  if(el.id==='byStyle'){filterStyle=el.value;results()}
+  if(el.id==='byProject'){filterProject=el.value;draw();return}
+  if(el.id==='byStyle'){filterStyle=el.value;draw();return}
   if(el.id==='reportDay'&&isDate(el.value)&&el.value<=d){reportDate=el.value;draw()}
  }catch(err){showError(err)}
 })
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&s&&!sheetShown()){e.preventDefault();searchBox();return}
+ if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key==='/'&&s&&!sheetShown()&&!e.target.matches?.('input,textarea,select,[contenteditable=true]')){
+  const inp=document.querySelector('#main :is(#q,#crewQuery,#dispatchQuery,#slQuery,#slLogSearch)')
+  e.preventDefault();if(inp&&inp.offsetParent)inp.focus();else searchBox();return
+ }
+ if(sheetShown()&&$('hits')&&!e.isComposing){
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   const hits=[...$('hits').querySelectorAll('.searchHit')]
+   if(hits.length){
+    e.preventDefault()
+    const cur=hits.findIndex(x=>x.getAttribute('aria-selected')==='true'),next=cur<0?0:(cur+(e.key==='ArrowDown'?1:hits.length-1))%hits.length
+    hits.forEach((x,i)=>x.setAttribute('aria-selected',String(i===next)))
+    hits[next].scrollIntoView({block:'nearest'})
+   }
+   return
+  }
+  if(e.key==='Enter'&&e.target.id==='q'){
+   const hit=$('hits').querySelector('.searchHit[aria-selected=true],.searchHit')
+   if(hit){e.preventDefault();hit.click()}
+   return
+  }
+ }
  // Cmd/Ctrl+Enter submits the open form, the same as pressing its main button.
  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!e.isComposing&&sheetShown()){
   const form=$('form'),btn=form?.querySelector('.actions button[type=submit]')
@@ -860,6 +919,11 @@ async function boot(){
  // JRN-1: a fresh install opens on the owner's own (empty) space so the first-run walk shows; the demo stays one tap away.
  if(!showcase)try{space=localStorage.getItem('owner.space')==='demo'?'demo':'private'}catch{space='private'}
  if(served){token=sessionStorage.getItem('studio.session')||'';localSeat=document.querySelector('meta[name=studio-seat]')?.content==='local';if(!localSeat&&!token)return login()}
- try{await loadSpace();if(typeof Onboarding!=='undefined')Onboarding.afterBoot()}catch(err){if(served&&!localSeat)login();else if(localSeat)$('main').innerHTML=blank(link==='session'?'请从桌面上的「打开设计所工作台」图标重新打开。':'暂时连不上工作台。请确认所里那台电脑开着，再点重新连接。',link==='session'?'':b('重新连接','reload','plain','refresh-cw'));showError(err)}
+ if(document.querySelector('meta[name="studio-conversation"]')){
+  // A sample is never the next day's startup workspace. Keep the records separate.
+  space=new URLSearchParams(location.search).get('space')==='demo'?'demo':'private'
+  sessionStorage.removeItem('desk-tour')
+ }
+ try{await loadSpace();if(typeof Onboarding!=='undefined')Onboarding.afterBoot();if(deskUI())await SideDesk.initial()}catch(err){if(served&&!localSeat)login();else if(localSeat)$('main').innerHTML=blank(link==='session'?'请双击「打开设计所工作台」重新进入。':'暂时连不上工作台。请确认所里那台电脑开着，再点重新连接。',link==='session'?'':b('重新连接','reload','plain','refresh-cw'));showError(err)}
 }
 boot()

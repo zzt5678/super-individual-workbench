@@ -82,9 +82,23 @@ function dateOptions(el,ctx,make){
  el.addEventListener('change',update)
  queueMicrotask(update)
 }
+// General workspaces share the form renderer. Use a business example only in
+// the assistant edition so design studios and historical data keep their vocabulary.
+function fieldExample(key){
+ const prefs=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs
+ if(!prefs||prefs.library==='设计库')return fieldExamples[key]
+ if(key==='oProject.name'||key==='project.name')return prefs.project==='工单'?'例如，周一到店检查':prefs.project==='订单'?'例如，周五客户补货':'例如，新店开业'
+ return ({
+  'oProject.brief':'客户的要求、时间和交付标准','project.brief':'客户要求和现场情况','project.next':'例如，周五前确认报价',
+  'staff.role':'例如，店长、客户经理','oAsset.body':'写下内容或注意事项','oAsset.room':'例如，前台','oAsset.avoid':'例如，更换客户前先确认使用范围',
+  'oResult.body':'写下本次处理结果，也可以只附文件。','oBrief.goal':'这次需要解决什么问题？',
+  'skQuick.fix':'写下有效做法和仍需改进的地方','skCreate.title':'例如，客户回访','skCreate.match':'回访、售后','skCreate.exclude':'例如，已取消的订单',
+  'skPast.name':'例如，春节前备货','note.body':'例如，客户已确认报价，周五再联系。'
+ })[key]??fieldExamples[key]
+}
 function decorateField(el,ctx,make,icon){
  const form=el.form,key=form.dataset.form?.split(':')[0]||'',name=el.name
- const sample=fieldExamples[key+'.'+name]
+ const sample=fieldExample(key+'.'+name)
  if(sample&&!el.placeholder)el.placeholder=sample
  if(/^mm_/.test(name)&&el.tagName==='INPUT'){el.placeholder='输入数值';el.inputMode='decimal'}
  if(el.type==='number'&&name==='size')el.inputMode='decimal'

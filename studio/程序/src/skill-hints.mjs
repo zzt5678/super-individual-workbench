@@ -19,7 +19,7 @@ export const SkillHints=(()=>{
   }
   return out
  }
- // A return sentence reused for new work: drop the "小周，" address and the round ("第二版" -> "每一版").
+ // A return sentence reused for new work: drop the "小蓝，" address and the round ("第二版" -> "每一版").
  function generic(s,v){
   const names=new Set((s.people||[]).flatMap(p=>{const n=String(p.name||'');return [n,n.slice(1),'小'+n[0],'老'+n[0],p.nick,...(Array.isArray(p.aliases)?p.aliases:[])]}).filter(n=>typeof n==='string'&&n.length>=1))
   let t=String(v??'').trim()

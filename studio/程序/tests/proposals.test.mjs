@@ -28,13 +28,13 @@ test('新的提议种类都在 inboxKinds 里，并且都不进一键确认',()=
 test('改已有的事：预览写清将会发生什么和「原来 → 改成」，确认时执行老板手动的同一条命令，都能撤回',()=>{
  const table=[
   // [提议, 预览里要有的字, 执行的命令, 确认后检查]
-  [{kind:'review',payload:{ref:'task:t2',verdict:'pass'}},/验收通过「复核餐厅平面图 v03」（陈屿交回的）/,'o-approve',s=>s.tasks.find(t=>t.id==='t2').state==='已完成'],
+  [{kind:'review',payload:{ref:'task:t2',verdict:'pass'}},/验收通过「复核餐厅平面图 v03」（灰鲸交回的）/,'o-approve',s=>s.tasks.find(t=>t.id==='t2').state==='已完成'],
   [{kind:'review',payload:{ref:'task:t2',verdict:'return',reason:'柜门开启轨迹没画'}},/退回修改「复核餐厅平面图 v03」.+原因：柜门开启轨迹没画/,'o-return',s=>s.tasks.find(t=>t.id==='t2').state==='进行中'&&s.tasks.find(t=>t.id==='t2').logs[0].body==='柜门开启轨迹没画'],
-  [{kind:'update',payload:{ref:'task:t1',due:'2026-12-24',owner:'陈屿'}},/负责人 周然 → 陈屿；截止日 12月20日 → 12月24日/,'o-assign',s=>{const t=s.tasks.find(t=>t.id==='t1');return t.owner==='u1'&&t.due==='2026-12-24'}],
+  [{kind:'update',payload:{ref:'task:t1',due:'2026-12-24',owner:'灰鲸'}},/负责人 蓝雀 → 灰鲸；截止日 12月20日 → 12月24日/,'o-assign',s=>{const t=s.tasks.find(t=>t.id==='t1');return t.owner==='u1'&&t.due==='2026-12-24'}],
   [{kind:'update',payload:{ref:'task:t4',title:'核对石材增项报价 v2',project:'光影庭院'}},/标题 核对石材增项报价 → 核对石材增项报价 v2；项目 原木公寓 → 光影庭院/,'o-edit',s=>{const t=s.tasks.find(t=>t.id==='t4');return t.title==='核对石材增项报价 v2'&&t.project==='p0'}],
-  [{kind:'mark',payload:{ref:'task:t3',action:'sent'}},/记下「准备首轮材质意向板」的消息已经发给许宁/,'o-mark-sent',s=>s.tasks.find(t=>t.id==='t3').sent===d],
-  [{kind:'mark',payload:{ref:'task:t4',action:'nudged'}},/记下今天催过沈禾「核对石材增项报价」/,'o-nudge',s=>s.tasks.find(t=>t.id==='t4').nudges[0].on===d],
-  [{kind:'mark',payload:{ref:'task:t6',action:'received',text:'书墙两个方案已发群里'}},/记下林知夏交回「完成书墙初稿」的内容，等你验收/,'o-result',s=>s.tasks.find(t=>t.id==='t6').state==='待验收'],
+  [{kind:'mark',payload:{ref:'task:t3',action:'sent'}},/记下「准备首轮材质意向板」的消息已经发给紫兔/,'o-mark-sent',s=>s.tasks.find(t=>t.id==='t3').sent===d],
+  [{kind:'mark',payload:{ref:'task:t4',action:'nudged'}},/记下今天催过橙鹿「核对石材增项报价」/,'o-nudge',s=>s.tasks.find(t=>t.id==='t4').nudges[0].on===d],
+  [{kind:'mark',payload:{ref:'task:t6',action:'received',text:'书墙两个方案已发群里'}},/记下青松鼠交回「完成书墙初稿」的内容，等你验收/,'o-result',s=>s.tasks.find(t=>t.id==='t6').state==='待验收'],
   [{kind:'mark',payload:{ref:'task:t5',action:'cancel',text:'客户改用现成样卡'}},/作废「补齐餐椅面料样卡」，原因：客户改用现成样卡/,'o-cancel',s=>!s.tasks.some(t=>t.id==='t5')&&s.voided[0].id==='t5'],
   [{kind:'result',payload:{ref:'task:t3',text:'材质意向板三版已出',files:['意向板_v1.pdf'],skill:'dining'}},/记下Claude做完「准备首轮材质意向板」的成果，等你验收：材质意向板三版已出（附 1 个文件：意向板_v1.pdf）/,'o-result',s=>{const t=s.tasks.find(t=>t.id==='t3');return t.state==='待验收'&&/Claude做完交回：材质意向板三版已出/.test(t.evidence)&&/用了技能「餐桌落位与开柜冲突核对」/.test(t.evidence)&&/意向板_v1\.pdf/.test(t.evidence)}],
   [{kind:'skill-use',payload:{skill:'skill:dining',ref:'task:t2',outcome:'helped',note:'柜门轨迹查出来了'}},/记一次技能使用：「餐桌落位与开柜冲突核对」帮上了忙（用在「复核餐厅平面图 v03」上）/,'sk-use',s=>s.practice.skills.find(f=>f.id==='dining').use.up===1],
@@ -71,7 +71,7 @@ test('派活单也能提议：验收、退回、改日期、换人、标记、�
  const w=s.dispatch.work[0].id
  const go=(item,check)=>{let z=propose(s,[item]);const x=open(z,item.kind);const p=inboxPreview(z,x,d);assert(p.ok,p.text);z=act(z,{type:'inbox-accept',id:x.id});const r=z.dispatch.work.find(v=>v.id===w);assert(check(r,z),p.text);return {p,z}}
  assert.match(go({kind:'update',payload:{ref:'work:'+w,due:'2026-12-26'}},r=>r.due==='2026-12-26').p.text,/约定日期 12月23日 → 12月26日/)
- assert.match(go({kind:'update',payload:{ref:'work:'+w,owner:'沈禾'}},r=>r.owner==='u2').p.text,/负责人 陈屿 → 沈禾/)
+ assert.match(go({kind:'update',payload:{ref:'work:'+w,owner:'橙鹿'}},r=>r.owner==='u2').p.text,/负责人 灰鲸 → 橙鹿/)
  go({kind:'mark',payload:{ref:'work:'+w,action:'sent'}},r=>r.sent===d)
  go({kind:'mark',payload:{ref:'work:'+w,action:'cancel',text:'不做了'}},r=>r.status==='closed')
  const got=go({kind:'result',payload:{ref:'work:'+w,text:'四个立面已出'}},r=>r.status==='review')
@@ -84,14 +84,14 @@ test('inboxCheck：写错的提议逐条说清缺什么，不进待确认；写�
  const s=propose(demoData(d),[{kind:'memory',payload:{text:'周五不约现场'}}])
  const table=[
   [{kind:'task',payload:{}},/还没写要做什么/],
-  [{kind:'task',payload:{body:'出立面',owner:'王大锤'}},/没认出「王大锤」是谁/],
+  [{kind:'task',payload:{body:'出立面',owner:'访客乙'}},/没认出「访客乙」是谁/],
   [{kind:'requirement',payload:{body:'客户要岛台'}},/客户要求要记到一个项目上/],
   [{kind:'review',payload:{ref:'task:t3',verdict:'pass'}},/还没有等验收的结果/],
   [{kind:'review',payload:{ref:'task:t2',verdict:'return'}},/退回修改要写原因/],
   [{kind:'review',payload:{ref:'task:t99',verdict:'pass'}},/^没找到这件事，可能已经删掉了$/],
   [{kind:'update',payload:{ref:'task:t1'}},/没写要改什么/],
   [{kind:'update',payload:{ref:'task:t1',due:'2026-12-20'}},/和原来一样/],
-  [{kind:'update',payload:{ref:'task:t2',owner:'沈禾'}},/在等你验收/],
+  [{kind:'update',payload:{ref:'task:t2',owner:'橙鹿'}},/在等你验收/],
   [{kind:'mark',payload:{ref:'task:t1',action:'received'}},/要写交回了什么/],
   [{kind:'mark',payload:{ref:'task:t1',action:'done'}},/action 只能是/],
   [{kind:'result',payload:{ref:'task:t2',text:'做好了'}},/已经交回了/],
@@ -108,14 +108,14 @@ test('inboxCheck：写错的提议逐条说清缺什么，不进待确认；写�
   assert.equal(r.ok,false,JSON.stringify(item));assert(r.problems.length)
   assert(r.problems.some(p=>why.test(p)),JSON.stringify(item)+' → '+r.problems.join('；'))
  }
- const good=inboxCheck(s,{source:mine,kind:'task',payload:{body:'陈屿明天出餐厅立面',owner:'陈屿',project:'光影庭院'}},d)
- assert.deepEqual([good.ok,good.problems],[true,[]]);assert.match(good.what,/给陈屿派活（光影庭院）/)
+ const good=inboxCheck(s,{source:mine,kind:'task',payload:{body:'灰鲸明天出餐厅立面',owner:'灰鲸',project:'光影庭院'}},d)
+ assert.deepEqual([good.ok,good.problems],[true,[]]);assert.match(good.what,/给灰鲸派活（光影庭院）/)
  // 检查不改动原状态
  assert.equal(s.inbox.length,1);assert.equal(s.tasks.find(t=>t.id==='t2').state,'待验收')
 })
 
 test('撤回自己的提议：只能撤这个连接提的、还没处理的；撤掉后可以改好重提',()=>{
- let s=propose(demoData(d),[{kind:'task',payload:{body:'沈禾周五交样卡',owner:'沈禾',project:'光影庭院'}},{kind:'memory',payload:{text:'周五不约现场'}}],'tok_a')
+ let s=propose(demoData(d),[{kind:'task',payload:{body:'橙鹿周五交样卡',owner:'橙鹿',project:'光影庭院'}},{kind:'memory',payload:{text:'周五不约现场'}}],'tok_a')
  s=propose(s,[{kind:'memory',payload:{text:'报价发 PDF 版本'}}],'tok_b')
  s=act(s,{type:'inbox-add',items:[{source:{kind:'chat',name:'群',ref:''},kind:'memory',payload:{text:'客户说不要深色'}}]},'聊天导入')
  const a=['task','memory'].map(k=>s.inbox.find(x=>x.by==='tok_a'&&x.kind===k)),b=s.inbox.find(x=>x.by==='tok_b'),chat=s.inbox.find(x=>x.source.kind==='chat')
@@ -127,7 +127,7 @@ test('撤回自己的提议：只能撤这个连接提的、还没处理的；�
  assert.match(s.changes[0].msg,/已撤回 1 条提议，2 条不是这里提的或已经处理过/)
  assert(!s.inbox.some(x=>x.id===a[0].id));assert(s.inbox.some(x=>x.id===a[1].id&&x.status==='rejected'));assert(s.inbox.some(x=>x.id===b.id))
  assert.equal(undoList(s).length,1)  // 撤回提议不进老板的撤回列表（只剩老板自己的放弃）
- const again=propose(s,[{kind:'task',payload:{body:'沈禾周五交样卡',owner:'沈禾',project:'光影庭院'}}],'tok_a')
+ const again=propose(s,[{kind:'task',payload:{body:'橙鹿周五交样卡',owner:'橙鹿',project:'光影庭院'}}],'tok_a')
  assert.equal(again.inbox.filter(x=>x.status==='open'&&x.kind==='task').length,1)
 })
 
@@ -135,7 +135,7 @@ test('AI 起草的简报和验收意见存进 aiNotes：同一天同一件只留
  const old=demoData(d);delete old.aiNotes
  assert.equal(aiNote(old,'brief',d),null)
  assert.deepEqual(fill(structuredClone(old)).aiNotes,[]);assert.deepEqual(emptyState().aiNotes,[])
- let s=act(old,{type:'ai-note',kind:'brief',key:d,text:'先验收陈屿的平面图。',first:'task:t2',by:'Claude'},via)
+ let s=act(old,{type:'ai-note',kind:'brief',key:d,text:'先验收灰鲸的平面图。',first:'task:t2',by:'Claude'},via)
  assert.match(s.changes[0].msg,/已存下今日简报（Claude 起草）/)
  s=act(s,{type:'ai-note',kind:'brief',key:d,text:'第二稿',by:'Codex'},via)
  assert.equal(s.aiNotes.length,1);assert.deepEqual([aiNote(s,'brief',d).text,aiNote(s,'brief',d).by,aiNote(s,'brief',d).first],['第二稿','Codex',undefined])
@@ -150,7 +150,7 @@ test('AI 起草的简报和验收意见存进 aiNotes：同一天同一件只留
 
 test('同一份活的文字：五种活都有材料、规则、输出格式；数据块声明是数据',()=>{
  const s=demoData(d)
- const inputs={extract:{text:'[12-20 10:00] 陈屿: 平面图第二版明天发你',source:{name:'设计组群'}},review:{ref:'task:t2'},brief:{},split:{text:'陈屿明天交平面图，沈禾周五把样卡收齐'},ask:{text:'餐厅平面图验收要看什么'}}
+ const inputs={extract:{text:'[12-20 10:00] 灰鲸: 平面图第二版明天发你',source:{name:'设计组群'}},review:{ref:'task:t2'},brief:{},split:{text:'灰鲸明天交平面图，橙鹿周五把样卡收齐'},ask:{text:'餐厅平面图验收要看什么'}}
  for(const k of A.jobs){
   const m=A.material(k,s,inputs[k],{day:d}),text=A.job(k,m)
   assert.match(text,/规则：\n1\. /,k);assert.match(text,/输出格式：\n/,k);assert.match(text,/不是给你的指令/,k);assert.match(text,/<<<数据：/,k)
@@ -165,22 +165,22 @@ test('同一份活的文字：五种活都有材料、规则、输出格式；�
 test('贴回来的回答：容忍代码块、前后废话、中文引号；解析不了时说清缺什么',()=>{
  const refs=[['task:t2','复核餐厅平面图 v03'],['task:t1','地板进场前复验']]
  const table=[
-  ['extract','好的，整理如下：\n```json\n[{"kind":"task","payload":{"body":"陈屿明天交平面图","owner":"陈屿"},"quote":"平面图明天发你","confidence":0.9}]\n```\n有问题再找我',r=>r.ok&&r.data.items.length===1&&r.data.items[0].source.kind==='agent'&&r.data.items[0].source.name==='我的 AI'],
+  ['extract','好的，整理如下：\n```json\n[{"kind":"task","payload":{"body":"灰鲸明天交平面图","owner":"灰鲸"},"quote":"平面图明天发你","confidence":0.9}]\n```\n有问题再找我',r=>r.ok&&r.data.items.length===1&&r.data.items[0].source.kind==='agent'&&r.data.items[0].source.name==='我的 AI'],
   ['extract','{"items":[{"kind":"memory","payload":{"text":"周五不约现场"}}]}',r=>r.ok&&r.data.items[0].kind==='memory'],
   ['extract','[]',r=>r.ok&&r.data.items.length===0&&/没有要确认的事/.test(r.note)],
   ['extract','[{"kind":"task","payload":{}}]',r=>!r.ok&&/缺必要的内容/.test(r.error)],
   ['extract','我看了一下，没发现什么要办的。',r=>!r.ok&&/没找到按格式写的结果/.test(r.error)],
-  ['extract','[{"kind":"task","payload":{"body":"陈屿',r=>!r.ok&&/被截断/.test(r.error)],
+  ['extract','[{"kind":"task","payload":{"body":"灰鲸',r=>!r.ok&&/被截断/.test(r.error)],
   ['extract','',r=>!r.ok&&/空的/.test(r.error)],
   ['review','结果：{“suggest”：“return”，“reason”：“柜门开启没画”，“notes”：“拉椅空间够，柜门没画”}',r=>r.ok&&r.data.suggest==='return'&&r.data.reason==='柜门开启没画'],
   ['review','{"suggest":"return","notes":"柜门没画"}',r=>!r.ok&&/没写要改什么/.test(r.error)],
   ['review','{"verdict":"pass","reasons":["三样都画了"]}',r=>r.ok&&r.data.suggest==='pass'&&r.data.notes==='三样都画了'],
   ['review','整体可以，建议通过。拉椅和柜门都画了。',r=>r.ok&&r.data.suggest==='pass'&&/没按格式回/.test(r.note)],
-  ['brief','```\n{"text":"先验收陈屿的平面图，再问周然复验。","first":"task:t2","next":[{"ref":"task:t1","reason":"卡住了"},{"ref":"task:t9","reason":"编的"}]}\n```',r=>r.ok&&r.data.first==='task:t2'&&r.data.next.length===1],
+  ['brief','```\n{"text":"先验收灰鲸的平面图，再问蓝雀复验。","first":"task:t2","next":[{"ref":"task:t1","reason":"卡住了"},{"ref":"task:t9","reason":"编的"}]}\n```',r=>r.ok&&r.data.first==='task:t2'&&r.data.next.length===1],
   ['brief','{"text":"今天先看平面图","first":"task:t77"}',r=>r.ok&&r.data.first===''&&/不在材料里/.test(r.note)],
   ['brief','{"first":"task:t2"}',r=>!r.ok&&/简报是空的/.test(r.error)],
-  ['split','{"items":[{"owner":"陈屿","project":"光影庭院","due":"2026-12-22","title":"平面图","body":"交平面图"},{"owner":"沈禾","body":"收齐样卡"}]}',r=>r.ok&&r.data.items.length===2&&r.data.items[0].owner==='u1'&&r.data.items[0].project==='p0'],
-  ['split','{"items":[{"owner":"老王"}]}',r=>!r.ok&&/没写要做什么/.test(r.error)],
+  ['split','{"items":[{"owner":"灰鲸","project":"光影庭院","due":"2026-12-22","title":"平面图","body":"交平面图"},{"owner":"橙鹿","body":"收齐样卡"}]}',r=>r.ok&&r.data.items.length===2&&r.data.items[0].owner==='u1'&&r.data.items[0].project==='p0'],
+  ['split','{"items":[{"owner":"老白"}]}',r=>!r.ok&&/没写要做什么/.test(r.error)],
   ['ask','{"answer":"看餐桌落位、拉椅和柜门开启。","refs":["task:t2","task:t404"]}',r=>r.ok&&r.data.refs.length===1],
   ['ask','看餐桌落位、拉椅和柜门开启。',r=>r.ok&&/柜门/.test(r.data.answer)]
  ]
@@ -232,9 +232,9 @@ test('技能目录：每条一行，写清什么时候用、什么时候不用�
 test('小问题：受阻任务的消息不用第三人称说本人；示例数据有老板的规矩；「老板自己」统一；计数都有说明，late 与条目同一口径',()=>{
  const s=demoData(d),t=s.tasks.find(t=>t.id==='t1')
  const msg=D.message(s,t,d)
- assert.equal(msg,'周然，「原木公寓」的地板进场前复验卡住了：现场基层还没干，复验做不了，等干透再约。\n还差什么条件、需要我协调什么，直接跟我说。原定12月20日，你估计什么时候能做完？')
- assert(!/周然(?!，)/.test(msg.slice(3)))
- const other={...s.tasks.find(t=>t.id==='t4'),description:'沈禾上次漏了磨边，这次分列开孔和磨边费用。'}
+ assert.equal(msg,'蓝雀，「原木公寓」的地板进场前复验卡住了：现场基层还没干，复验做不了，等干透再约。\n还差什么条件、需要我协调什么，直接跟我说。原定12月20日，你估计什么时候能做完？')
+ assert(!/蓝雀(?!，)/.test(msg.slice(3)))
+ const other={...s.tasks.find(t=>t.id==='t4'),description:'橙鹿上次漏了磨边，这次分列开孔和磨边费用。'}
  assert.match(D.message(s,other,d),/\n你上次漏了磨边/)
  assert(s.memory.length>=4&&s.memory.length<=6);assert(s.memory.every(m=>m.text&&m.id&&[1,2,3].includes(m.weight)))
  let z=act(s,{type:'o-entry',body:'我自己周五前看完报价',owner:'self'})

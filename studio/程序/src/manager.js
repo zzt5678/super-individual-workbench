@@ -14,7 +14,7 @@ function reviewAIBlock(kind,id){
  const builtin=aiOn()&&typeof Assistant.review==='function'?b(n?'让 AI 再看一眼':'让 AI 先看一眼','oAiReview:'+id,'plain','sparkles'):''
  return note+toolsBar(packBtn('review',id),builtin)+(mode==='mine'&&typeof MyAI.pathsHTML==='function'?MyAI.pathsHTML('review',ref):'')
 }
-const packBtn=(scope,id='')=>typeof ContextPack!=='undefined'&&typeof ContextPack.build==='function'?b('复制给 AI','oPack:'+scope+':'+id,'subAction','sparkles','title="把背景整理成一段文字，贴给任何 AI 聊天"'):''
+const packBtn=(scope,id='')=>!(typeof deskUI==='function'&&deskUI())&&typeof ContextPack!=='undefined'&&typeof ContextPack.build==='function'?b('复制给 AI','oPack:'+scope+':'+id,'subAction','sparkles','title="把背景整理成一段文字，贴给任何 AI 聊天"'):''
 const actNode=act=>document.querySelector('[data-act="'+CSS.escape(act)+'"]')
 // Buttons of a viewing dialog go into the sticky bar below the content (ui-contracts §4).
 function viewActions(html){
@@ -68,7 +68,7 @@ async function nudgeOut(kind,id){
  await save({type:kind==='work'?'d-nudge':'o-nudge',id,time:clockNow()})
 }
 const needsResend=t=>t.owner!=='self'&&!t.finished&&t.logs[0]?.action==='return'&&!t.sent
-const businessPhoto=(a)=>a.cover?projectPhoto(a):space==='demo'?photo(a.art):'<span class="plainCover" aria-hidden="true">'+ic('house')+'<i>'+h(cut(a.name,8))+'</i></span>'
+const businessPhoto=(a)=>a.cover?projectPhoto(a):space==='demo'&&(typeof deskUI!=='function'||!deskUI()||/^p[0-5]$/.test(a.id))?photo(a.art):'<span class="plainCover" aria-hidden="true">'+ic('house')+'<i>'+h(cut(a.name,8))+'</i></span>'
 const otherPerson=t=>t.owner!=='self'
 const clockLabel=t=>t.appt?'约在'+realDate(t.appt):t.due?t.due<d?'逾期 '+Math.round((Date.parse(d)-Date.parse(t.due))/86400000)+' 天':realDate(t.due)+'到期':''
 const mainStatus=t=>t.finished?'已完成':t.state==='待验收'?'等你验收':t.state==='受阻'?'进度受阻':t.owner==='self'?'你来决定':t.due&&t.due<d?'进度逾期':t.state==='待接单'?(t.wait?'等对方':t.sent?'等交回':'还没发'):t.state
@@ -84,7 +84,8 @@ function ownerNav(){
  const badge=D.home(s,d).badges.dispatch
  const items=[[0,'今天','sun','nav:0'],[8,'派活','send','txQueue'],[1,'项目','folder-kanban','nav:1'],[3,'员工','users-round','nav:3'],[2,'设计库','library-big','nav:2'],[9,'技能库','sparkles','nav:9']]
  const selected=i=>view===i||i===9&&(view===5||view===10)
- return '<div class="cap"><button class="brand" data-act="nav:0">'+logo+'<span>设计所工作台</span></button><nav aria-label="主菜单">'+items.map(([i,title,icon,act])=>'<button type="button" class="navbtn '+(selected(i)?'chosen':'')+'" data-act="'+act+'" '+(selected(i)?'aria-current="page"':'')+'>'+ic(icon)+h(title)+(i===8&&badge?'<span class="count pip" aria-label="'+badge+' 条要处理">'+badge+'</span>':'')+'</button>').join('')+'</nav><div class="utils">'+ib('搜索','search','search')+b(showcase?'体验版':space==='demo'?'演示数据':'我的设计所','oSpace','spaceBtn','chevron-down')+ib('设置','oSettings','settings-2')+'</div></div>'+
+ const searchTip=typeof submitKeys==='function'?'搜索（'+submitKeys()+'K）':'搜索'
+ return '<div class="cap"><button class="brand" data-act="nav:0">'+logo+'<span>设计所工作台</span></button><nav aria-label="主菜单">'+items.map(([i,title,icon,act])=>'<button type="button" class="navbtn '+(selected(i)?'chosen':'')+'" data-act="'+act+'" '+(selected(i)?'aria-current="page"':'')+'>'+ic(icon)+h(title)+(i===8&&badge?'<span class="count pip" aria-label="'+badge+' 条要处理">'+badge+'</span>':'')+'</button>').join('')+'</nav><div class="utils">'+ib(searchTip,'search','search')+b(showcase?'体验版':space==='demo'?'示例数据':'我的设计所','oSpace','spaceBtn','chevron-down')+ib('设置','oSettings','settings-2')+'</div></div>'+
  (view===11?'':'<button type="button" class="fab" data-act="oEntry">'+ic('plus')+'交代工作</button>')
 }
 function ownerItem(t){
@@ -164,7 +165,7 @@ function ownerProjectStrip(){
 // Every number on the home page comes from Dispatch.home (UX-6, FE-3). First screen: what waits for me, who owes me.
 function ownerSummary(){
  const now=Owner.summary(s,d),hm=D.home(s,d),c=hm.counts
- if(!s.projects.length&&!D.state(s).work.some(x=>x.status!=='closed')&&!c.inbox&&!c.decide)return firstProjectScreen(now)+boardSignal()
+ if(!s.projects.length&&!D.state(s).work.some(x=>x.status!=='closed')&&!c.inbox&&!c.decide&&!(typeof deskUI==='function'&&deskUI()&&s.office?.jots?.some(x=>x.todo&&!x.closed)))return firstProjectScreen(now)+boardSignal()
  const items=hm.items,show=expandedInbox?items:items.slice(0,4)
  const date=fmt(d)+'　星期'+wday(d).slice(1)
  const pendingFollow=P.followups(s,d).filter(x=>!D.state(s).work.some(t=>t.caseId===x.id&&D.live(t)))
@@ -173,7 +174,7 @@ function ownerSummary(){
  // Same rows as the 派出去的活 panel below and get_today (Dispatch.home owed), so the numbers always agree.
  const sub=[c.avail?b('另有 '+c.avail+' 条可以派出去','txQueue:avail','subAction','layers'):'',c.waiting?b(c.waiting+' 条等交回'+(c.unsent?'（'+c.unsent+' 条还没发）':''),'oList:owed','subAction','clock-3'):''].filter(Boolean).join('')
  const fresh=homeFresh;homeFresh=false
- return '<div class="ownerWelcome"><div><div class="dateLine">'+h(date)+'</div><h1>'+title+'</h1>'+(sub?'<div class="homeSub">'+sub+'</div>':'')+'</div><div class="welcomeActions">'+packBtn('today')+b('今日简报','oBriefView','subAction','file-text')+(c.waiting||D.find(s,{},d).some(r=>r.record)?b('记交回','txImport','plain','clipboard-check'):'')+b('交代工作','oEntry','mainBtn','plus')+'</div></div>'+
+ return '<div class="ownerWelcome"><div><div class="dateLine">'+h(date)+'</div><h1>'+title+'</h1>'+(sub?'<div class="homeSub">'+sub+'</div>':'')+'</div><div class="welcomeActions">'+(typeof ProvisionUI!=='undefined'?ProvisionUI.shortcut():'')+packBtn('today')+b('今日简报','oBriefView','subAction','file-text')+(c.waiting||D.find(s,{},d).some(r=>r.record)?b('记交回','txImport','plain','clipboard-check'):'')+b('交代工作','oEntry','mainBtn','plus')+'</div></div>'+
  (typeof ManagedUI!=='undefined'?ManagedUI.line(c):'')+briefPanel()+InboxUI.card(s,c.inbox)+(typeof MyAI!=='undefined'&&typeof MyAI.homeLine==='function'?MyAI.homeLine():'')+
  '<div class="ownerBoard"><div class="focusPanel">'+justDoneStrip()+(show.length?'<div class="focusList"'+(fresh?' data-fresh':'')+'>'+show.map(homeItem).join('')+(items.length>4?b(expandedInbox?'收起':'再看 '+(items.length-4)+' 件','oMore','expandFocus','chevron-down'):'')+'</div>':
  '<div class="freeNow">'+ic('circle-check')+'<h2>等你处理的事已经看完</h2><p>交回的结果、卡住和逾期的事，会自动出现在这里。</p>'+b('查看所有工作','oList:allTasks','plain','list')+'</div>')+
@@ -183,12 +184,16 @@ function ownerSummary(){
  '</div><aside class="officeSide">'+ownerProjectStrip()+slHome()+weekLine()+recentOps(undoList(s).slice(0,4))+'</aside></div>'
 }
 function ownerSpace(){
- openBox('切换工作空间',hint(space==='demo'?'这里的人名和项目都是示例。切换后可以登记自己的项目，示例不会带过去。':'你的记录保存在这台工作站。切换空间不会删除数据。')+b(space==='demo'?'进入我的设计所':'看演示数据','swap','mainBtn','arrow-right'))
+ if(typeof deskUI==='function'&&deskUI()){
+  const demo=space==='demo'
+  return openBox('切换工作台',hint(demo?'示例里的人名和项目是虚构的。修改示例不会改动你的业务记录。':'示例参考提供一套填好的项目和任务，可以直接练习。')+b(demo?'回到我的工作台':'打开示例参考','swap','mainBtn','arrow-right'))
+ }
+ openBox('示例数据和我的记录',hint(space==='demo'?'现在看的是示例数据，人名和项目都是虚构的。你自己的记录在「我的设计所」，两边互不影响。':'现在看的是你自己的记录。示例数据单独存放，看完不会影响这里。')+b(space==='demo'?'进入我的设计所':'看示例数据','swap','mainBtn','arrow-right'))
 }
 function ownerSettings(){
- openBox('设置与工具',row('当前空间',space==='demo'?'演示数据 · 和自己的记录分开保存':'我的设计所 · '+s.projects.length+' 个项目')+
- b(space==='demo'?'进入我的设计所':'查看演示数据','swap','hit','folder-open')+
- b('备份与接入说明','settings','hit','hard-drive')+b('导出文字台账','export','hit','download')+
+ openBox('设置与工具',row('现在看的是',space==='demo'?'示例数据 · 和自己的记录分开保存':'我的设计所 · '+s.projects.length+' 个项目')+
+ b(space==='demo'?'进入我的设计所':'看示例数据','swap','hit','folder-open')+
+ b('备份与接入说明','settings','hit','hard-drive')+b('导出这份记录','export','hit','download')+
  '<details class="professional"><summary>专业工具</summary>'+hint('给负责维护流程的人使用。日常派工与验收不需要在这里配置。')+
  b('管理专业方法与版本','skTab:0','hit','layers')+b('核实案例与反馈','skTab:1','hit','clipboard-check')+b('查看模型调用','skTab:2','hit','history')+
  b('评测与复盘配置','skTab:3','hit','settings-2')+b('详细日程与派工','oLegacy','hit','calendar-days')+b('从群名单文件导入同事','import','hit','users-round')+'</details>')
@@ -206,23 +211,26 @@ function ownerList(kind){
 // One box for everything: a work instruction, a question, a pasted chat log (SPEC 3.7). Rules decide, the boss sees it first.
 function captureOne(pid='',person='',memoId='',text=''){
  const memo=memoId?byId(ownerStore().jots,memoId):null
- entryDraft={project:pid||memo?.project||'',owner:person,jot:memoId,locks:new Set(),hints:[],dropped:new Set(),extraKey:'',aiOwner:'',aiRoute:''}
+ entryDraft={project:pid||memo?.project||'',owner:person,jot:memoId,locks:new Set(),hints:[],dropped:new Set(),extraKey:'',aiOwner:'',aiRoute:'',manualPicks:false}
  const label=person?'交给'+u(person).name:pid?'给'+p(pid).name+'记一件事':memo?'转成任务':'交代工作或随手记'
+ const showPicks=!!(memo||pid||person||text)
  openBox(label,'<div class="simple-entry">'+area('要做什么','body',memo?.body||text||'',1200)+
  '<p id="entryEcho" class="entryEcho" hidden></p><p id="entryIssue" class="entryIssue" role="status" hidden></p><div id="entryExtra"></div>'+
- '<div id="entryPicks" '+(memo||pid||person||text?'':'hidden')+'>'+
+ '<div id="entryPicks" '+(showPicks?'':'hidden')+'>'+
  duo(select('项目','project',[['','不挂项目'],...listP(true)],entryDraft.project),select('交给谁','owner',[['','只记下来'],['self','我自己'],...ownerPeople().map(x=>[x.id,x.name+(x.role&&x.role!=='未设岗位'?' · '+x.role:'')])],person))+
  '<div id="entryDate" hidden>'+field('截止日（可留空）','due','','date',10,false)+'</div></div>'+
+ '<div id="entryPickOpen" '+(showPicks?'hidden':'')+'>'+b('先选项目或负责人','oEntryPicks','link','sliders-horizontal')+'</div>'+
  '<p id="entryHint" class="hint">写出人名、项目和日期，会自动帮你填好。也可以只记一句话、问一句，或贴一段聊天记录。</p>'+
  (splitDraft&&splitDraft.editing!=null?toolsBar(b('回到拆开的列表','oSplitView','link','list')):'')+'</div>','oEntry','记下来')
  const el=$('form').elements.body
- el.placeholder=space==='demo'?'例如，陈屿明天把光影庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
+ el.placeholder=space==='demo'?'例如，灰鲸明天把光影庭院的餐厅图给我':'写下安排，或粘贴一句工作消息'
  refreshEntry();el.focus({preventScroll:true})
 }
 // The extra row under the box. Rules decide where the text goes (a chat log, a question, several pieces of work);
 // the AI can be asked to judge again. Nothing here saves anything: every route shows the result first.
 function entryExtras(body,parsed,owner,project){
  const kind=entryKind(body),parts=[]
+ if(typeof AgentUI!=='undefined'&&AgentUI.seat()&&kind!=='chat'&&body.length<=300&&/(?:查找|检索|搜索|找|查|核对|检查|搜).*(?:图号|图纸|表格|清单|CSV|PDF|[A-Z]{1,6}-\d{2,})|(?:CSV|PDF|图纸|图号|任务清单).*(?:查|找|搜|核对|哪一页)/i.test(body))parts.push('<div class="entryRoute">'+ic('sparkles')+'<span>可以在本机检索图纸或检查清单。</span>'+b('交给本机助手','oRunLocal','plain','arrow-right')+'</div>')
  if(entryDraft.aiRoute==='ask'&&kind!=='ask')parts.push('<div class="entryRoute">'+ic('sparkles')+'<span>AI 觉得这是在问问题。</span>'+b('问一句','oAsk','plain','arrow-right')+'</div>')
  if((kind==='chat'||entryDraft.aiRoute==='chat')&&typeof ChatImport!=='undefined'&&typeof ChatImport.open==='function')parts.push('<div class="entryRoute">'+ic('clipboard-list')+'<span>看起来是一段聊天记录，要从里面找出待办吗？</span>'+b('找出待办','oChat','plain','arrow-right')+'</div>')
  if(kind==='ask')parts.push('<div class="entryRoute">'+ic('info')+'<span>这像是一个问题。'+(aiOn()?'':'没接 AI 时会把相关记录列出来。')+'</span>'+b('问一句','oAsk','plain','arrow-right')+'</div>')
@@ -269,7 +277,8 @@ function refreshEntry(){
  if(!entryDraft.locks.has('owner'))owner.value=entryDraft.owner||parsed.owner
  if(!entryDraft.locks.has('due'))due.value=parsed.due
  for(const field of [pj,owner,due])if(field){el.studioFields?.update(field);el.studioFields?.entry(field)?.syncDate?.()}
- $('entryPicks').hidden=!body.value&&!entryDraft.project&&!entryDraft.owner&&!entryDraft.jot
+ const hidePicks=!entryDraft.manualPicks&&!body.value&&!entryDraft.project&&!entryDraft.owner&&!entryDraft.jot
+ $('entryPicks').hidden=hidePicks;if($('entryPickOpen'))$('entryPickOpen').hidden=!hidePicks
  $('entryDate').hidden=!owner.value
  const btn=el.querySelector('[type=submit]'),unbound=owner.value&&owner.value!=='self'&&!pj.value
  btn.textContent=!owner.value?'记下来':owner.value==='self'?'加入我的待办':'记下并生成派活消息'
@@ -353,7 +362,8 @@ async function processDecision(type,id,body='',blocked=false,extra={}){
  ownerNotice(note,'撤回',()=>undoKey(first.id),'oUndoKey:'+first.id)
 }
 function newSimpleProject(){
- openBox('新建项目',field('项目名称','name','','text',65)+formFold('补充客户要求（选填）',area('客户希望怎么做','brief','',1200,false),'notebook-pen'),'oProject','创建项目')
+ const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
+ openBox('新建'+term,field(term+'名称','name','','text',65)+formFold('补充客户要求（选填）',area('客户希望怎么做','brief','',1200,false),'notebook-pen'),'oProject','创建'+term)
  $('form').elements.name.focus({preventScroll:true})
 }
 function plainLesson(t){
@@ -369,15 +379,17 @@ function dayBrief(){
 function ownerProjectPage(){
  const a=p(project),done=!!a.closed,all=D.ledger(s).tasks.filter(x=>x.project===a.id),pending=all.filter(x=>!x.finished),finished=all.filter(x=>x.finished)
  const mine=s.assets.filter(x=>x.project===a.id),linked=a.refs.map(id=>byId(s.assets,id)),jobs=s.jobs.filter(x=>x.project===a.id),notes=s.notes.filter(x=>x.project===a.id)
- const top='<div class="crumb">'+b('全部项目','nav:1','link','arrow-left')+b('项目设置','oProjectOptions:'+a.id,'subAction','settings-2')+'</div>'+
+ const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
+ const general=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.library==='资料库'
+ const top='<div class="crumb">'+b('全部'+term,'nav:1','link','arrow-left')+b(term+'设置','oProjectOptions:'+a.id,'subAction','settings-2')+'</div>'+
  '<div class="projectHero ownerDetail">'+businessPhoto(a)+'<div><div class="meta">'+h([done?'已交付':a.phase,a.type==='其他'?'':a.type,a.size?a.size+' ㎡':''].filter(Boolean).join(' · '))+'</div><h1>'+h(a.name)+'</h1>'+
  (a.brief||a.summary?'<p>'+h(cut(done?a.summary||a.brief:a.brief,130))+'</p>':'')+
- toolsBar(done?b('挑选本案资料','reuse:'+a.id,'mainBtn','layers'):b('交代工作','oEntry:'+a.id,'mainBtn','plus')+b('准备设计任务','oDesign:'+a.id,'plain','sparkles'),packBtn('project',a.id))+'</div></div>'
- const tabs=pills([done?'交付回顾':'项目进展',['图纸与资料',mine.length+linked.length],'经验'],detailTab,'detailTab')
- const info=bar('关于这个项目')+
+ toolsBar(done?b('挑选本案资料','reuse:'+a.id,'mainBtn','layers'):b('交代工作','oEntry:'+a.id,'mainBtn','plus')+(general?b('让助手跟进','day:project:'+a.id,'plain','sparkles'):b('准备设计任务','oDesign:'+a.id,'plain','sparkles')),general?'':packBtn('project',a.id))+'</div></div>'
+ const tabs=pills([done?'交付回顾':term+'进展',[general?'资料':'图纸与资料',mine.length+linked.length],'经验'],detailTab,'detailTab')
+ const info=bar('关于这个'+term)+
   row('负责人',u(a.owner).name)+(a.next&&!done?row('下一步',a.next):'')+(a.style?row('设计风格',a.style):'')+(a.palette?row('材料与光线',a.palette):'')+
   (a.brief?row('项目要求',a.brief):'')+(a.closed?row('交付日期',a.closed):'')+(a.summary?row('交付回顾',a.summary):'')+
-  (!done?b('补充项目信息','editProject:'+a.id,'link','pencil'):'')
+  (!done?b('补充'+term+'信息','editProject:'+a.id,'link','pencil'):'')
  const docs=bar('项目资料',b('添加资料','assetNew:'+a.id,'link','plus'))+assetGrid(mine)+
   (linked.length?bar('从旧项目选入的参考')+assetGrid(linked,a.id):'')+(done?'':toolsBar(b('从其他项目挑选','pick:'+a.id,'plain','layers'))+recommendations(a.id))
  const memo=notes.length?bar('项目动态')+notes.slice(0,8).map(n=>row(fmt(n.created)+' · '+n.source,n.body)).join('')+(notes.length>8?b('查看全部记录','oFullProject:'+a.id,'link','history'):''):''
@@ -665,8 +677,10 @@ async function managerAction(kind,a,z){
   case 'oAssign':return assignForm(a)
   case 'oScope':await save({type:'asset-scope',id:a,rights:z});return assetInfo(a)
   case 'oMates':return matesForm()
+  case 'oEntryPicks':if(entryDraft){entryDraft.manualPicks=true;refreshEntry()}return
   case 'oOrgEdit':{const m=u(a);return openBox(m.name+' · 组和上级',orgForm(a),'oOrgSave:'+a,'保存')}
-  case 'oAliasEdit':{const m=u(a);return openBox('平时怎么叫'+m.name,hint('写下大家平时叫他的说法，比如「小周」「然哥」。一句话交代工作时就能认出来。')+field('新的称呼（多个用逗号隔开）','aliases','','text',120),'oAliasSave:'+a,'记下')}
+  case 'oAliasEdit':return aliasForm(a)
+  case 'oAliasDel':await save({type:'alias',id:a,remove:[decodeURIComponent(z||'')]});return aliasForm(a)
   case 'oPack':{
    const text=ContextPack.build(s,d,{scope:a,id:z||undefined})
    ensure(text,'暂时没有可以整理的内容')
@@ -676,6 +690,11 @@ async function managerAction(kind,a,z){
   case 'oAiParse':return aiParseEntry()
   case 'oMyParse':{const said=entryText();ensure(said.trim(),'先写下要交代的事');return MyAI.parse(said,r=>useParse(said,r))}
   case 'oMyAsk':{const said=entryText();ensure(said.trim(),'先写下要问的事');return MyAI.ask(said)}
+  case 'oRunLocal':{
+   const text=entryText().trim(),pid=$('form')?.elements?.project?.value||entryDraft.project||''
+   if(text&&typeof AgentUI!=='undefined'&&AgentUI.seat()){closeDialog();AgentUI.open(text,pid)}
+   return
+  }
   case 'oAsk':{
    // The answer shows under the box; it is a draft and changes nothing. Without the AI, the records answer.
    let into=$('entryAnswer')
@@ -754,10 +773,17 @@ async function managerAction(kind,a,z){
   default:throw Error('请刷新后再试')
  }
 }
+function aliasForm(id){
+ const m=u(id),own=Array.isArray(m.aliases)?m.aliases:[],auto=Owner.callNames(m).derived.slice(0,6)
+ const chips=own.length?'<div class="aliasChips" role="list" aria-label="已记下的称呼">'+own.map(n=>'<span class="aliasChip" role="listitem"><span>'+h(n)+'</span>'+b('去掉','oAliasDel:'+id+':'+encodeURIComponent(n),'','x','aria-label="去掉称呼 '+h(n)+'"')+'</span>').join('')+'</div>':''
+ openBox('平时怎么叫'+m.name,hint('写下大家平时叫他的说法，比如「小蓝」「雀哥」。一句话交代工作和整理聊天时就能认出来。')+chips+
+  field(own.length?'再加称呼（多个用逗号或顿号隔开）':'新的称呼（多个用逗号或顿号隔开）','aliases','','text',120,!own.length)+
+  (auto.length?hint('不用单独记也会自动认出：'+auto.join('、')+'。'):''),'oAliasSave:'+id,'记下')
+}
 // Paste a list of names, no file format needed (BOSS-15, UX-17).
 function matesForm(){
- openBox('加同事',area('同事的名字','names','',3000)+hint('一行一个，或者用逗号、顿号隔开。可以带岗位，比如「林知夏 主案」。从微信群成员列表里复制过来也行。')+'<p id="matesCount" class="hint" role="status"></p>','oMates','添加')
- $('form').elements.names.placeholder='林知夏 主案\n周然、陈屿、沈禾'
+ openBox('加同事',area('同事的名字','names','',3000)+hint('一行一个，或者用逗号、顿号隔开。可以带岗位，比如「青松鼠 主案」。从微信群成员列表里复制过来也行。')+'<p id="matesCount" class="hint" role="status"></p>','oMates','添加')
+ $('form').elements.names.placeholder='青松鼠 主案\n蓝雀、灰鲸、橙鹿'
  $('form').elements.names.focus({preventScroll:true})
 }
 function matesPlan(text){
@@ -809,7 +835,12 @@ async function managerSubmit(key,a,v){
    const p=u(a),lead=v.lead==='self'||s.people.some(x=>x.id===v.lead&&x.id!==a)?v.lead:''
    return save({type:'staff',id:a,name:p.name,role:p.role||'未设岗位',team:String(v.team||'').trim().slice(0,30),lead})
   }
-  case 'oAliasSave':return save({type:'alias',id:a,add:String(v.aliases||'').split(/[,，、\s]+/).map(x=>x.trim()).filter(Boolean)})
+  case 'oAliasSave':{
+   const add=String(v.aliases||'').split(/[,，、\s]+/).map(x=>x.trim()).filter(Boolean)
+   if(!add.length&&Array.isArray(u(a).aliases)&&u(a).aliases.length){closeDialog();return}
+   ensure(add.length,'请写下至少一个称呼')
+   return save({type:'alias',id:a,add})
+  }
   case 'oEntry':{
    const parsed=Owner.infer(s,v.body,d),current=v.owner&&v.owner!=='self'?hintsFor(v.body,v.project||''):[]
    const hints=current.filter(x=>entryDraft.hints.some(c=>c.id===x.id))
@@ -857,7 +888,12 @@ function proofViewer(id){
  if(t.state==='待验收')viewActions(b('退回修改','oReturn:'+id,'plain')+b('验收通过','oAccept:'+id,'mainBtn','check'))
 }
 function firstProjectScreen(data){
- return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，光影庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先加同事',ownerPeople().length?'txNew':'oMates','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div>'+(typeof MyAI!=='undefined'&&typeof MyAI.homeLine==='function'?MyAI.homeLine():'')+'</div><div class="quietScene">'+slHome()+(space==='demo'?photo(1):'')+'</div></div>'
+ if(typeof deskUI==='function'&&deskUI()){
+  const term=globalThis.deskPrefs?.project||'项目'
+  const example=term==='订单'?'例如，周五客户补货':term==='工单'?'例如，周一到店检查':'例如，新店开业'
+  return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>先记一件事</h1><form id="startStudio"><label>'+term+'名称<input name="name" required maxlength="65" placeholder="'+example+'" autocomplete="off"></label><button type="submit" class="mainBtn">创建'+term+ic('arrow-right')+'</button></form><div class="tools">'+b('加同事','oMates','link','users-round')+b('记待办','oEntry','link','notebook-pen')+'<a class="plain" href="/assistant">直接和助手说</a></div></div></div>'
+ }
+ return '<div class="startOwner"><div><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>手上在做哪个项目？</h1><p>记下项目名，就能跟进谁在做、交了哪一稿。日常事务也可以直接派给员工。</p><form id="startStudio"><label>项目名称<input name="name" required maxlength="65" placeholder="比如，光影庭院" autocomplete="off"></label><button type="submit" class="mainBtn">创建项目'+ic('arrow-right')+'</button></form><div class="tools">'+b(ownerPeople().length?'直接派活':'先加同事',ownerPeople().length?'txNew':'oMates','link','users-round')+b('先记一句话','oEntry','link','notebook-pen')+(typeof ProvisionUI!=='undefined'?ProvisionUI.shortcut():'')+(data.jots.length?b('随手记 · '+data.jots.length,'oList:jots','link','history'):'')+'</div>'+(typeof MyAI!=='undefined'&&typeof MyAI.homeLine==='function'?MyAI.homeLine():'')+'</div><div class="quietScene">'+slHome()+(space==='demo'?photo(1):'')+'</div></div>'
 }
 document.addEventListener('submit',async event=>{
  if(event.target.id!=='startStudio')return
@@ -866,16 +902,17 @@ document.addEventListener('submit',async event=>{
  try{await managerSubmit('oProject','',Object.fromEntries(new FormData(event.target)))}catch(err){showError(err)}
 })
 function simpleAsset(pid=''){
+ const general=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.library==='资料库'
  const target=pid||s.projects[0]?.id
  if(!target)return newSimpleProject()
  const details=field('资料名称（默认用文件名）','title','','text',100,false)+
  duo(select('分类','kind',[['','按文件识别'],...kinds]),field('空间（选填）','room','','text',60,false))+
  area('使用限制（选填）','avoid','',500,false)+hint('客户原件或有授权限制的，请把复用范围改成「'+scopeLabels['禁止复用']+'」。')
- openBox('添加设计资料',select('存入项目','project',listP(),target)+
- '<label class="upload">图纸、图片或模型<input type="file" name="binary" accept="'+fileTypes+'"></label>'+
- area('设计做法或备注','body','',1600,false)+
+ openBox(general?'添加资料':'添加设计资料',select(general?'存入'+globalThis.deskPrefs.project:'存入项目','project',listP(),target)+
+ '<label class="upload">'+(general?'选择文件':'图纸、图片或模型')+'<input type="file" name="binary" accept="'+fileTypes+'"></label>'+
+ area(general?'内容或备注':'设计做法或备注','body','',1600,false)+
  select('复用范围','rights',modes.map(m=>[m,scopeLabels[m]]),'内部复用')+
- hint('文件或文字填一项就能保存。默认所内可复用，以后在资料里随时能改。')+
+ hint(general?'文件或文字填一项即可，默认可在团队内复用。':'文件或文字填一项就能保存。默认所内可复用，以后在资料里随时能改。')+
  formFold('名称、分类和使用限制',details,'layers')+
  b('登记文件路径或详细参数','oFullAsset:'+pid,'link','settings-2'),'oAsset','保存资料')
 }

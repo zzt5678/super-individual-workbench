@@ -52,7 +52,7 @@ test('定期检查一天一组、同材料不重复，模型只能提出候选�
  let n=0
  const s=authorizeBatch(),snapshot=structuredClone(s.practice.skills)
  const e=isolated(t,s,async(m,p)=>{
-  n++;assert.equal(m.id,'A');assert.match(p,/E2/);assert.doesNotMatch(p,/林知夏|case-a|P-Secret/)
+  n++;assert.equal(m.id,'A');assert.match(p,/E2/);assert.doesNotMatch(p,/青松鼠|case-a|P-Secret/)
   return JSON.stringify({...draft,reason:'E1 E2',status:'试用',publish:true})
  },optIn)
  assert.equal(await e.due(day,21),true)
@@ -154,7 +154,7 @@ test('临时工作站全程，预览一致、请求留痕、对照生成、人�
   const r=s.jobs[0].runs[0]
   assert.equal(r.model,key);assert.equal(r.kind,'provider')
   assert.equal(requests.at(-1).prompt,r.prompt);assert.equal(r.skill,'dining_1')
-  assert.match(r.prompt,/580 mm/);assert.doesNotMatch(r.prompt,/复尺单|林知夏/)
+  assert.match(r.prompt,/580 mm/);assert.doesNotMatch(r.prompt,/复尺单|青松鼠/)
   assert.deepEqual(P.impact(s,r.skill),{receipts:1,reviewed:0,used:0,outcome:0,none:0,flagged:0})
   for(const rating of ['有效','无增益']){
    await cmd({...feedback,job:j.id,run:r.id,rating})

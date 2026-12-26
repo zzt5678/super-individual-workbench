@@ -2,18 +2,28 @@
 // Buttons inside a section use data-act="set:<id>:<action>[:arg]"; onAct receives "<action>[:arg]" and the button.
 // Other packages fill 'ai' (AI：不用 / 我的 AI / 内置 AI) and 'connect' (连接我的 AI); until they do, those places show a short note.
 // This file sits before the other screens in build.mjs, so a top-level Settings.register(...) anywhere works.
+function deskUI(){return typeof document!=='undefined'&&typeof document.querySelector==='function'&&!!document.querySelector('meta[name="studio-conversation"]')&&typeof space!=='undefined'&&['demo','private'].includes(space)}
 const Settings=(()=>{
  const list=new Map(),loaded=new Set()
- let live=false
+ let live=false,activeId='',navTick=0
  const ctx=()=>({space,served,showcase,localSeat,offline:!served&&!showcase,state:s,day:d})
+ function syncNav(id){
+  if(!id)return
+  activeId=id
+  document.querySelectorAll('.setNav [data-act^="setGo:"]').forEach(n=>{
+   if(n.dataset.act==='setGo:'+id)n.setAttribute('aria-current','true');else n.removeAttribute('aria-current')
+  })
+ }
  function register(sec){
   ensure(sec&&/^[a-z][a-z0-9-]{0,30}$/.test(sec.id||'')&&typeof sec.render==='function','设置分区的格式不对')
   list.set(sec.id,{order:100,title:sec.id,...sec})
   loaded.delete(sec.id)
   if(live&&view===11&&s){if(sec.load)load(sec.id);draw()}
  }
- const sections=()=>[...list.values()].sort((a,b)=>a.order-b.order)
+ const sections=()=>[...list.values()].filter(x=>!deskUI()||['brand','data','phone','log','import'].includes(x.id)).sort((a,b)=>a.order-b.order)
+ const isolated=id=>deskUI()&&space==='demo'&&id!=='brand'
  function load(id){
+  if(isolated(id)||deskUI()&&!sections().some(x=>x.id===id))return
   const sec=list.get(id)
   if(!sec?.load||loaded.has(id))return
   loaded.add(id)
@@ -24,23 +34,33 @@ const Settings=(()=>{
   if(id)loaded.add(id)
   draw()
  }
- function enter(){live=true;loaded.clear();for(const sec of sections())load(sec.id)}
+ function enter(){live=true;loaded.clear();const all=sections();if(!activeId||!all.some(x=>x.id===activeId))activeId=all[0]?.id||'';if(deskUI())load(activeId);else for(const sec of all)load(sec.id)}
  function reload(id){loaded.delete(id);load(id)}
  function body(sec){
+  if(isolated(sec.id))return '<p class="setInfo">当前是示例数据。设备连接、真实资料和备份只在我的工作台操作。</p>'+b('切回我的工作台','swap','mainBtn','arrow-right')
   try{return sec.render(s,ctx())||''}catch(e){console.error(e);return hint('这一部分暂时打不开：'+errorText(e))}
  }
  function page(){
-  const all=sections()
+  const compact=deskUI()
+  if(compact&&!activeId)activeId=new URLSearchParams(location.search).get('panel')||'brand'
+  const all=sections(),cur=activeId&&all.some(x=>x.id===activeId)?activeId:all[0]?.id||''
+  if(compact){
+   const main=['brand','data','phone'],label=sec=>sec.id==='brand'?'名称与外观':sec.title
+   const nav=sec=>b(label(sec),'setGo:'+sec.id,'','',sec.id===cur?'aria-current="true"':'')
+   const links=all.filter(sec=>main.includes(sec.id)).map(nav).join('')
+   const more='<details'+(main.includes(cur)?'':' open')+'><summary>更多设置</summary>'+all.filter(sec=>!main.includes(sec.id)).map(nav).join('')+'</details>'
+   return '<div class="deskBack">'+b('工作台设置','day:settings','link','settings-2')+'</div><div class="settings"><nav class="setNav" aria-label="手动设置">'+links+more+'</nav><div class="setBody"><section class="setSection" id="set-'+h(cur)+'"><h2>'+h(label(list.get(cur)))+'</h2>'+body(list.get(cur))+'</section></div></div>'
+  }
   return head('设置','',space==='demo'?'现在看的是示例数据。所名和外观对两边都生效。':'所里的名字、数据安全和手机连接都在这里。')+
-  '<div class="settings"><nav class="setNav" aria-label="设置分区">'+all.map(sec=>b(sec.title,'setGo:'+sec.id)).join('')+'</nav><div class="setBody">'+
+  '<div class="settings"><nav class="setNav" aria-label="设置分区">'+all.map(sec=>b(sec.title,'setGo:'+sec.id,'','',sec.id===cur?'aria-current="true"':'')).join('')+'</nav><div class="setBody">'+
   all.map(sec=>'<section class="setSection'+(sec.danger?' danger':'')+'" id="set-'+h(sec.id)+'" aria-labelledby="set-'+h(sec.id)+'-h"><h2 id="set-'+h(sec.id)+'-h">'+h(sec.title)+'</h2>'+body(sec)+'</section>').join('')+'</div></div>'
  }
  async function act(raw,el){
   const [kind,id,...rest]=raw.split(':')
   if(kind==='setGo'){
+   if(deskUI()&&list.has(id)){activeId=id;load(id);draw();window.scrollTo(0,0);return}
    const target=document.getElementById('set-'+id)
-   document.querySelectorAll('.setNav [aria-current]').forEach(n=>n.removeAttribute('aria-current'))
-   el?.setAttribute('aria-current','true')
+   syncNav(id)
    target?.scrollIntoView({block:'start',behavior:motionOK()?'smooth':'instant'})
    return
   }
@@ -50,12 +70,28 @@ const Settings=(()=>{
  }
  // Opens the settings page at one section (used by other parts, e.g. Assistant.openSettings → 'ai').
  function open(id){
+  if(deskUI()&&!sections().some(x=>x.id===id))id='brand'
+  activeId=id
   navigate('settings')
-  const go=()=>document.getElementById('set-'+id)?.scrollIntoView({block:'start'})
+  if(deskUI()){load(id);draw()}
+  syncNav(id)
+  const go=()=>{syncNav(id);document.getElementById('set-'+id)?.scrollIntoView({block:'start'})}
   requestAnimationFrame(go)
   // Sections above load their data after the page is drawn and grow: look for the section again once they have.
   setTimeout(go,500)
  }
+ if(typeof window!=='undefined')window.addEventListener('scroll',()=>{
+  if(!live||view!==11||navTick||deskUI())return
+  navTick=requestAnimationFrame(()=>{
+   navTick=0;if(view!==11)return
+   const secs=[...document.querySelectorAll('.setBody .setSection[id^="set-"]')]
+   if(!secs.length)return
+   let pick=secs[0]
+   for(const el of secs)if(el.getBoundingClientRect().top<=136)pick=el
+   const id=pick.id.slice(4)
+   if(id&&id!==activeId)syncNav(id)
+  })
+ },{passive:true})
  return {register,refresh,reload,enter,page,act,open,sections,get:id=>list.get(id)}
 })()
 const setData={}
@@ -77,8 +113,9 @@ const accentPresets=['#9c5b3c','#3a6ea5','#2f6f5e','#6b4f8a','#7a5c2e','#b04a5a'
 Settings.register({id:'brand',title:'所名与外观',order:10,
  render(){
   const name=brand.name,accent=brand.accent||getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#9c5b3c'
-  return '<p>页面左上角会显示你自己的所名和标志。</p>'+
-  setRow('所名','最多 40 个字，比如「青禾设计」。','<input id="setFirm" type="text" maxlength="40" autocomplete="organization" enterkeyhint="done" value="'+h(name)+'" placeholder="设计所工作台" aria-label="所名">')+
+  const compact=deskUI(),title=compact?'名称':'所名'
+  return (compact?'':'<p>页面左上角会显示你自己的所名和标志。</p>')+
+  setRow(title,compact?'':'最多 40 个字，比如「青禾设计」。','<input id="setFirm" type="text" maxlength="40" autocomplete="organization" enterkeyhint="done" value="'+h(name)+'" placeholder="'+(compact?'工作台':'设计所工作台')+'" aria-label="'+title+'">')+
   setRow('标志','PNG、JPG、WebP 或 SVG，300 KB 以内。方形效果最好。','<span class="setLogo">'+firmMark()+'</span>'+setFile('.png,.jpg,.jpeg,.webp,.svg','setLogoFile')+(brand.logo?b('不用标志','set:brand:logoClear','link'):''))+
   setRow('主色','按钮和重点文字的颜色。太浅的颜色会让文字看不清，这种颜色不会被采用。','<span class="setSwatches">'+accentPresets.map(c=>'<button type="button" class="swatch" data-act="set:brand:pick:'+c.slice(1)+'" style="background:'+c+'" aria-label="用这个颜色 '+c+'" aria-pressed="'+(c===accent)+'"></button>').join('')+'<input id="setAccent" type="color" value="'+h(/^#[0-9a-f]{6}$/i.test(accent)?accent:'#9c5b3c')+'" aria-label="自选颜色"></span><p class="setInfo" id="setAccentNote" aria-live="polite"></p>')+
   '<div class="setActions">'+b('恢复默认','set:brand:reset','link')+b('保存','set:brand:save','mainBtn','check')+'</div>'
@@ -255,7 +292,7 @@ Settings.register({id:'advanced',title:'高级',order:70,
  async load(c){if(c.served&&c.localSeat)setData.advanced={status:await api('ops/status'),error:''}},
  render(st,c){
   const v=setData.advanced?.status
-  const info=c.showcase?setRow('版本','互动演示版'):c.offline?setRow('版本','单文件版 · 数据在浏览器的 localStorage 里'):v?setRow('版本',[v.version&&'v'+v.version,v.mode].filter(Boolean).join(' · '))+setRow('数据位置',v.dataDir||''):c.localSeat?(setFailed('advanced')||setNote('正在读取…')):setRow('版本','所内服务器版')
+  const info=c.showcase?setRow('版本','互动演示版'):c.offline?setRow('版本','单文件版 · 记录保存在这个浏览器里'):v?setRow('版本',[v.version&&'v'+v.version,v.mode].filter(Boolean).join(' · '))+setRow('数据位置',v.dataDir||''):c.localSeat?(setFailed('advanced')||setNote('正在读取…')):setRow('版本','所内服务器版')
   const tools='<details class="setTools"><summary>专业工具</summary><div class="setToolList">'+b('管理专业方法与版本','skTab:0','hit','layers')+b('核实案例与反馈','skTab:1','hit','clipboard-check')+b('查看模型调用','skTab:2','hit','history')+b('评测与复盘配置','skTab:3','hit','settings-2')+b('详细日程与派工','oLegacy','hit','calendar-days')+'</div></details>'
   return '<p>给维护人看的信息。遇到问题时，可以把诊断包发给维护人。</p>'+info+
   (c.served&&c.localSeat?setRow('诊断包','包含版本、运行记录和数据计数，不含项目内容、密钥和聊天原文。',b('导出诊断包','set:advanced:diag','plain','download')):'')+

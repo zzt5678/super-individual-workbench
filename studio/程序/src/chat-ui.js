@@ -120,7 +120,7 @@ const ChatImport=(()=>{
    '<button type="button" data-ci="mode:chat" aria-pressed="'+chat+'">聊天记录</button><button type="button" data-ci="mode:data" aria-pressed="'+!chat+'">往年资料</button></div>'+
    (chat?p_('单聊、群聊都可以。粘贴一段，或选导出的文件（.txt .csv .html .json）。'):p_('从表格里整块复制（带表头），或选 .csv 文件：项目清单、同事名单、客户、供应商、材料价格、经验做法都认。往年总结、制度、流程这类文字也可以直接粘贴。'))+
    (big?'<div class="setRow"><div><b>已读取「'+esc(W.fileName||'粘贴的内容')+'」</b><small>'+W.text.length+' 字，内容太长就不在这里显示了</small></div><div class="setCtl">'+btn('换一份','clear','ghostBtn')+'</div></div>'
-    :'<label>'+(chat?'把聊天记录粘贴到这里':'把表格或文字粘贴到这里')+'<textarea id="ciText" rows="9" maxlength="'+BIG+'" placeholder="'+esc(chat?'比如：\n沈禾 2026/12/18 9:15\n好的，我周四上午发你':'比如从表格复制：\n项目名称\t客户\t面积\n借景小院\t何先生\t320')+'">'+esc(W.text)+'</textarea></label>')+
+    :'<label>'+(chat?'把聊天记录粘贴到这里':'把表格或文字粘贴到这里')+'<textarea id="ciText" rows="9" maxlength="'+BIG+'" placeholder="'+esc(chat?'比如：\n橙鹿 2026/12/18 9:15\n好的，我周四上午发你':'比如从表格复制：\n项目名称\t客户\t面积\n借景小院\t丙先生\t320')+'">'+esc(W.text)+'</textarea></label>')+
    '<div class="tools"><label class="softBtn setFile"><span>选择文件</span><input type="file" id="ciFile" accept=".txt,.csv,.tsv,.md,.html,.htm,.json,.jsonl,.ndjson,.log,text/plain,text/csv,text/html,application/json" data-max-each="31457280" data-max-label="最多 30 MB" hidden></label>'+
    (chat?btn('用示例群聊试一下','sample','ghostBtn'):'')+(typeof pasteText==='function'?btn('从剪贴板粘贴','readClipboard','ghostBtn'):'')+'</div>'+
    (chat?'':p_('Excel、Word、PDF 文件不直接读：表格请另存为 CSV 或直接复制粘贴，文档请复制文字粘贴进来。'))+

@@ -157,11 +157,11 @@ async function readStream(kind,r){
  return {text,finish,model,usage}
 }
 // One HTTP call with timeout, a single retry for "busy" and server errors, and classified failures.
-async function http(m,input,{key='',fetch:f=fetch,retryDelay=1500}={}){
+async function http(m,input,{key='',fetch:f=fetch,retryDelay=1500,retryOnce=true,signal}={}){
  const req=request(m,input,key),timeout=Math.max(5,Math.min(1800,Number(m.timeoutSec)||120))*1000
  for(let attempt=0;;attempt++){
   let r
-  try{r=await f(req.url,{method:'POST',headers:req.headers,redirect:'error',signal:AbortSignal.timeout(timeout),body:JSON.stringify(req.body)})}
+  try{r=await f(req.url,{method:'POST',headers:req.headers,redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout),body:JSON.stringify(req.body)})}
   catch(e){
    if(e?.name==='TimeoutError'||e?.name==='AbortError')throw aiError('timeout')
    throw aiError('network',e?.cause?.code||'')
@@ -170,7 +170,7 @@ async function http(m,input,{key='',fetch:f=fetch,retryDelay=1500}={}){
   try{
    if(!r.ok){
     const err=classify(r.status,await readCapped(r).catch(()=>''))
-    if(attempt===0&&['busy','server'].includes(err.code))retry=true
+    if(retryOnce&&attempt===0&&['busy','server'].includes(err.code))retry=true
     else throw err
    }else if(req.body.stream)return await readStream(m.kind,r)
    else{
@@ -243,7 +243,8 @@ export function launchPlan(path,{platform=process.platform,read=f=>readFileSync(
  if(!entry||!existsSync(entry))throw aiError('cli','这是一个 .cmd 包装，工作台不经命令行外壳启动它。请在「高级」里填 .exe 的完整位置')
  return {file:execPath,pre:[entry]}
 }
-async function cli(m,input,{spawn=nodeSpawn,env=process.env}={}){
+async function cli(m,input,{spawn=nodeSpawn,env=process.env,signal}={}){
+ if(signal?.aborted)throw aiError('timeout')
  const path=m.cliPath||detectCli(m.kind,env)
  if(!path)throw aiError('cli-missing')
  const plan=launchPlan(path)
@@ -258,8 +259,11 @@ async function cli(m,input,{spawn=nodeSpawn,env=process.env}={}){
    // A program that cannot even start (e.g. EINVAL for a wrapper script) is a command-line problem, not the network.
    try{child=spawn(plan.file,[...plan.pre,...args],{cwd:dir,env:cliEnv(env),shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']})}
    catch(e){return bad(e?.code==='ENOENT'?aiError('cli-missing'):aiError('cli','命令行启动不了（'+(e?.code||'未知原因')+'）'))}
-   const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);fn(v)}
-   timer=setTimeout(()=>{try{child.kill('SIGKILL')}catch{};finish(bad,aiError('timeout'))},timeout)
+   const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);fn(v)}
+   const abort=()=>{try{child.kill('SIGKILL')}catch{};finish(bad,aiError('timeout'))}
+   timer=setTimeout(abort,timeout)
+   signal?.addEventListener('abort',abort,{once:true})
+   if(signal?.aborted)abort()
    child.on('error',e=>finish(bad,e?.code==='ENOENT'?aiError('cli-missing'):aiError('cli',e?.code||'')))
    child.stdout.on('data',b=>{if(stdout.length<MAX_BODY)stdout+=b})
    child.stderr.on('data',b=>{if(stderr.length<20000)stderr+=b})

@@ -3,7 +3,7 @@
 const confLevel=c=>c>=0.8?'high':c>=0.5?'mid':'low'
 const confText=c=>({high:'把握高',mid:'把握一般',low:'把握低'})[confLevel(c)]
 const clockNow=(now=new Date())=>String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')
-// "林知夏 主案、周然，小禾" pasted from a chat member list → [{name,role}]. Latin nick parts stay with the name.
+// "青松鼠 主案、蓝雀，小鹿" pasted from a chat member list → [{name,role}]. Latin nick parts stay with the name.
 function splitNames(text){
  const out=[],seen=new Set()
  const numbered=String(text||'').split(/[\n\r]+/).map(l=>l.replace(/^\s*(?:\d{1,3}\s*[.、)）]|[-•·*])\s*/,'')).join('\n')
@@ -28,8 +28,8 @@ function entryKind(text){
  const said=/^(?:\[?(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s*)?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[^\s:：]{1,20}\s*[:：]\s*\S/
  const talk=lines.filter(l=>stamp.test(l)||said.test(l)||/^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?\s+\d{1,2}:\d{2}/.test(l)).length
  if(lines.length>=3&&talk>=2||lines.length>=6)return 'chat'
- // CVA-1: the chat parser knows more layouts (微信电脑版「周然 10:01」, [时间] 名字: 内容). Two or more timed messages
- // with a speaker are a chat; a single message, or plain lines like「周然：改吊顶」, stay a work instruction.
+ // CVA-1: the chat parser knows more layouts (微信电脑版「蓝雀 10:01」, [时间] 名字: 内容). Two or more timed messages
+ // with a speaker are a chat; a single message, or plain lines like「蓝雀：改吊顶」, stay a work instruction.
  if(lines.length>=2&&typeof ChatParse!=='undefined'&&typeof ChatParse.parse==='function'){
   try{
    const r=ChatParse.parse(t,{day:typeof d==='string'?d:undefined})
@@ -137,7 +137,7 @@ function repeatReturns(state,owner,text=''){
  }
  return null
 }
-// Pieces of one sentence that hand work to different people:「让沈禾周三前出软装清单，陈屿明天去量房」→ two pieces.
+// Pieces of one sentence that hand work to different people:「让橙鹿周三前出软装清单，灰鲸明天去量房」→ two pieces.
 // Only returned when every piece has exactly one person; otherwise the single-entry form handles it.
 function splitEntry(state,text,day){
  const t=String(text||'').trim()

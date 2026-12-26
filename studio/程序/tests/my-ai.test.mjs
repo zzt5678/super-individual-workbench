@@ -35,14 +35,14 @@ test('AI 方式：单文件版默认「我的 AI」，可以改成不用 AI；�
 })
 test('复制给 AI 的内容：和内置 AI、待处理是同一份（AIPrompt.material + job），材料在数据块里，带输出格式；验收那件事找不到时说人话',()=>{
  const c=load()
- const ex=c.MyAI.jobText('extract',{text:'沈禾：我周四上午发你软装方案',source:{name:'设计组群',ref:'chat:b1#3'}})
+ const ex=c.MyAI.jobText('extract',{text:'橙鹿：我周四上午发你软装方案',source:{name:'设计组群',ref:'chat:b1#3'}})
  assert.match(ex.text,/<<<数据：聊天记录或资料 · 设计组群/);assert.match(ex.text,/我周四上午发你软装方案/);assert.match(ex.text,/JSON 数组/);assert.match(ex.text,/只回这一段 JSON/)
- assert.equal(ex.text,AIPrompt.job('extract',AIPrompt.material('extract',c.s,{text:'沈禾：我周四上午发你软装方案',source:{name:'设计组群',ref:'chat:b1#3'},me:[]},{day:d})))
+ assert.equal(ex.text,AIPrompt.job('extract',AIPrompt.material('extract',c.s,{text:'橙鹿：我周四上午发你软装方案',source:{name:'设计组群',ref:'chat:b1#3'},me:[]},{day:d})))
  const rv=c.MyAI.jobText('review',{ref:'task:t2'})
  assert.match(rv.text,/复核餐厅平面图/);assert.match(rv.text,/"suggest"/)
  const br=c.MyAI.jobText('brief',{})
  assert.match(br.text,/首页待办/);assert(br.built.refs.size>0,'简报带编号对照，贴回来时用来核对 first')
- assert.match(c.MyAI.jobText('parse',{text:'让沈禾周三前出平面'}).text,/把一句话拆成几件事/)
+ assert.match(c.MyAI.jobText('parse',{text:'让橙鹿周三前出平面'}).text,/把一句话拆成几件事/)
  assert.match(c.MyAI.jobText('ask',{text:'餐边柜留多少'}).text,/老板的问题/)
  assert.throws(()=>c.MyAI.jobText('review',{ref:'task:没有'}),/没找到这件事/)
 })
@@ -58,12 +58,12 @@ test('贴回来：用 AIPrompt.parseBack，容忍代码框和前后客套话；�
   ['brief','{"text":"先看这个","first":"task:不存在"}',true,null],
   ['brief','{"first":"'+ref+'","reason":"交回最久"}',true,null],
   ['brief','{"first":"'+ref+'"}',false,/简报是空的/],
-  ['extract','找到这些：[{"kind":"task","payload":{"body":"周四前发软装方案","owner":"沈禾"},"quote":"我周四上午发你","confidence":0.8},]',true,null],
+  ['extract','找到这些：[{"kind":"task","payload":{"body":"周四前发软装方案","owner":"橙鹿"},"quote":"我周四上午发你","confidence":0.8},]',true,null],
   ['extract','都没问题',false,/没找到按格式写的结果/],
   ['extract','[{"kind":"task","payload":{}}]',false,/缺必要的内容/],
   ['ask','{"answer":"","refs":[]}',false,/回答是空的/],
-  ['parse','{"title":"出平面","owner":"沈禾","due":"2026-12-23"}',true,null],
-  ['parse','{"items":[{"owner":"沈禾"}]}',false,/没写要做什么/],
+  ['parse','{"title":"出平面","owner":"橙鹿","due":"2026-12-23"}',true,null],
+  ['parse','{"items":[{"owner":"橙鹿"}]}',false,/没写要做什么/],
  ]
  for(const [kind,text,ok,why] of rows){
   const r=c.MyAI.parseBack(kind,text,kind==='brief'?brief:{})
@@ -72,18 +72,18 @@ test('贴回来：用 AIPrompt.parseBack，容忍代码框和前后客套话；�
  }
  assert.match(c.MyAI.parseBack('brief','{"text":"先看这个","first":"task:不存在"}',brief).note,/不在材料里/)
  assert.equal(c.MyAI.parseBack('extract','[{"kind":"task","payload":{"body":"发方案"}}]').data.items.length,1)
- assert.equal(c.MyAI.parseBack('parse','{"title":"出平面","owner":"沈禾"}').data.items[0].ownerName,'沈禾')
+ assert.equal(c.MyAI.parseBack('parse','{"title":"出平面","owner":"橙鹿"}').data.items[0].ownerName,'橙鹿')
 })
 test('离线整理聊天：一块一块贴回来，进待确认带来源；缺信息的那一块不入账',async()=>{
  const saved=[]
  let painted=0
  const c=load({save:async cmd=>{saved.push(cmd);c.s={...c.s,inbox:[...cmd.items.map((x,i)=>({...x,id:'n'+i,status:'open'})),...c.s.inbox]}},notice:()=>{}})
- const f=c.MyAI.extractFlow({parts:[{material:{text:'[2026-12-18 09:00] 沈禾：我周四上午发你软装方案',source:{name:'群',ref:'chat:b1#1'}},ref:'chat:b1#1',name:'设计组群'},{material:{text:'第二块'},ref:'chat:b1#2',name:'设计组群'}],reopen:()=>painted++})
+ const f=c.MyAI.extractFlow({parts:[{material:{text:'[2026-12-18 09:00] 橙鹿：我周四上午发你软装方案',source:{name:'群',ref:'chat:b1#1'}},ref:'chat:b1#1',name:'设计组群'},{material:{text:'第二块'},ref:'chat:b1#2',name:'设计组群'}],reopen:()=>painted++})
  const area={value:'不是格式'}
  c.document.querySelector=sel=>sel.includes(f.id)?area:null
  await c.MyAI._act('back:'+f.id)
  assert.equal(saved.length,0);assert.match(f.problems[0],/没找到/);assert.equal(f.i,0)
- area.value='```json\n[{"kind":"waiting","payload":{"who":"沈禾","body":"周四上午发软装方案"},"quote":"我周四上午发你","confidence":0.9}]\n```'
+ area.value='```json\n[{"kind":"waiting","payload":{"who":"橙鹿","body":"周四上午发软装方案"},"quote":"我周四上午发你","confidence":0.9}]\n```'
  await c.MyAI._act('back:'+f.id)
  assert.equal(saved.length,1);assert.equal(saved[0].type,'inbox-add')
  assert.equal(saved[0].items[0].source.name,'设计组群 · 我的 AI 整理');assert.equal(saved[0].items[0].source.ref,'chat:b1#1')
@@ -161,7 +161,7 @@ test('待确认里改已有事的卡片：将会发生什么、原来 → 改成
  const rows=[
   [x('review',{ref:'task:t2',verdict:'return',reason:'餐边柜开门挡道'}),/退回修改「复核餐厅平面图 v03」/,[['状态','待验收','退回修改'],['退回原因','','餐边柜开门挡道']]],
   [x('review',{ref:'task:t2',verdict:'pass'}),/验收通过/,[['状态','待验收','验收通过']]],
-  [x('update',{ref:'task:t2',due:'2026-12-25',owner:'u2'}),/^改「复核餐厅平面图 v03」/,[['截止日','12月20日','12月25日'],['负责人','陈屿','沈禾']]],
+  [x('update',{ref:'task:t2',due:'2026-12-25',owner:'u2'}),/^改「复核餐厅平面图 v03」/,[['截止日','12月20日','12月25日'],['负责人','灰鲸','橙鹿']]],
   [x('mark',{ref:'task:t2',action:'cancel'}),/作废/,[['状态','待验收','作废（可以在「已作废」里恢复）']]],
   [x('mark',{ref:'task:t2',action:'received',text:'已改好'}),/对方交回的内容/,null],
   [x('result',{ref:'t2',text:'按 90 公分重排了餐边柜',files:['平面图-v04.pdf','../偷看.txt']}),/我的 AI 做完了/,[['状态','待验收','交回，等你验收'],['成果说明','','按 90 公分重排了餐边柜']]],

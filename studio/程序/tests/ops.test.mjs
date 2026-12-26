@@ -99,7 +99,7 @@ test('网络地址、附件文件头、路由表与操作者',()=>{
  assert.equal(r.match('POST','/api/v1/x/abc/y').known,true)
  assert.equal(r.match('GET','/api/v1/x/../y').known,false)
  assert.throws(()=>r.add('GET','/api/v1/x/:id/y',{},()=>{}))
- for(const [a,want] of [['owner',true],['import',true],['staff:林知夏',true],['ai:deepseek',true],['agent:我的 Claude',true],['agent:',false],['ai:',false],['root',false]])assert.equal(actorOk(a),want,a)
+ for(const [a,want] of [['owner',true],['import',true],['staff:青松鼠',true],['ai:deepseek',true],['agent:我的 Claude',true],['agent:',false],['ai:',false],['root',false]])assert.equal(actorOk(a),want,a)
 })
 
 async function bench(t,extra={}){
@@ -207,7 +207,7 @@ test('状态与页面支持 ETag/304 和压缩，内部错误给编号并把堆�
  assert.equal(zip.status,200);assert.equal(zip.v.subarray(0,2).toString(),'PK')
  const text=zip.v.toString('latin1')
  assert(text.includes('info.json')&&text.includes('logs/studio-'))
- assert(!text.includes(b.key));assert(!zip.v.toString('utf8').includes('林知夏'))
+ assert(!text.includes(b.key));assert(!zip.v.toString('utf8').includes('青松鼠'))
 })
 test('同一网络手机访问：默认关闭，配对码绑定设备，可逐台停用，重启后仍有效',async t=>{
  const key=randomBytes(32).toString('hex'),folder=dir('studio-lan-')
@@ -294,7 +294,7 @@ test('员工回单进入命令日志，链接只存摘要，伪造的 PDF 被拒
  assert.equal(fake.status,400);assert.match((await fake.json()).error,/不一致/)
  assert.equal((await submit({})).status,200)
  const entry=(await b.call('/api/v1/journal?limit=1')).v.items[0]
- assert.equal(entry.type,'d-reply');assert.equal(entry.actor,'staff:陈屿');assert.equal(entry.via,'receipt')
+ assert.equal(entry.type,'d-reply');assert.equal(entry.actor,'staff:灰鲸');assert.equal(entry.via,'receipt')
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM reply_tokens').get().n,0)
 })
 test('从旧的程序旁目录迁移：只复制不删除，留迁移标记和迁移前备份',async()=>{
@@ -344,11 +344,11 @@ test('启动器 start → status → stop，程序文件夹无关、关闭后端
 test('命令日志里确认、放弃提议时记下是什么、从哪来',async t=>{
  const b=await bench(t)
  const src={kind:'chat',name:'12月群聊',ref:'cb_1#1'}
- assert.equal((await b.change({type:'inbox-add',items:[{source:src,kind:'task',payload:{body:'周然周五前把灯具清单发我',owner:'周然',when:'周五前'},quote:'周五前发我',speaker:'我',confidence:0.7},{source:src,kind:'memory',payload:{text:'报价单一律发 PDF'},quote:'报价单一律发 PDF',speaker:'我',confidence:0.7}]})).status,200)
+ assert.equal((await b.change({type:'inbox-add',items:[{source:src,kind:'task',payload:{body:'蓝雀周五前把灯具清单发我',owner:'蓝雀',when:'周五前'},quote:'周五前发我',speaker:'我',confidence:0.7},{source:src,kind:'memory',payload:{text:'报价单一律发 PDF'},quote:'报价单一律发 PDF',speaker:'我',confidence:0.7}]})).status,200)
  const s=await b.state(),[mem,task]=s.inbox
  assert.equal((await b.change({type:'inbox-accept',id:task.id})).status,200)
  assert.equal((await b.change({type:'inbox-reject',id:mem.id})).status,200)
  const [rej,acc]=(await b.call('/api/v1/journal?limit=2')).v.items
- assert.match(acc.command.about,/^给周然派活：灯具清单.*（来自12月群聊）$/);assert.equal(acc.command.id,task.id)
+ assert.match(acc.command.about,/^给蓝雀派活：灯具清单.*（来自12月群聊）$/);assert.equal(acc.command.id,task.id)
  assert.equal(rej.command.about,'记住：报价单一律发 PDF（来自12月群聊）')
 })

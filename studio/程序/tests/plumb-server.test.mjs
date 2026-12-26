@@ -40,18 +40,18 @@ async function bench(t,extra={}){
 test('所名存在工作台上：本机和手机看到同一份，只有本机能改，派活消息带所名',async t=>{
  const b=await bench(t)
  assert.deepEqual((await b.call('/api/v1/brand')).v,{name:'',logo:'',accent:''})
- const saved=await b.call('/api/v1/brand',{method:'POST',body:{name:'青木设计',accent:'#336699'}})
- assert.equal(saved.status,200);assert.equal(saved.v.name,'青木设计')
+ const saved=await b.call('/api/v1/brand',{method:'POST',body:{name:'示例设计',accent:'#336699'}})
+ assert.equal(saved.status,200);assert.equal(saved.v.name,'示例设计')
  assert.equal((await b.call('/api/v1/brand',{method:'POST',body:{accent:'#fefefe'}})).status,400)
- assert.equal((await b.call('/api/v1/state')).v.brand.name,'青木设计')
+ assert.equal((await b.call('/api/v1/state')).v.brand.name,'示例设计')
  // The same for the private space: the firm name is one per installation.
- assert.equal((await b.call('/api/v1/state',{space:'private'})).v.brand.name,'青木设计')
+ assert.equal((await b.call('/api/v1/state',{space:'private'})).v.brand.name,'示例设计')
  // Home-screen manifest: the firm name only for a signed-in caller; icons need no sign-in.
  const anon=await fetch(b.base+'/manifest.webmanifest')
  assert.equal(anon.status,200);assert.match(anon.headers.get('content-type'),/manifest\+json/)
  assert.equal((await anon.json()).name,'设计所工作台')
  const mine=await (await fetch(b.base+'/manifest.webmanifest',{headers:{Authorization:'Bearer '+b.key}})).json()
- assert.equal(mine.name,'青木设计 · 工作台')
+ assert.equal(mine.name,'示例设计 · 工作台')
  for(const [path,size] of [['/icon-180.png',180],['/icon-512.png',512]]){
   const r=await fetch(b.base+path)
   assert.equal(r.headers.get('content-type'),'image/png')
@@ -62,7 +62,7 @@ test('所名存在工作台上：本机和手机看到同一份，只有本机�
  const tok=(await b.call('/api/v1/gateway/tokens',{method:'POST',body:{name:'草稿助手'}})).v.token
  const sent=(await b.change({type:'d-send',title:'核对灯具',owner:'u1',kind:'task',project:'p1',body:'请交回核对结果',due:shift(today(),1)})).v.state.dispatch.work[0]
  const draft=await b.call('/api/v1/tools/draft_message',{method:'POST',auth:tok,body:{ref:'work:'+sent.id}})
- assert.equal(draft.status,200,JSON.stringify(draft.v));assert.match(draft.v.data.text,/^【青木设计】/)
+ assert.equal(draft.status,200,JSON.stringify(draft.v));assert.match(draft.v.data.text,/^【示例设计】/)
 })
 
 test('页面脚本策略：首页和配对页只放行自己的脚本，接口一律不执行脚本',async t=>{
@@ -160,7 +160,7 @@ test('平台 AI 看交回的图片：能看图的模型才发，超过数量只�
  for(let i=0;i<5;i++)ids.push((await b.upload('现场'+i+'.png',iconPNG(20+i))).v.id)
  const pdf=(await b.upload('清单.pdf',Buffer.from('%PDF-1.4 fixture'))).v.id
  const x=(await b.change({type:'d-send',title:'现场照片',owner:'u1',kind:'task',project:'p1',body:'拍现场',due:shift(today(),1)})).v.state.dispatch.work[0]
- b.server.studio.store.apply('demo',{type:'d-reply',id:x.id,code:D.code(x),answers:{result:'拍好了'},files:[...ids.map((id,i)=>({id,name:'现场'+i+'.png'})),{id:pdf,name:'清单.pdf'}]},{on:today(),actor:'staff:林知夏',via:'员工',label:'员工'})
+ b.server.studio.store.apply('demo',{type:'d-reply',id:x.id,code:D.code(x),answers:{result:'拍好了'},files:[...ids.map((id,i)=>({id,name:'现场'+i+'.png'})),{id:pdf,name:'清单.pdf'}]},{on:today(),actor:'staff:青松鼠',via:'员工',label:'员工'})
  const seeing=(await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'custom',name:'看图模型',baseUrl:fake.base+'/v1',model:'fake-v',vision:true}})).v.model
  const blind=(await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'custom',name:'文字模型',baseUrl:fake.base+'/v1',model:'fake-t'}})).v.model
  await b.call('/api/v1/ai/routes',{method:'POST',body:{routes:{ask:seeing.id,review:blind.id}}})

@@ -104,7 +104,7 @@
 .slArchive>.hit{flex:1;min-width:0;border-bottom:0}
 .slArchive>.link{flex:none;font-size:var(--fs-xs)}
 @media(prefers-reduced-motion:no-preference){
- .slDrawing,.slCard,.slMore svg,.slSpotText>span svg,.slInline svg{transition:transform var(--t-enter) var(--ease-out),border-color var(--t-enter),box-shadow var(--t-enter)}
+ .slDrawing,.slCard,.slMore svg,.slSpotText>span svg,.slInline svg{transition:transform var(--t-enter) var(--ease-out),border-color var(--t-enter) var(--ease-out),box-shadow var(--t-enter) var(--ease-out)}
  @media(hover:hover){
   .slSpotBody:hover .slDrawing,.slOpen:hover .slDrawing{transform:scale(1.045)}
   .slMore:hover svg,.slInline:hover svg,.slSpotBody:hover .slSpotText>span svg{transform:translateX(3px)}
@@ -205,7 +205,7 @@
  .slSpotText{gap:3px}
  .ownerProject.feature>.photo{aspect-ratio:2.55}
 }
-.slMoreTpl{margin-top:14px}.slMoreTpl>summary{cursor:pointer;padding:10px 0;color:var(--muted);font-size:var(--fs-sm)}
+.slMoreTpl{margin-top:14px}.slMoreTpl>summary{cursor:pointer;padding:10px 0;color:var(--dim);font-size:var(--fs-sm)}
 /* Files that travel with a skill, and 「装到我的 AI 里」 */
 .slFiles{list-style:none;margin:0 0 var(--s-2);padding:0}
 .slFiles li{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);border-bottom:1px solid var(--line);padding:2px 0}
@@ -216,6 +216,6 @@
 .slSyncTarget{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);border-top:1px solid var(--line);padding:var(--s-3) 0 var(--s-1)}
 .slSyncTarget>div{display:grid;gap:2px;min-width:0}
 .slSyncTarget small{font-size:var(--fs-xs);color:var(--dim);overflow-wrap:anywhere}
-.slSyncHow>summary,.slSyncList>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-sm);padding:4px 0}
+.slSyncHow>summary,.slSyncList>summary{cursor:pointer;color:var(--dim);font-size:var(--fs-sm);padding:4px 0}
 .slSyncList ul{margin:0;padding-left:1.2em;font-size:var(--fs-sm);max-height:40vh;overflow:auto;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.slFilePre,.slSyncList ul{scroll-behavior:auto}}

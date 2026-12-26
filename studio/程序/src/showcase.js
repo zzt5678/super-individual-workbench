@@ -10,7 +10,7 @@ function showcaseGuide(){
  toolsBar(b('恢复成刚打开的样子','demoReset','plain','refresh-cw')))
 }
 // 60-second tour on real elements of the demo home page. Each step points at something the visitor can click afterwards.
-const showcaseChat='12月18日 上午10:02\n林知夏：客户说餐厅别用深色木饰面，想要浅一点\n我：好，周五前出一版浅色的给我看\n周然：主卧衣柜的五金样品我明天带去工地\n沈禾：光影庭院的效果图下周一能交'
+const showcaseChat='12月18日 上午10:02\n青松鼠：客户说餐厅别用深色木饰面，想要浅一点\n我：好，周五前出一版浅色的给我看\n蓝雀：主卧衣柜的五金样品我明天带去工地\n橙鹿：光影庭院的效果图下周一能交'
 function showcaseTour(){
  const toHome=()=>{if(view!==0||project)navigate(0)}
  const find=Onboarding.firstVisible
@@ -18,8 +18,8 @@ function showcaseTour(){
  Onboarding.tour([
   {before:toHome,title:'60 秒看懂这个工作台',text:'这是一家虚构设计所的首页。下面带你看老板每天最常做的几件事，指到的都是页面上真的按钮，看完可以自己点。',nextLabel:'开始'},
   {before:toHome,find:()=>find('.owedPanel','.focusList'),title:'谁还欠我东西',text:'派出去还没交回的活都在这里，聊天里别人答应了还没给的也在（等对方）：谁、哪件事、过了几天。点「催一下」会帮你写好催的话，你复制了自己发。'},
-  {before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'一句话交代',text:'写一句「陈屿明天把光影庭院的餐厅图给我」，人、项目、日期会自动认出来，再生成一段发给他的消息。',
-   actions:[{label:'试一句',run:()=>captureOne('','','','陈屿明天把光影庭院的餐厅图给我')}]},
+  {before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'一句话交代',text:'写一句「灰鲸明天把光影庭院的餐厅图给我」，人、项目、日期会自动认出来，再生成一段发给他的消息。',
+   actions:[{label:'试一句',run:()=>captureOne('','','','灰鲸明天把光影庭院的餐厅图给我')}]},
   {before:toHome,find:()=>find('.focusList .ownerItem.olive','.focusList .ownerItem'),title:'交回与验收',text:'员工交回来的东西排在最上面。看一眼，点「验收通过」就记进项目和他的记录；点错了可以撤回。'},
   {before:toHome,find:()=>find('.focusList .ownerItem.olive [data-act^="oReturn:"]','.focusList .ownerItem.olive','.focusList .ownerItem'),title:'退回，就是在攒经验',text:'不满意就退回，写一句哪里要改。改好验收后，「上次为什么改」会自动记成一条经验，下次派类似的活会提醒。'},
   {when:chat,before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把微信里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',

@@ -213,18 +213,18 @@ export const Owner=(()=>{
  const conflictWords=/(?:暂时?不(?:用|要|做|必|需要)|先别|暂缓|取消|不用|不必|别再|别让|改天|未确定|作废|等通知|已完成|已经(?!确认的|定好的|发的|做的|画的|改的|签的|给的|交的|说的|定的)|不要(?!漏|忘|拖|晚|迟|错|超|再拖))/
  const selfWords=/提醒我|我自己|我负责|我来(?!审|看|定|确认|验收|核对|把关|签)/
  // owner: when the task's 负责人 is known (a proposal names him), a colleague's name at the start is cut only when it is
- // him being addressed. 「给一鸣开工作站账号」 for 小满 keeps 「给一鸣」: it is what the work is about (D4).
+ // him being addressed. 「给银狐开工作站账号」 for 小棕 keeps 「给银狐」: it is what the work is about (D4).
  function title(text,spans,owner=''){
   let t=text,kept=false
   const keptWords=[]
-  // Names, projects and dates are cut only at the start or the end of the first sentence (「小周，周五前把平面图发我」
-  // → 平面图). In the middle they are part of what is meant and stay: 「接手滨江林宅的现状照片整理（原来小苏在做）」 (F10).
+  // Names, projects and dates are cut only at the start or the end of the first sentence (「小蓝，周五前把平面图发我」
+  // → 平面图). In the middle they are part of what is meant and stay: 「接手示例住宅的现状照片整理（原来小金在做）」 (F10).
   const lead=/^(?:[\s\u3000，,、。:：]|和|与|跟|及|让|请|叫|给|麻烦|帮我|帮忙|提醒我|记得|安排|一起|的|把|将|提交|交给我|交)*$/
   const tail=/^(?:[\s\u3000、:：]|之前|以前|前|之内|以内|内|截止|为止|交给我|发给我|给我看看|给我|发我|交我|交|发|给|吧|了|一下)*(?:[，,。！!？?；;\n]|$)/
   for(const [a,b] of [...spans].sort((x,y)=>x[0]-y[0])){
    const before=t.slice(0,a),after=text.slice(b)
    const ids=spans.find(x=>x[0]===a&&x[1]===b&&Array.isArray(x[2]))?.[2]
-   // At the start too: 「宋哥，把柜子深度改成450」 handed to 小满 keeps 「宋哥」 (dfix2).
+   // At the start too: 「金哥，把柜子深度改成450」 handed to 小棕 keeps 「金哥」 (dfix2).
    if(owner&&ids&&!(ids.length===1&&ids[0]===owner)){kept=true;keptWords.push(text.slice(a,b));continue}
    const atStart=lead.test(before),clock=/^(?:上午|下午|中午|晚上|早上|傍晚)?\s*[\d一二三四五六七八九十两]+\s*[点:：时]/.test(after)
    if(atStart&&!clock||tail.test(after))t=mask(t,a,b)
@@ -233,12 +233,12 @@ export const Owner=(()=>{
   t=t.replace(/\u3000+/g,'').replace(/\s+/g,' ').trim()
   t=t.split(/[\n。！？!?；;]/)[0].trim()
   // The first clause stands for the whole when it names the thing (「软装清单，不要漏了窗帘」 → 软装清单). Not when it is
-  // only 「你…」, a 不用 / 别, or the name of someone else being talked to: 「你先自己跟晚舟说一下，别让她从我这听到」、
-  // 「你不用去，…你在公司把客厅效果图做完」、「宋哥，把柜子深度改成450」 keep the rest, which is what they mean (dfix2).
+  // only 「你…」, a 不用 / 别, or the name of someone else being talked to: 「你先自己跟雨燕说一下，别让她从我这听到」、
+  // 「你不用去，…你在公司把客厅效果图做完」、「金哥，把柜子深度改成450」 keep the rest, which is what they mean (dfix2).
   const clause=t.split(/[，,]/)[0].trim()
   if(clause.length>=2&&!/^(?:你|不用|不要|别|先别|暂时不)/.test(clause)&&!keptWords.includes(clause))t=clause
   let prev
-  // A kept name (someone else than the 负责人) keeps the word that ties it in: 「跟一鸣核对…」 stays as it is.
+  // A kept name (someone else than the 负责人) keeps the word that ties it in: 「跟银狐核对…」 stays as it is.
   do{prev=t;t=t.replace(kept?/^(?:[，,、。:：\s]|麻烦|帮我|帮忙|提醒我|记得|安排|一起|的|把|将)+/:/^(?:[，,、。:：\s]|和|与|跟|及|让|请|叫|麻烦|帮我|帮忙|提醒我|记得|安排|一起|的|把|将)+/,'')}while(t!==prev)
   t=t.replace(/^(?:提交|交给我|交)(?![底接])(?=[\u4e00-\u9fa5]{2})/,'')
   // 「…你在公司把客厅效果图做完」: with 把 in the last clause the verb is what is asked, not a tail (dfix2).

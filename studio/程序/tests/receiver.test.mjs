@@ -49,7 +49,7 @@ async function bench(t){
 test('填写端只提供本单字段，不能读管理台、员工名单和文件库，口令不进入台账',async t=>{
  const b=await bench(t),x=await b.send(),page=await b.link(x)
  const html=await (await fetch(page.origin)).text()
- assert(!html.includes('林知夏')&&!html.includes(x.body)&&!html.includes(page.token))
+ assert(!html.includes('青松鼠')&&!html.includes(x.body)&&!html.includes(page.token))
  assert.equal((await fetch(page.origin+'/api/v1/state')).status,404)
  assert.equal((await b.post(page,'/api/v1/change',{type:'d-accept'})).status,404)
  assert.equal((await b.post(page,'/card',{}, {Origin:'https://example.invalid'})).status,410)

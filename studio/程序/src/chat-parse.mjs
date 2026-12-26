@@ -475,13 +475,13 @@ export const ChatParse=(()=>{
    const at=[...m.text.matchAll(/[@＠]([^\s@＠，,：:。]{1,20})/g)].map(x=>person(x[1])).filter(Boolean)
    if(at.length)return {id:at[0],how:'at'}
    // A private chat: the boss talks to the one person on the other side. 「你…」 is him, whoever else the sentence names;
-   // a name only mentioned (「跟晚舟说一下」「宋知远和林工去」) does not hand the work to that name (dfix2).
+   // a name only mentioned (「跟雨燕说一下」「金海豹和青工去」) does not hand the work to that name (dfix2).
    const mate=staffSpeakers.size===1&&nonSelf.size===1?[...staffSpeakers][0]:''
    if(mate&&/(?:^|[，,。！!？?；;\s])你(?!们)/.test(m.text))return {id:mate,how:'private'}
    try{
     const ms=Owner.mentions(s,m.text),f=[...new Set(ms.found.flatMap(x=>x.ids))]
     if(f.length===1){
-     // Called by name: at the start (「沈禾，…」) or right after 让 / 叫 / 请 / 麻烦 (「让周然明天去复尺」).
+     // Called by name: at the start (「橙鹿，…」) or right after 让 / 叫 / 请 / 麻烦 (「让蓝雀明天去复尺」).
      const called=ms.spans.some(([a,,ids])=>Array.isArray(ids)&&ids.includes(f[0])&&(!m.text.slice(0,a).trim()||/(?:让|叫|请|麻烦|找|通知|提醒|催)\s*$/.test(m.text.slice(0,a))))
      return {id:f[0],how:called&&(!mate||mate===f[0])?'call':'name'}
     }
@@ -538,7 +538,7 @@ export const ChatParse=(()=>{
     if(!asking&&R.rule.test(text)&&(R.rework.test(text)||!project))add('memory',{text:body,tags:['老板定的规矩']},0.7)
     else if(R.rework.test(text))add('lesson',withProject({problem:body}),0.65)
     if(!asking&&R.decide.test(text)&&!found.length)add('decision',withProject({body}),0.68)
-    // 「@周然 明天去现场复尺」: pointing at a colleague is already asking him, even without 帮我 / 记得.
+    // 「@蓝雀 明天去现场复尺」: pointing at a colleague is already asking him, even without 帮我 / 记得.
     if((R.ask.test(text)||[...text.matchAll(/[@＠]([^\s@＠，,：:。]{1,20})/g)].some(x=>person(x[1]))&&text.replace(/[@＠][^\s@＠，,：:。]{1,20}/g,'').trim().length>=4)&&!/^我/.test(text)){
      const o=ownerFor(i,m)
      // Only mentioned (how 'name'), said as a decision (就这么定), or only if (有空的话): below what 把握高的全部确认 takes (dfix2).
@@ -553,9 +553,9 @@ export const ChatParse=(()=>{
     const who=role.type==='staff'?pname(role.id):m.speaker
     const prior=role.type==='staff'?asked.get(role.id):null
     const echo=prior&&i-prior.i<=3&&R.promise.test(text)
-    // 「好的，我周四上午发你」 right after 「@沈禾 … 周四前发我」: no second item, the task just gets surer.
+    // 「好的，我周四上午发你」 right after 「@橙鹿 … 周四前发我」: no second item, the task just gets surer.
     if(echo){prior.item.confidence=clamp(prior.item.confidence+0.1);if(!prior.item.payload.due&&due)prior.item.payload.due=due}
-    // 「秦经理好，我是宋知远，施工图这边我在跟」: a greeting or a self-introduction is not something promised (dfix2).
+    // 「对接甲好，我是金海豹，施工图这边我在跟」: a greeting or a self-introduction is not something promised (dfix2).
     const intro=(/我是[^，,。！!？?]{1,16}/.test(text)||/^(?:大家好|各位好|您好|你好|[\u4e00-\u9fa5]{1,3}(?:总|经理|老师|哥|姐|工)好)[，,！!。\s]/.test(text)||/对接人|我来(?:跟[您你]?)?对接|这边我在跟/.test(text))&&!due
     if(!echo&&!intro&&R.promise.test(text)&&!(old>7&&doneLater(i,role.type==='staff'?role.id:m.speaker)))add('waiting',withProject({who,body,...(due?{due}:{})}),(role.type?0.6:0.45)+(due?0.1:0))
     // 「三款都可以给你们看看」: offering to show the boss something is not asking him to do anything (dfix2).
@@ -570,7 +570,7 @@ export const ChatParse=(()=>{
    if(!asking&&R.node.test(text)&&due&&!found.some(x=>x.payload.due))project?add('project',{name:projectName,brief:'时间节点（'+due+'）：'+body},0.5,'node'):add('memory',{text:'时间节点（'+due+'）：'+body,tags:['时间节点']},0.35,'node')
    if(R.supply.test(text)&&R.vendor.test(text))add('memory',{text:body,tags:['供应商与材料']},0.45,'supply')
    const nb=R.newbie.exec(text)
-   // 「秦经理好，欢迎欢迎」: 欢迎 after 欢迎 is not a name; nor is anyone the workbench already knows (D5).
+   // 「对接甲好，欢迎欢迎」: 欢迎 after 欢迎 is not a name; nor is anyone the workbench already knows (D5).
    if(nb&&!R.notNewbie.test(nb[1])&&!bossNames.includes(nb[1])&&!(Array.isArray(s?.selfAliases)&&s.selfAliases.includes(nb[1]))&&!people.some(p=>nb[1].startsWith(p.name)||Owner.callNames(p).own.includes(nb[1])))add('person',{name:nb[1]},0.5,'person')
    items.push(...found)
   })
@@ -578,7 +578,7 @@ export const ChatParse=(()=>{
   for(const x of items)if(x.kind==='project'){const p=(s.projects||[]).find(v=>v.name===x.payload.name);if(p)x.payload={id:p.id,brief:x.payload.brief}}
   return opts.max?items.slice(0,opts.max):items
  }
- // Confirmed nickname → colleague pairs become alias proposals, so 「小禾」 is recognised everywhere next time.
+ // Confirmed nickname → colleague pairs become alias proposals, so 「小鹿」 is recognised everywhere next time.
  function aliasItems(s,map,messages,opts={}){
   const batch=opts.batch||'local',source={kind:'chat',name:cut(opts.name||'聊天记录',60)}
   const people=staff(s),items=[]
@@ -587,7 +587,7 @@ export const ChatParse=(()=>{
    const p=people.find(x=>x.id===v.id);if(!p)continue
    const alias=cleanName(name).base.slice(0,20)
    if(alias.length<2)continue
-   // A name the rules can only guess (小陈 from 陈屿) is still worth keeping once the boss paired it:
+   // A name the rules can only guess (小灰 from 灰鲸) is still worth keeping once the boss paired it:
    // it stops being a guess when a second 陈 joins. Only names already stored are skipped.
    const c=Owner.callNames(p)
    if(c.own.includes(alias))continue
@@ -728,7 +728,7 @@ export const ChatParse=(()=>{
    }else if(t.kind==='people'){
     if(!name)return
     const role=pick(row,/岗位|职位|职务|角色/),aliases=pick(row,/称呼|昵称|别名/).split(/[,，、\s/]+/).map(x=>x.trim()).filter(x=>x.length>=2&&x!==name).slice(0,6)
-    // The name column may hold what people call someone (小陈) rather than the full name.
+    // The name column may hold what people call someone (小灰) rather than the full name.
     const byCall=()=>{const hit=people.filter(p=>{const c=Owner.callNames(p);return c.own.includes(name)||c.derived.includes(name)});return hit.length===1?hit[0]:null}
     const exact=people.find(p=>p.name===name),known=exact||byCall()
     if(known){
@@ -763,7 +763,7 @@ export const ChatParse=(()=>{
  // Title and divider lines of an export (「### 导出：…共 62 条」「=====」) are not messages (D6).
  const rawHeading=t=>/^#{1,6}(?:\s|$)/.test(t)||/^[=\-—_*~·.]{3,}$/.test(t)||/^[=\-—]{2,}.*[=\-—]{2,}$/.test(t)&&!/[：:>]/.test(t.replace(/^[=\-—\s]+|[=\-—\s]+$/g,''))
  const rawMessages=text=>clean(text).split('\n').map(l=>l.trim()).filter(t=>t&&!rawHeading(t)).slice(0,200000).map((t,i)=>({n:i+1,speaker:'',time:'',text:t.slice(0,20000),kind:'para'}))
- // Who seems to speak in raw text, counted from the usual separators: 「[12-18 09:01] 老周 > 早」「老周：早」「老周: 早」.
+ // Who seems to speak in raw text, counted from the usual separators: 「[12-18 09:01] 老蓝 > 早」「老蓝：早」「老蓝: 早」.
  // Only when most lines look like that; otherwise [] (the AI is not handed a guess, D6).
  function rawSpeakers(lines){
   const list=(lines||[]).map(t=>String(t||'').trim()).filter(Boolean)
@@ -830,7 +830,7 @@ export const ChatParse=(()=>{
  // A fictional group chat for the 「试试示例」 button (people and projects match the demo data).
  function sample(day){
   const d=isDay(day)?day:new Date().toISOString().slice(0,10),a=addDays(d,-2),b=addDays(d,-1)
-  return ['—————  '+a+'  —————','我  09:12','@沈禾 光影庭院餐厅的软装方案，周四前发我看一下','沈禾  09:15','好的，我周四上午发你','胡女士（光影庭院业主）  10:40','餐厅灯光希望暖一点，吊灯不要太低，孩子个子高','我  10:52','餐厅吊灯就按 2700K 来，离桌面 75 公分，定了','陈屿  14:20','光影庭院的餐厅立面又漏了插座位置，上次也是这样','我  14:31','以后都在立面图上标插座和开关，交图前自己核一遍','—————  '+b+'  —————','周然  08:30','原木公寓木工明天进场，石里建材的岩板报价 680 元一平，色号 YB-203','我  08:45','@周然 麻烦明天把进场照片发群里','周然  08:46','收到','许宁  16:05','老板，书墙小宅的提案封面您确认一下','我  16:10','好的我明天给你答复','沈禾  16:40','窗帘样品我下周一带去工地给胡女士看','林知夏  17:22','[图片]','林知夏  17:23','介绍一下，这位是新来的苏棠，负责助理设计'].join('\n')
+  return ['—————  '+a+'  —————','我  09:12','@橙鹿 光影庭院餐厅的软装方案，周四前发我看一下','橙鹿  09:15','好的，我周四上午发你','甲女士（光影庭院业主）  10:40','餐厅灯光希望暖一点，吊灯不要太低，孩子个子高','我  10:52','餐厅吊灯就按 2700K 来，离桌面 75 公分，定了','灰鲸  14:20','光影庭院的餐厅立面又漏了插座位置，上次也是这样','我  14:31','以后都在立面图上标插座和开关，交图前自己核一遍','—————  '+b+'  —————','蓝雀  08:30','原木公寓木工明天进场，甲方建材的岩板报价 680 元一平，色号 YB-203','我  08:45','@蓝雀 麻烦明天把进场照片发群里','蓝雀  08:46','收到','紫兔  16:05','老板，书墙小宅的提案封面您确认一下','我  16:10','好的我明天给你答复','橙鹿  16:40','窗帘样品我下周一带去工地给甲女士看','青松鼠  17:22','[图片]','青松鼠  17:23','介绍一下，这位是新来的金燕，负责助理设计'].join('\n')
  }
  return {parse,formats,kinds,kindNames,kindOf,readStamp,context,hashes,digest,cleanName,guess,match,includeSpeakers,groupProject,extract,aliasItems,summary,locate,merge,transcript,parts,refOf,parseRef,csvRows,table,tableKinds,kindLabel,tableMessages,tableItems,tableStopped,rawSpeakers,paragraphs,proseMessages,rawMessages,proseItems,sniff,decode,unreadable,htmlText,sample,rules:R}
 })()

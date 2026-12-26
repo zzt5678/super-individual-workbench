@@ -17,10 +17,8 @@ const entryName=v=>v.length>24?v.slice(0,23)+'…':v
 const prefMotion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches
 function memberPhoto(a,size=''){
  if(a.avatar)return '<span aria-hidden="true" class="portrait '+size+'"><img data-file="'+h(a.avatar)+'" data-type="'+h(a.avatarType)+'" alt=""></span>'
- const mockId=space==='demo'&&/^u[0-4]$/.test(a.id)&&a.wx==='demo/staff'+a.id.slice(1)?Number(a.id.slice(1)):-1
- const pos=mockId<0?'':'background-position:'+(mockId%3*50)+'% '+(mockId<3?'0':'100')+'%;'
  const initial=Array.from(a.name).slice(0,1).join('')
- return '<span aria-hidden="true" class="portrait '+size+' hue'+((a.name.charCodeAt(0)||0)%5)+(mockId>=0?' demoFace':'')+'" style="'+pos+'">'+(mockId<0?h(initial):'')+'</span>'
+ return '<span aria-hidden="true" class="portrait '+size+' hue'+((a.name.charCodeAt(0)||0)%5)+'">'+h(initial)+'</span>'
 }
 const onlyStatus=t=>t.finished?'已完成':t.state==='待接单'?t.owner==='self'?'待处理':t.wait?'等对方':t.sent?'等交回':'还没发':t.state
 function crewTabs(inbox=false){
@@ -120,7 +118,7 @@ function updateCrew(mode){
 }
 function crewProfile(id){
  const a=u(id)
- openBox(a.name+' · 成员管理',row('岗位',a.role)+(a.nick?row('群内昵称',a.nick):'')+
+ openBox(a.name+' · 资料与分组',row('岗位',a.role)+(a.nick?row('群内昵称',a.nick):'')+
  b('修改姓名与岗位','staffEdit:'+id,'hit','pencil')+orgLine(a)+aliasLine(a)+b('工作和经验记录','oFullPerson:'+id,'hit','history')+
  b(a.left?'恢复在岗':'离岗与交接','skTransfer:'+id,'hit','users-round'))
 }
@@ -149,7 +147,7 @@ function orgForm(id){
 }
 function aliasLine(a){
  const own=Array.isArray(a.aliases)?a.aliases:[]
- return row('平时怎么叫',own.length?own.join('、'):'还没记称呼')+b('加一个称呼','oAliasEdit:'+a.id,'hit','tag')
+ return row('平时怎么叫',own.length?own.join('、'):'还没记称呼')+b(own.length?'管理称呼':'加一个称呼','oAliasEdit:'+a.id,'hit','tag')
 }
 async function clipForOwner(body,success,button){
  const val=String(body||'').trim();ensure(val,'请先写下要发的内容')

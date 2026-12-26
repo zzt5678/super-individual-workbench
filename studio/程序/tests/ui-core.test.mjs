@@ -76,11 +76,11 @@ test('页面地址：各页有自己的地址，项目详情带编号，坏地�
 })
 
 test('操作记录写成人话：谁、做了什么、对象',()=>{
- const actors=[['owner','你'],['','你'],[undefined,'你'],['staff:林知夏','林知夏'],['staff:','员工'],['ai:inbox','内置 AI'],['agent:','外部助手'],['agent:codex','外部助手 · codex'],['import','聊天导入'],['weird','系统']]
+ const actors=[['owner','你'],['','你'],[undefined,'你'],['staff:青松鼠','青松鼠'],['staff:','员工'],['ai:inbox','内置 AI'],['agent:','外部助手'],['agent:codex','外部助手 · codex'],['import','聊天导入'],['weird','系统']]
  for(const [a,want]of actors)assert.equal(actorName(a),want,String(a))
  const lines=[
-  [{type:'o-entry',actor:'owner',command:{body:'沈禾后天发软装清单'}},'你交代了一件事：沈禾后天发软装清单'],
-  [{type:'d-reply',actor:'staff:陈屿'},'陈屿交回了活'],
+  [{type:'o-entry',actor:'owner',command:{body:'橙鹿后天发软装清单'}},'你交代了一件事：橙鹿后天发软装清单'],
+  [{type:'d-reply',actor:'staff:灰鲸'},'灰鲸交回了活'],
   [{type:'inbox-add',actor:'ai:x',command:{items:[1,2,3]}},'内置 AI 放进待确认 3 条'],
   [{type:'sk-version',actor:'owner'},'你整理了经验'],
   [{type:'mystery'},'你做了一项其他修改'],
@@ -96,9 +96,9 @@ test('操作记录写成人话：谁、做了什么、对象',()=>{
   [{type:'inbox-add',actor:'import',command:{items:[{}]}},'聊天导入放进待确认 1 条'],
   [{type:'inbox-add',actor:'agent:我的 Claude',command:{items:[{}]}},'外部助手 · 我的 Claude 放进待确认 1 条'],
   [{type:'inbox-add',actor:'ai:parse',command:{items:[{},{}]}},'内置 AI 放进待确认 2 条'],
-  [{type:'inbox-accept',actor:'owner',command:{id:'x',about:'给周然派活：灯具清单，周五交（来自12月群聊）'}},'你确认了：给周然派活：灯具清单，周五交（来自12月群聊）'],
+  [{type:'inbox-accept',actor:'owner',command:{id:'x',about:'给蓝雀派活：灯具清单，周五交（来自12月群聊）'}},'你确认了：给蓝雀派活：灯具清单，周五交（来自12月群聊）'],
   [{type:'inbox-reject',actor:'owner',command:{id:'x',reason:'重复',about:'记住：报价单一律发 PDF（来自设计组群）'}},'你放弃了：记住：报价单一律发 PDF（来自设计组群）'],
-  [{type:'inbox-accept-high',actor:'owner',command:{about:'3 条：新增同事：苏棠（来自往年资料）；记住：周一不排现场（来自设计组群） 等'}},'你确认了 3 条：新增同事：苏棠（来自往年资料）；记住：周一不排现场（来自设计组群） 等'],
+  [{type:'inbox-accept-high',actor:'owner',command:{about:'3 条：新增同事：金燕（来自往年资料）；记住：周一不排现场（来自设计组群） 等'}},'你确认了 3 条：新增同事：金燕（来自往年资料）；记住：周一不排现场（来自设计组群） 等'],
   [{type:'inbox-accept',actor:'owner',command:{id:'x'}},'你确认了一条提议']
  ]
  for(const [item,want]of lines)assert.equal(journalLine(item),want,JSON.stringify(item))

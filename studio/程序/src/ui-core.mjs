@@ -116,7 +116,7 @@ export function actorName(actor){
  if(a==='import')return '聊天导入'
  return '系统'
 }
-// A decided proposal says what it was: 「你确认了：给周然派活：灯具清单，周五交（来自设计组群）」.
+// A decided proposal says what it was: 「你确认了：给蓝雀派活：灯具清单，周五交（来自设计组群）」.
 const decidedWords={'inbox-accept':'确认了：','inbox-reject':'放弃了：','inbox-accept-high':'确认了 '}
 export function journalLine(item){
  const type=String(item?.type??'')

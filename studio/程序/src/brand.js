@@ -28,7 +28,7 @@ async function brandWrite(next){
 function brandFromServer(v){
  if(!v||typeof v!=='object')return
  const clean=brandClean(v)
- try{localStorage.setItem(brandKey,JSON.stringify(clean))}catch{}
+ if(!(typeof deskUI==='function'&&deskUI()&&space==='demo'))try{localStorage.setItem(brandKey,JSON.stringify(clean))}catch{}
  brand=clean;applyBrand()
 }
 const firmName=()=>brand.name||'设计所工作台'

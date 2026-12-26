@@ -1,0 +1,28 @@
+{
+  "drawings": {
+    "version": "1.0.0",
+    "upstream": "https://github.com/lucaong/minisearch",
+    "dependency": "minisearch@7.2.0",
+    "integrity": "sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==",
+    "files": {
+      "services/drawings.cjs": "52b97e771eebb54de71605040140c40e3b947a8857bca7ddd853a80c9b70d16d",
+      "vendor/minisearch.cjs": "21a36ec7f23f9da440a274958c7feaaad8ce77e0053ba5f9a75e91c79836d115",
+      "vendor/minisearch-license.txt": "70d37354d6395629fb99edb28cb37a5d356ffa24a48cd02a5def5b83a300a899",
+      "vendor/pdf-reader": "471448c5e0c32967b8e228c6b99eca404a70bb0a8521474f9bb9980bcb7eb198",
+      "samples/sample-a.pdf": "0e152c489bed934c6b2af6f7ae6116a1f2eb26ef1207ae6819059b49586f443a",
+      "samples/sample-b.pdf": "774177d0d4fd9d1a9ffd9f4f2535bf12dd4849743f37531e66c520d36980625f"
+    }
+  },
+  "tasks": {
+    "version": "1.0.0",
+    "upstream": "https://github.com/mholt/PapaParse",
+    "dependency": "papaparse@5.5.3",
+    "integrity": "sha512-5QvjGxYVjxO59MGU2lHVYpRWBBtKHnlIAcSe1uNFCkkptUh63NFRj0FJQm7nR67puEruUci/ZkjmEFrjCAyP4A==",
+    "files": {
+      "services/tasks.cjs": "2e80cecac72af61b1357cf44d71d044ea8abbb20d38c994d56a8c0ab3d3e7172",
+      "vendor/papaparse.cjs": "10778b8bb3e20177c52febb99e18ec53fd97ce447f4716ca10e00bae18a98594",
+      "vendor/papaparse-license.txt": "99aa68e4b42758b09828a46515f70369e5463458ab7a990189f641af2b8d9b4e",
+      "samples/tasks.csv": "fb9da594ebd881ba42f979395e68148bb88400b1b4a1737203d72df87b186856"
+    }
+  }
+}

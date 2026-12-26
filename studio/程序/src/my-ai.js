@@ -33,6 +33,7 @@ const MyAI=(()=>{
  const builtinReady=()=>{try{return online()&&typeof Assistant!=='undefined'&&!!Assistant&&typeof Assistant.available==='function'&&!!Assistant.available()}catch{return false}}
  // The mode that actually runs: builtin without a usable model works as mine (SPEC2 3.1).
  function mode(){
+  if(typeof deskUI==='function'&&deskUI())return 'off'
   const m=chosen()
   if(m==='off'||m==='mine')return m
   return builtinReady()?'builtin':'mine'

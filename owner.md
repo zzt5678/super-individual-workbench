@@ -4,11 +4,9 @@
 
 > **这是旧版单文件主理人页的说明**，对应仓库根目录的 `index.html`，已不再更新。现在的设计所工作台在 `studio/` 文件夹：老板看 [studio/使用说明.md](studio/使用说明.md)，产品介绍和开发说明看 [README.md](README.md)。旧版在浏览器里存的记录不会自动搬进新版。
 
-![主理人工作台首页，展示虚构项目与七日安排](preview.jpg)
-
 ## 快速开始
 
-1. [下载单文件工作台](https://github.com/zzt5678/super-individual-workbench/raw/refs/heads/main/index.html)，或点击仓库右上角 **Code → Download ZIP** 后解压。
+1. [下载单文件工作台](index.html)，或点击仓库右上角 **Code → Download ZIP** 后解压。
 2. 用桌面浏览器打开 `index.html`。无需安装依赖，图片和代码均已内嵌。
 3. 先用样例试一次改约，再点「进入我的工作台」保存自己的记录。
 

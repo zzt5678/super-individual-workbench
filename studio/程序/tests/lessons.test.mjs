@@ -46,7 +46,7 @@ test('二十多条中文问法按字二元组、标签与别名命中，闲事�
   ['客户问能不能便宜点','lesson:L10'],
   ['帮我订一下周五的会议室',''],
   ['整理一下发票',''],
-  ['给沈禾派活画立面图',''],
+  ['给橙鹿派活画立面图',''],
   ['卧室窗帘颜色',''],
   ['门口的地垫换一下',''],
   ['餐厅只看配色和灯光','']
@@ -137,7 +137,7 @@ test('状态：试用中与已核实都参与匹配，停用后不再提醒；�
 })
 test('派活与验收提示：最多三条，说明为什么命中；验收先列上一轮退回的地方',()=>{
  let s=library()
- const hints=SkillHints.forWork(s,{text:'让周然明天把软装清单发给客户',project:'p1'},day)
+ const hints=SkillHints.forWork(s,{text:'让蓝雀明天把软装清单发给客户',project:'p1'},day)
  assert(hints.length>=1&&hints.length<=3)
  assert.deepEqual(Object.keys(hints[0]).sort(),['checklist','id','title','why'])
  assert.equal(hints[0].id,'lesson:L7');assert.match(hints[0].why,/软装清单/)
@@ -239,7 +239,7 @@ test('整库导出：每条经验一份 SKILL.md，外加 AGENTS.md 目录；名
   const name=f.path.split('/')[0]
   assert.match(name,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);assert(name.length<=64)
   assert(f.text.startsWith('---\nname: '+name+'\ndescription: "'))
-  assert.doesNotMatch(f.text,/case_|林知夏|A17/)
+  assert.doesNotMatch(f.text,/case_|青松鼠|A17/)
  }
  assert(names.includes('studio-dining'))
  assert.match(files[0].text,/共 13 条经验/);assert.match(files[0].text,/所里的规矩与偏好\n\n- 报价单一律发 PDF/)

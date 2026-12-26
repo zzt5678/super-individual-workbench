@@ -40,7 +40,7 @@ test('离线演示：粘贴 → 对号入座 → 规则提取，结果进待确�
  await CI._run('next1')
  const W=CI._state()
  assert.equal(W.step,2)
- assert.equal(W.rows.find(r=>r.name==='沈禾').id,'u2');assert.equal(W.rows.find(r=>r.name==='我').type,'self')
+ assert.equal(W.rows.find(r=>r.name==='橙鹿').id,'u2');assert.equal(W.rows.find(r=>r.name==='我').type,'self')
  assert.equal(W.project,'p0','群聊自动认出主要在说光影庭院')
  assert.match(root.innerHTML,/这些人分别是谁/);assert.match(root.innerHTML,/按消息内容自动分配/)
  await CI._run('next2')
@@ -74,12 +74,12 @@ test('离线演示：粘贴 → 对号入座 → 规则提取，结果进待确�
 })
 test('往年资料：表格认成项目清单，自由文本按段落；格式拿不准时让老板选',async()=>{
  const {CI,root,ctx}=load()
- CI.open('项目名称\t客户\t电话\n山间茶舍\t吕女士\t13900000000\n')
+ CI.open('项目名称\t客户\t电话\n样板茶舍\t乙女士\tTEST-02\n')
  assert.equal(CI._state().mode,'data','粘贴表格自动切到往年资料')
  await CI._run('next1')
  assert.match(root.innerHTML,/项目清单/);assert.match(root.innerHTML,/联系方式不会放进去/)
  await CI._run('next2');await CI._run('start:rules')
- assert.deepEqual(JSON.parse(JSON.stringify(ctx.s.inbox[0].payload)),{name:'山间茶舍',brief:'客户：吕女士'})
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.s.inbox[0].payload)),{name:'样板茶舍',brief:'客户：乙女士'})
  CI.open('');await CI._run('mode:data')
  CI._state().text='以后所有立面图都要标插座和开关位置。\n\n今年返工最多的是餐厅立面。'
  await CI._run('next1')
@@ -117,7 +117,7 @@ test('所内版：显示发给哪个模型、多少字、分几批，可选姓�
  await CI._run('start:ai')
  assert.equal(consent,1,'问过一次再发')
  assert.equal(posted.ai.on,true);assert.equal(posted.ai.mask,true);assert.equal(posted.source,'chat');assert.equal(posted.format,'name-time')
- assert.deepEqual(JSON.parse(JSON.stringify(posted.map['沈禾'])),{type:'staff',id:'u2'})
+ assert.deepEqual(JSON.parse(JSON.stringify(posted.map['橙鹿'])),{type:'staff',id:'u2'})
  assert(posted.text.includes('周四前发我'),'原文交给工作台在那边保存与整理')
  for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))
  assert(calls.some(([p])=>p==='chat/batches/cb_1'),'会去看进度')
@@ -144,15 +144,15 @@ test('跳过的人不进规则、原文、离线 AI 材料或默认批次名，�
  let sent
  const MyAI={mode:()=>'mine',extractFlow:o=>{sent=o.parts;return o},pasteHTML:()=>''}
  const {CI,root}=load({showcase:true,MyAI})
- const input='陈屿：不应保留的样例文字\n我：周然，明天把光影庭院的图发给我\n周然：我周四上午发你\n沈禾：我周五再发一份给你'
+ const input='灰鲸：不应保留的样例文字\n我：蓝雀，明天把光影庭院的图发给我\n蓝雀：我周四上午发你\n橙鹿：我周五再发一份给你'
  CI.open(input)
  await CI._run('fmt:colon')
  const w=CI._state()
- w.rows.find(r=>r.name==='陈屿').type='ignore'
+ w.rows.find(r=>r.name==='灰鲸').type='ignore'
  w.project=''
  await CI._run('next2')
  assert.equal(w.freshMessages.length,3)
- assert(!w.name.includes('陈屿'))
+ assert(!w.name.includes('灰鲸'))
  assert(!w.preview.some(x=>x.payload.project))
  assert.match(text(root.innerHTML),/已排除 1 条/)
  await CI._run('start:paste')
@@ -192,12 +192,12 @@ test('上一次窗口的迟到响应不会改写本次选择',async()=>{
  const deferred=[]
  const {CI}=load({served:true,api:()=>new Promise(r=>deferred.push(r))})
  CI.open('第一批');CI.open(ChatParse.sample(DAY));await CI._run('next1')
- const row=CI._state().rows.find(x=>x.name==='沈禾')
+ const row=CI._state().rows.find(x=>x.name==='橙鹿')
  Object.assign(row,{manual:true,type:'ignore'})
- deferred[0]({names:{沈禾:{type:'self'}}})
- deferred[1]({names:{沈禾:{type:'staff',id:'u2'}}})
+ deferred[0]({names:{橙鹿:{type:'self'}}})
+ deferred[1]({names:{橙鹿:{type:'staff',id:'u2'}}})
  await new Promise(r=>setImmediate(r))
- assert.equal(CI._state().rows.find(x=>x.name==='沈禾').type,'ignore')
+ assert.equal(CI._state().rows.find(x=>x.name==='橙鹿').type,'ignore')
 })
 test('浏览器删除原文时在同一笔 IndexedDB 事务里删除批次和消息',async()=>{
  const operations=[]

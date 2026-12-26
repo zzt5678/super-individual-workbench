@@ -53,3 +53,15 @@ test('不是本机版时只给「复制给 AI」和经验包',()=>{
  const html=ctx.ConnectUI.inner()
  assert(html.includes('复制给 AI')&&html.includes('下载经验包')&&!html.includes('创建连接'))
 })
+
+test('桌面对话版连接未读回时不报零，常规权限和审计默认折叠',async()=>{
+ const {ctx}=load({deskUI:()=>true,api:async()=>({items:[{name:'纯交接',scope:'handoff',space:'private',projects:[],id:'tok_test',calls:1}],recent:[{name:'纯交接',tool:'get_queue',ok:true}],setup:{}})})
+ assert.match(ctx.ConnectUI.inner(),/正在读取连接/)
+ assert.doesNotMatch(ctx.ConnectUI.inner(),/还没有连接/)
+ await ctx.ConnectUI.load()
+ const html=ctx.ConnectUI.inner()
+ assert.match(html,/只接我交的事/)
+ assert.match(html,/class="setSection gwQuick"/)
+ assert.match(html,/<details><summary>最近的调用/)
+ assert.match(html,/<details><summary>更多权限和导入工具/)
+})

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微信资料库 · 设计所工作台</title>
+<style>
+:root{color-scheme:light;--bg:#f7f6f1;--paper:#fffefa;--ink:#252923;--muted:#626960;--rule:#e1e1d8;--rust:#9c452a;--green:#38674c;--pale:#eef3e9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #d8d9d0;border-radius:10px;background:var(--paper);padding:10px 16px;font-weight:550}
+button:hover{border-color:var(--green)}
+button:disabled{opacity:.52;cursor:wait}
+button.primary{background:var(--rust);color:white;border-color:var(--rust)}
+button.primary:hover{background:#853921}
+input{width:100%;min-width:0;border:1px solid #cecec4;border-radius:10px;background:#fff;padding:9px 12px}
+:focus-visible{outline:3px solid #aa6e49;outline-offset:3px}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--rule);background:var(--paper)}
+nav,main{width:min(1080px,92%);margin:auto}
+nav,.line,.buttons,.brand,.pair,.stage,.legend{display:flex;align-items:center;gap:12px}
+nav,.line,.pair{justify-content:space-between}
+nav{min-height:73px;font-size:14px}
+.brand{gap:10px;font-size:17px;font-weight:650}
+.brand svg{width:30px;color:var(--rust)}
+main{padding:46px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(31px,4vw,40px);line-height:1.36;letter-spacing:-1px;font-weight:650}
+h2{font-weight:650;font-size:20px}
+h3{font-size:15px;font-weight:600}
+small,.small{font-size:13px;color:var(--muted)}
+.kicker{font-weight:560;color:var(--rust);font-size:13px;margin:0 0 7px;letter-spacing:1px}
+.sub{color:var(--muted);margin:7px 0 27px}
+.layout{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(318px,1fr);gap:20px;align-items:start}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:27px 28px;min-width:0}
+.side{display:grid;gap:18px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:20px;background:#f8ebdf;color:#804020;font-size:13px;white-space:nowrap}
+.pill:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.pill.ok{background:var(--pale);color:var(--green)}
+.pill.bad,.warn{color:#a33926;background:#fff0e9}
+.warn{border-radius:10px;padding:13px 16px;margin-top:14px}
+.buttons{flex-wrap:wrap;margin-top:18px;gap:9px}
+.steps{list-style:none;margin:22px 0 0;padding:0}
+.stage{align-items:flex-start;position:relative;gap:15px;padding-bottom:22px}
+.stage:last-child{padding-bottom:0}
+.stage:not(:last-child):before{content:"";height:calc(100% - 24px);width:1px;position:absolute;left:14px;top:27px;background:var(--rule)}
+.dot{font:600 13px/1 system-ui;display:grid;place-items:center;width:29px;height:29px;flex-shrink:0;z-index:1;border-radius:50%;border:1px solid var(--rule);color:#7c8179;background:var(--paper)}
+.done .dot{color:var(--green);background:var(--pale);border-color:#dbe7d6}
+.now .dot{background:var(--rust);color:white;border-color:var(--rust)}
+.stage p{font-size:14px;color:var(--muted);margin-top:2px}
+.stage h3{line-height:1.9}
+.note{font-size:14px;color:var(--muted);margin:9px 0}
+.proof{background:var(--pale);padding:12px 16px;border-radius:12px;color:#345c42;margin:20px 0 0;font-size:14px}
+.license{border-top:1px solid var(--rule);margin-top:20px;padding-top:15px}
+.pair{gap:14px;flex-wrap:wrap;font-size:14px;padding:5px 0}
+.pair span:first-child,.event time{color:var(--muted)}
+.pair b{font-weight:550;font-variant-numeric:tabular-nums}
+.legend{flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:21px;justify-content:space-between}
+.legend a{color:var(--rust)}
+details{margin-top:16px}
+summary{color:var(--muted);font-size:14px;cursor:pointer}
+.event{display:flex;gap:12px;padding:6px 0;font-size:13px}
+.event time{font-variant-numeric:tabular-nums}
+.selector{display:flex;align-items:center;gap:8px;margin:12px 0}
+.selector button{flex-shrink:0}
+#rows{display:grid;gap:7px;overflow-wrap:anywhere}
+#rows button{text-align:left;font-weight:500}
+#rows article{border-top:1px solid var(--rule);padding:10px 0;white-space:pre-wrap;font-size:14px}
+#privacy{border:1px solid #dfe3d9;background:#eff2ea;padding:20px 25px;border-radius:15px}
+#privacy p{font-size:14px;color:#505b4f;margin-top:5px}
+@media(max-width:805px){.layout{grid-template-columns:1fr}main{padding:27px 0}.panel{padding:22px}.sub{margin-bottom:18px}nav{min-height:62px}}
+@media(max-width:470px){body{font-size:14px}.panel{padding:20px 17px}.stage p{font-size:13px}.brand{font-size:16px}h2{font-size:18px}.pair{gap:4px 10px}button,input{font-size:15px}.buttons button{flex:auto}.stage{gap:10px}.legend{gap:5px}}
+</style>
+</head>
+<body>
+<header><nav><a class="brand" href="/"><svg viewBox="0 0 42 38" fill="currentColor" aria-hidden="true"><path d="M0 11 14 3v27L0 38zm17-3 14-8v27l-14 8zm17-5 8 4v26l-8-4z"/></svg>设计所工作台</a><a href="/">返回工作台 ↗</a></nav></header>
+<main>
+<p class="kicker">本机助手　/　内置项目</p>
+<h1>微信资料库</h1>
+<p class="sub">在这台 Mac 上查询已授权的本地资料。聊天内容留在本机。</p>
+<div class="layout">
+<section class="panel" aria-labelledby="progress">
+<div class="line"><h2 id="progress">部署进度</h2><span role="status" id="state" class="pill">正在连接</span></div>
+<ol class="steps" id="steps"></ol>
+<p id="proof" class="proof" hidden></p>
+<p id="problem" class="warn" hidden role="alert"></p>
+<div class="buttons">
+<button id="cancel" hidden>停止部署</button>
+<button id="deploy" class="primary" hidden>重新部署</button>
+<button id="verify" hidden>本机复验</button>
+</div>
+<div class="license">
+<div class="pair"><span>本次部署授权</span><b id="expiry">等待首次激活</b></div>
+<div class="pair"><span>DeepSeek 调用</span><b id="calls">核对中</b></div>
+<details><summary>本次执行记录</summary><div id="events"></div></details>
+</div>
+</section>
+<div class="side">
+<section class="panel">
+<h2 id="title">准备查询环境</h2>
+<p class="note" id="note">工作台准备就绪后，可选择一份已有的只读快照。</p>
+<div id="load" hidden>
+<div id="empty">
+<button id="pick" class="primary">选择已授权的快照目录</button>
+<p class="note">选择含 snapshot-manifest.json 的静态资料目录。这里不接入正在运行的微信。</p>
+</div>
+<div id="search" hidden>
+<div class="pair"><span id="checked"></span><button id="forget">清除选择</button></div>
+<label for="term" id="label">联系人或群名称</label>
+<div class="selector"><input id="term" type="text" autocomplete="off" maxlength="80" placeholder="输入名称的一部分"><button id="find" class="primary">查找</button></div>
+<div class="pair"><span id="count" role="status"></span><button id="back" hidden>换个会话</button></div>
+<div id="rows"></div>
+</div>
+</div>
+<p role="alert" class="warn" hidden id="queryError"></p>
+</section>
+<section id="privacy">
+<h3>这次 DeepSeek 做什么？</h3>
+<p>根据系统和工具状态选择安装方案，处理失败并复核样例。它看不到目录、联系人和聊天记录。</p>
+<p>授权从首次激活起持续 24 小时。到期停止模型调用，本机查询可以继续使用。</p>
+</section>
+</div>
+</div>
+<div class="legend"><span>仅限个人试用 · 只读组件　<a rel="noopener noreferrer" target="_blank" href="https://github.com/mcncarl/yichen-skills/tree/main/yichen-wechat-local-vault">查看项目来源 ↗</a></span><span id="revision"></span></div>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const clock=v=>new Date(v).toLocaleTimeString('zh-CN',{hour12:false})
+const format=v=>new Date(v).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+const opText={deploy:'新建独立目录',verify:'本机复验',text:'现有 Python 缺少所需组件',full:'本机有完整 Python',absent:'需要独立的 Python',github:'固定版本 · GitHub',relay:'固定版本 · 专用下载通道',three:'3 个文件均匹配',local:'使用本机 Python',portable:'使用独立 Python',extend:'检查异常快照和只读限制',finish:'基础检查通过',stop:'暂停本次部署',local_github:'本机 Python，直连 GitHub',local_relay:'本机 Python，专用下载通道',portable_github:'独立 Python，直连 GitHub',portable_relay:'独立 Python，专用下载通道',runtime:'本机运行环境异常',source:'直连未完成',both:'环境和网络均需调整',offline:'等待服务恢复',model:'等待模型重试',busy:'正在排队',rate:'等待冷却'}
+const stages={start:'开始',inspect:'检测环境',plan:'选择方案',download:'获取组件',checked:'校验版本',runtime:'准备环境',sample:'验证虚构会话',base:'基础验收通过',extended:'扩展验收通过',committed:'已启用',review:'复核结果',repair:'调整方案',fault:'遇到问题',retry:'自动重试'}
+let current=null,wait=0,record='',title='',hide=0,epoch=0,pending=false
+function text(id,value){$(id).textContent=value}
+function element(tag,value,cls=''){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el}
+async function call(path='',body){
+ const response=await fetch('/api/v1/day-project'+path,{method:body?'POST':'GET',headers:{'X-Studio-Space':'private','X-Studio-Local':'owner-ui','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
+ const r=await response.json()
+ if(!response.ok)throw Error(r.error||'请从菜单栏重新打开工作台。')
+ return r
+}
+function draw(s){
+ current=s
+ const find=k=>s.events.filter(e=>e.stage===k).at(-1)
+ const value=k=>opText[find(k)?.choice]||''
+ const ready=s.ready
+ const ok=s.status==='ready'
+ const running=s.running
+ const done=s.status==='failed'
+ const review=s.mode==='verify'
+ const plan=find('repair')?value('repair'):value('plan')
+ text('state',running?'进行中':ok?'样例通过':done?'已停止':'正在准备')
+ $('state').className='pill'+(ok?' ok':done?' bad':'')
+ text('progress',review?'本机复验':'部署进度')
+ const list=review?[['本机复验',!!find('extended'),'核对只读组件、合成会话与异常输入']]:[
+  ['检查这台 Mac',!!find('inspect'),value('inspect')||'检查系统、芯片和 Python'],
+  ['DeepSeek 选择方案',!!plan,plan||'仅发送系统和工具状态'],
+  ['下载并核对组件',!!find('checked'),find('checked')?'三个只读文件与固定版本一致':value('download')||'核对项目版本和文件校验值'],
+  ['运行本机样例',!!find('base'),find('base')?'联系人、消息和关键词检查通过':value('runtime')||'使用虚构资料，测试跨会话隔离'],
+  ['DeepSeek 复核',!!find('committed'),find('extended')?'只读限制和异常快照检查通过':value('review')||'根据验收结果决定是否追加检查']
+ ]
+ let waiting=true
+ $('steps').replaceChildren(...list.map(([label,passed,note],i)=>{
+  const active=!passed&&waiting
+  if(!passed)waiting=false
+  const row=element('li','','stage '+(passed?'done':active?'now':''))
+  const body=element('div','')
+  body.append(element('h3',label),element('p',note))
+  row.append(element('span',passed?'✓':active&&done?'!':String(i+1),'dot'),body)
+  return row
+ }))
+ $('proof').hidden=!s.proof
+ if(s.proof)text('proof','样例检查 · 联系人 '+s.proof.contacts+' 位，消息 '+s.proof.history+' 条，关键词命中 '+s.proof.keyword+' 条，其他会话误命中 '+s.proof.cross+' 条。')
+ $('problem').hidden=!s.problem
+ text('problem',s.problem||'')
+ $('cancel').hidden=!running
+ $('verify').hidden=!ready||running
+ $('deploy').hidden=s.existing||running||s.expired||!done||s.error==='closed'
+ $('load').hidden=!ready||running
+ text('expiry',s.expired?'已到期':s.until?format(s.until)+' 到期':'等待首次激活')
+ text('calls',s.calls+' 次 · 仅部署')
+ if(s.existing){
+  const link=document.querySelector('nav a:last-child')
+  link.href='/?assistant=open'
+  link.textContent='返回原对话'
+  document.title='微信资料库 · 老板工作台'
+  const brand=document.querySelector('nav .brand')
+  brand.lastChild.nodeValue='老板工作台'
+  document.querySelector('.license').hidden=true
+  document.querySelector('.kicker').textContent='工作台工具'
+  document.querySelector('.legend span:first-child').firstChild.nodeValue='本机只读　'
+  text('progress','组件状态')
+  if(ok&&!running)text('state','可用')
+  document.querySelector('#privacy h3').textContent='资料仅在本机查询'
+  document.querySelector('#privacy p').textContent='查询不调用模型，样例复验也不计费。'
+  document.querySelector('#privacy p:last-child').textContent='对话助手只知道样例是否通过，不能查看资料内容。'
+ }
+ text('revision','项目版本 '+s.project.revision.slice(0,10))
+ if($('search').hidden){
+  text('title',ready&&!running?'选择你的资料':done?'等待重新部署':'准备查询环境')
+  text('note',ready&&!running?(ok?'样例验证已完成，当前未选择个人资料。':'使用先前已验证的版本。'):done?'请查看部署记录，尚未打开任何个人资料。':'工作台正在准备只读查询组件，完成后可选择本地快照。')
+ }
+ $('events').replaceChildren(...s.events.map(e=>{
+  const line=element('div','','event')
+  line.append(element('time',clock(e.at)),element('span',(e.by==='deepseek'?'DeepSeek · ':'')+stages[e.stage]+(opText[e.choice]?' · '+opText[e.choice]:'')))
+  return line
+ }))
+ clearTimeout(wait)
+ if(!pending)wait=setTimeout(load,running?950:30000)
+}
+async function load(){
+ try{const r=await call();if(!pending)draw(r)}
+ catch(e){text('problem','连接已中断，请从菜单栏的工作台重新打开。');$('problem').hidden=false;wait=setTimeout(load,4500)}
+}
+function reset(){
+ clearTimeout(hide);epoch++
+ record='';title=''
+ $('term').value='';$('rows').replaceChildren()
+ $('search').hidden=true;$('empty').hidden=false;$('back').hidden=true
+ $('queryError').hidden=true
+ if(current)draw(current)
+}
+function touch(){
+ clearTimeout(hide)
+ hide=setTimeout(()=>{reset();call('/forget',{}).catch(()=>{})},300000)
+}
+function contactMode(){
+ record='';$('term').value='';$('back').hidden=true;$('rows').replaceChildren()
+ text('count','');text('title','查找会话');text('label','联系人或群名称');text('find','查找');$('term').placeholder='输入名称的一部分'
+}
+async function action(op){
+ if(pending)return
+ clearTimeout(wait)
+ pending=true
+ $('queryError').hidden=true
+ const start=epoch
+ for(const b of document.querySelectorAll('button'))b.disabled=true
+ try{
+  if(['deploy','verify','cancel'].includes(op)){
+   reset()
+   draw(await call('/'+op,{}));return
+  }
+  if(op==='forget'){reset();await call('/forget',{});return}
+  if(op==='pick'){
+   const r=await call('/select',{})
+   if(r.cancelled||epoch!==start)return
+   $('empty').hidden=true;$('search').hidden=false
+   contactMode()
+   text('checked','已验证 '+r.files+' 项'+(r.partial?' · 含未核索引':''))
+   text('note','只在本机显示，闲置 5 分钟后清空。')
+   touch()
+  }
+  if(op==='back'){contactMode();touch()}
+  if(op==='find'){
+   const q=$('term').value.trim()
+   if(!record&&!q)throw Error('请输入联系人或群名称。')
+   const r=record?await call('/messages',{id:record,q}):await call('/contacts',{q})
+   if(epoch!==start)return
+   touch()
+   text('count',r.items.length===30?'仅显示前 30 项':'共 '+r.items.length+' 项')
+   $('rows').replaceChildren(...r.items.map(item=>{
+    if(!record){
+     const button=element('button',item.label)
+     button.onclick=()=>{
+      if(pending)return
+      record=item.id;title=item.label;$('term').value='';$('back').hidden=false
+      text('title',title);text('label','会话内关键词');text('find','搜索');$('term').placeholder='留空显示最近消息'
+      $('rows').replaceChildren();text('count','');action('find')
+     }
+     return button
+    }
+    const line=element('article','')
+    line.append(element('small',item.at),element('div',item.text))
+    return line
+   }))
+  }
+ }catch(e){$('rows').replaceChildren();text('count','');text('queryError',e.message);$('queryError').hidden=false}
+ finally{
+  pending=false
+  for(const b of document.querySelectorAll('button'))b.disabled=false
+  clearTimeout(wait)
+  wait=setTimeout(load,current?.running?750:30000)
+ }
+}
+for(const name of ['cancel','deploy','verify','pick','forget','back','find'])$(name).onclick=()=>action(name)
+$('term').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)action('find')}
+window.addEventListener('pagehide',reset)
+load()
+</script>
+</body>
+</html>

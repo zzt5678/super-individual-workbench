@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>远端语音桥 · Voice Bridge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>Voice Bridge</strong><span class="version">0.1.0</span></div></header>
+<main>
+<div class="heading"><h1>远端语音桥</h1><p>通过 UU 操作远端 Mac，让那台电脑听见你的声音。</p></div>
+<div class="grid">
+<section class="card setup" aria-labelledby="routeTitle">
+<h2 id="routeTitle">音频设置</h2>
+<fieldset id="settings">
+<legend>这台电脑是</legend>
+<div class="roles">
+<label><input type="radio" name="role" value="host"><span>被控 Mac</span></label>
+<label><input type="radio" name="role" value="control"><span>控制端电脑</span></label>
+</div>
+<div id="hostSettings"><label for="mode">用途</label><select id="mode">
+<option value="app">和 Mac 上的应用语音</option>
+<option value="talk">和 Mac 旁的人对讲</option>
+<option value="duplex">和应用语音 · 双虚拟声卡回传</option>
+</select></div>
+<p class="note" id="routeHelp"></p>
+<div id="driverHelp" hidden><a href="https://github.com/ExistentialAudio/BlackHole#installation-instructions" target="_blank" rel="noreferrer">获取 BlackHole 虚拟声卡 ↗</a></div>
+<details id="devicePanel"><summary>音频设备与自检</summary>
+<p class="note">读取设备名称时，浏览器可能请求麦克风权限。检查结束即释放临时输入。</p>
+<button type="button" id="devices">检查音频设备</button><p id="deviceStatus" role="status"></p>
+<div id="inputRow"><label for="input">本机发送的音源</label><select id="input"><option value="">系统默认麦克风</option></select></div>
+<div id="outputRow"><label for="output">本机播放位置</label><select id="output"><option value="">系统默认输出</option></select></div>
+</details>
+<details><summary>网络设置</summary>
+<label for="network">连接方式</label><select id="network"><option value="auto">自动直连（使用 STUN）</option><option value="local">仅尝试本地网络</option><option value="relay">使用自己的 TURN 中继</option></select>
+<div id="stunFields"><label for="stun">STUN 地址</label><input id="stun" value="stun:stun.cloudflare.com:3478" spellcheck="false"></div>
+<div id="relayFields" hidden><label for="turn">TURN 地址</label><input id="turn" placeholder="turns:relay.example.org:443?transport=tcp" spellcheck="false"><label for="turnUser">临时用户名</label><input id="turnUser" autocomplete="off"><label for="turnPass">临时密码</label><input id="turnPass" type="password" autocomplete="off"></div>
+<p class="note">STUN 用于发现网络地址。直连受限时可在两端填写自己的 TURN 凭据，中继只转发加密媒体。</p>
+</details>
+</fieldset></section>
+<div class="right">
+<section class="card pairing" aria-labelledby="pairTitle"><h2 id="pairTitle">连接两台电脑</h2>
+<p id="pairHelp"></p>
+<div id="outgoingBox" hidden><label id="outgoingLabel" for="outgoing">本机配对码</label><textarea id="outgoing" readonly spellcheck="false"></textarea><button id="copy" type="button">复制配对码</button><span id="copyStatus" role="status"></span></div>
+<div id="incomingBox"><label id="incomingLabel" for="incoming">对端配对码</label><textarea id="incoming" spellcheck="false" autocomplete="off" placeholder="粘贴另一台电脑生成的配对码"></textarea></div>
+<button id="action" type="button" class="primary">生成邀请</button>
+<p class="error" id="error" role="alert"></p>
+</section>
+<section class="monitor" aria-labelledby="sessionTitle"><div class="monitorHead"><h2 id="sessionTitle">通话状态</h2><span id="lamp" class="lamp"></span></div>
+<p id="status" role="status">尚未连接</p>
+<div class="stats"><div><span>本机已发送</span><strong id="sent">—</strong></div><div><span>本机已收到</span><strong id="received">—</strong></div><div><span>网络路径</span><strong id="path">—</strong></div></div>
+<div class="controls"><button id="mute" hidden>静音麦克风</button><button id="play" hidden>允许播放对端声音</button><button id="end" hidden>结束连接</button></div>
+</section></div></div>
+<footer>独立开源工具 · 配对码通过 UU 剪贴板交换，语音桥使用 WebRTC 传输音频。</footer>
+<audio id="remote" playsinline></audio>
+</main>
+<script src="signaling.js"></script>
+<script src="bridge.js"></script>
+</body></html>

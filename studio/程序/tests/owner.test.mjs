@@ -21,7 +21,7 @@ test('只填项目名可开工，不造面积、人员、风格或公司知识',
  assert.throws(()=>act(s,'entry',{body:'   '}))
 })
 test('一句话匹配人名、项目和自然日，保留原话并进入员工与项目记录',()=>{
- const s=start(),body='陈屿明天把光影庭院的餐厅图给我'
+ const s=start(),body='灰鲸明天把光影庭院的餐厅图给我'
  const args=O.infer(s,body,d)
  assert.deepEqual({owner:args.owner,project:args.project,due:args.due,issue:args.issue,title:args.title},{owner:'u1',project:'p0',due:shift(d,1),issue:'',title:'餐厅图'})
  const next=act(s,'entry',{body,owner:args.owner,project:args.project,due:args.due})
@@ -30,12 +30,12 @@ test('一句话匹配人名、项目和自然日，保留原话并进入员工�
  assert.equal(next.changes[0].project,'p0');assert.match(next.changes[0].msg,/消息尚未发送/)
  assert.equal(O.infer(s,'光影庭院下周三提醒我复核',d).due,'2026-12-23')
  assert.equal(O.infer(s,'12月24日复尺',d).due,'2026-12-24')
- assert.equal(O.infer(s,'陈屿大后天交稿',d).due,shift(d,3))
+ assert.equal(O.infer(s,'灰鲸大后天交稿',d).due,shift(d,3))
 })
 test('重名、多位员工、多个项目、取消和存在歧义的日期不擅自指派',()=>{
  const s=start();s.people.push({...s.people[1],id:'repeat'})
- assert.equal(O.infer(s,'陈屿明天交稿',d).owner,'')
- for(const body of ['周然和许宁处理','许宁明天不用来','沈禾已经交稿','提醒我找沈禾'])assert.equal(O.infer(s,body,d).owner,'')
+ assert.equal(O.infer(s,'灰鲸明天交稿',d).owner,'')
+ for(const body of ['蓝雀和紫兔处理','紫兔明天不用来','橙鹿已经交稿','提醒我找橙鹿'])assert.equal(O.infer(s,body,d).owner,'')
  assert.equal(O.infer(s,'光影庭院和原木公寓的报价',d).project,'')
  assert.equal(O.infer(s,'明天或后天来',d).due,'')
  assert.equal(O.infer(s,'2月30日',d).due,'')

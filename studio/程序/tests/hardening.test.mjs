@@ -115,7 +115,7 @@ test('CVB-3 资料正文：能外发、在范围内才给；搜索也看正文',
 })
 
 test('SEC-3 填写端猜错计数的归属：只按代理加上的真实地址，经本机代理且没带地址的不计数',()=>{
- const o={origin:'https://reply.example.cn'}
+ const o={origin:'https://reply.example.org'}
  const rows=[
   // [socket address, X-Forwarded-For, options, key]
   ['127.0.0.1','',o,null],

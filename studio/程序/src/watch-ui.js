@@ -43,7 +43,7 @@ const WatchUI=(()=>{
   const label=String(x.label||'').trim()||String(x.path||'').split(/[\\/]/).filter(Boolean).pop()||'文件夹'
   const sure=V.sure===id
   return '<li class="watchDir" data-key="wd-'+esc(id)+'" data-on="'+(x.on===false?'off':'on')+'">'+
-   '<div class="watchMain"><b>'+esc(label)+(x.on===false?' <span class="tag outline">已暂停</span>':'')+'</b><small class="watchPath">'+esc(x.path||'')+'</small><small>'+esc(counts(x))+'</small>'+
+   '<div class="watchMain"><b>'+esc(label)+(x.localOnly?' <span class="tag outline">仅本机规则</span>':'')+(x.on===false?' <span class="tag outline">已暂停</span>':'')+'</b><small class="watchPath">'+esc(x.path||'')+'</small><small>'+esc(counts(x))+'</small>'+
    (x.error?alarm(x.error):'')+skippedList(x)+'</div>'+
    (ok?'<div class="setCtl">'+btn(x.on===false?'继续读':'暂停','set:watch:toggle:'+id,'plain',x.on===false?'rotate-ccw':'minus')+btn(sure?'再点一次移除':'移除','set:watch:remove:'+id,'ghostBtn','trash-2')+'</div>':'')+
    '</li>'
@@ -70,7 +70,7 @@ const WatchUI=(()=>{
    btn('检查','set:watch:check','plain','search')+(V.check&&!V.check.error&&!V.checkError?btn('加上','set:watch:add','mainBtn','plus'):'')+'</div></div>'+checkHTML()
   const list=dirs.length?'<ul class="setList watchList">'+dirs.map(dirHTML).join('')+'</ul>':note('还没有加文件夹。')
   const scan=dirs.length?setRowLike('现在读一次','工作台开着时每 10 分钟看一次，打开首页或你的 AI 来领活时也会看。急的话点这里。',btn('现在读一次','set:watch:scan','plain','refresh-cw')):''
-  return intro+safe+note(whoReads())+(V.error?alarm(V.error):'')+list+scan+add
+  return intro+safe+(dirs.some(x=>x.localOnly)?note('标记「仅本机规则」的导出文件夹只在本机整理，不进入外部 AI 的待处理队列。'):note(whoReads()))+(V.error?alarm(V.error):'')+list+scan+add
  }
  const setRowLike=(name,sub,ctl)=>typeof setRow==='function'?setRow(name,sub,ctl):'<div class="setRow"><div><b>'+esc(name)+'</b><small>'+esc(sub)+'</small></div><div class="setCtl">'+ctl+'</div></div>'
  function take(r){

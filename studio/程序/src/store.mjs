@@ -98,7 +98,7 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
   db.prepare('INSERT INTO journal(space,rev,at,actor,via,type,command,cid) VALUES(?,?,?,?,?,?,?,?)').run(space,revision,now(),actor,String(via).slice(0,80),String(command?.type||'unknown').slice(0,40),text,cid)
  }
  // The only snapshot writer for new code. `extra(db)` runs inside the same transaction.
- function commit(space,from,next,{actor,via,command,cid='',extra,conflict='写入冲突，请刷新后重试'}){
+ function commit(space,from,next,{actor,via,command,cid='',extra,verify,conflict='写入冲突，请刷新后重试'}){
   if(busy)throw Error(busy)
   ensure(next.rev===from.rev+1||next.rev>from.rev,'修订号无效')
   return tx(()=>{
@@ -110,6 +110,7 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
    const data=JSON.stringify(next)
    const r=db.prepare('UPDATE snapshots SET rev=?,data=? WHERE space=? AND rev=?').run(next.rev,data,space,from.rev)
    ensure(r.changes===1,conflict)
+   verify?.()
    sizes[space]=data.length
    if(data.length>limits.warnBytes&&at-(warned[space]||0)>36e5){warned[space]=at;log?.warn?.('snapshot-size',{space,bytes:data.length})}
    return next
@@ -136,7 +137,7 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
   let next
   try{prepare?.(current);next=change(current,c,on,'i'+randomUUID(),label)}
   catch(e){if(stale)e.conflict=true;throw e}
-  // A decided proposal is logged with what it was (「给周然派活：灯具清单…（来自设计组群）」), not just its id.
+  // A decided proposal is logged with what it was (「给蓝雀派活：灯具清单…（来自设计组群）」), not just its id.
   const about=typeof c?.type==='string'&&c.type.startsWith('inbox-')&&typeof next.changes?.[0]?.about==='string'?next.changes[0].about.slice(0,300):''
   commit(space,current,next,{actor,via,command:about?{...c,about}:c,cid})
   return {state:next,replayed:stale,base:current}
@@ -161,7 +162,8 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
  }
  const setting=(key,fallback=null)=>{const r=db.prepare('SELECT value FROM settings WHERE key=?').get(key);return r?JSON.parse(r.value):fallback}
  const setSetting=(key,value)=>value==null?db.prepare('DELETE FROM settings WHERE key=?').run(key):db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key,JSON.stringify(value))
- return {db,path,folder,table,tables:registry,get,rev,commit,apply,record,journal,claim,setting,setSetting,tx,size,archivedCount,limits,
+ const committed=(space,cid,rev)=>!!db.prepare("SELECT 1 FROM journal WHERE space=? AND cid=? AND rev=? AND actor='agent:本机助手'").get(space,cid,rev)
+ return {db,path,folder,table,tables:registry,get,rev,commit,apply,record,journal,claim,setting,setSetting,tx,size,archivedCount,limits,committed,
   get busy(){return busy},set busy(v){busy=v||''},
   close:()=>db.close()}
 }

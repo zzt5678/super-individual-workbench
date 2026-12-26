@@ -22,8 +22,8 @@ test('空库：只有什么都还没有时才算空；离岗的人、已处理�
   ['全新空间',emptyState(),true],
   ['没有快照',null,false],
   ['有项目',{...emptyState(),projects:[{id:'p1'}]},false],
-  ['有在岗同事',withPeople('周然'),false],
-  ['只有离岗同事',{...emptyState(),people:[{id:'u1',name:'周然',left:'2026-12-01'}]},true],
+  ['有在岗同事',withPeople('蓝雀'),false],
+  ['只有离岗同事',{...emptyState(),people:[{id:'u1',name:'蓝雀',left:'2026-12-01'}]},true],
   ['有事项',{...emptyState(),tasks:[{id:'t1'}]},false],
   ['有资料',{...emptyState(),assets:[{id:'a1'}]},false],
   ['有派活',{...emptyState(),dispatch:{work:[{id:'w1'}]}},false],
@@ -36,7 +36,7 @@ test('空库：只有什么都还没有时才算空；离岗的人、已处理�
 })
 
 test('什么时候出现四步引导：只在我的设计所；空库或走到一半时出现，走完或跳过就不再出现',()=>{
- const empty=emptyState(),full=withPeople('周然')
+ const empty=emptyState(),full=withPeople('蓝雀')
  for(const [label,st,flags,ctx,want] of [
   ['空库第一次打开',empty,null,own,true],
   ['示例数据不出现',empty,null,{space:'demo',showcase:false},false],

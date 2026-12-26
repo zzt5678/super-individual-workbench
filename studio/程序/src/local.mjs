@@ -40,8 +40,10 @@ export async function probe(addr,timeouts=[1500,4000,8000]){
 async function main(){
  const mode=process.argv[2]||'start'
  const explicit=process.argv[3]&&process.argv[3]!=='-'
- const folder=explicit?resolve(process.argv[3]):defaultDataDir()
- const port=Number(process.argv[4]||4179)
+ // A bound personal copy has separate records, cookies and loopback port. Never migrate a production store into it.
+ const personal=existsSync(join(root,'reader-binding.local.json'))
+ const folder=explicit?resolve(process.argv[3]):defaultDataDir()+(personal&&!process.env.STUDIO_DATA?'-Personal-1.6':'')
+ const port=Number(process.argv[4]||(personal?16179:4179))
  if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('本机端口不正确')
  const addr='http://127.0.0.1:'+port,tag=instanceTag(folder,port),build=buildId(root)
  const health=async timeouts=>classify(await probe(addr,timeouts),{tag,build})
@@ -54,6 +56,7 @@ async function main(){
  }
  // Earlier releases kept a per-start key next to the old data folder (.stop-<port>).
  async function closeLegacy(){
+  if(personal)return false
   for(const dir of [folder,...legacyDirs(root)]){
    const f=join(dir,'.stop-'+port)
    if(existsSync(f)&&await close(readFileSync(f,'utf8').trim()))return true
@@ -67,7 +70,7 @@ async function main(){
   // A failed copy leaves migration-failed.json (shown in settings) and is tried again on the next start.
   if(process.argv[5]==='migrate')await migrateLegacy({target:folder,legacy:legacyDirs(root),log}).catch(()=>{})
   const key=installKey(folder)
-  const server=app({folder,key,localSeat:true,instance:tag,build,staffPort:port===4179?4181:0,lanPort:port+3>65535?0:port+3,log})
+  const server=app({folder,key,localSeat:true,personal,instance:tag,build,staffPort:port===4179?4181:0,lanPort:port+3>65535?0:port+3,log})
   server.on('error',e=>{log.error('listen',e);console.error('本机端口不可用');process.exitCode=1})
   server.listen(port,'127.0.0.1',()=>console.log('服务已启动 '+addr+' 版本 '+VERSION))
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close())
@@ -93,7 +96,7 @@ async function main(){
   const out=openSync(join(folder,'logs','launcher.log'),'a',0o600)
   const env={PATH:process.env.PATH||''}
   for(const k of ['SystemRoot','windir','TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TZ'])if(process.env[k])env[k]=process.env[k]
-  const child=spawn(process.execPath,[self,'run',folder,String(port),explicit||process.env.STUDIO_DATA?'':'migrate'],{cwd:root,detached:true,stdio:['ignore',out,out],env,windowsHide:true})
+  const child=spawn(process.execPath,[self,'run',folder,String(port),personal||explicit||process.env.STUDIO_DATA?'':'migrate'],{cwd:root,detached:true,stdio:['ignore',out,out],env,windowsHide:true})
   child.unref()
   let ready=false
   for(let i=0;i<150&&!ready;i++){

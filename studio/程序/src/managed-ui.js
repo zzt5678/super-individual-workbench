@@ -7,7 +7,8 @@ const ManagedUI=(()=>{
  const cardLabels={setup:'部署卡',daily:'自动任务卡'}
  const statuses={ready:'已激活',pending:'处理中',ok:'已使用',denied:'已失效',expired:'已过期',used:'本期已用',failed:'调用未完成',upstream:'调用未完成',exhausted:'额度已用完'}
  const valid=c=>c&&c.expires>Date.now()&&c.remaining>0&&!['expired','denied','failed','upstream','exhausted'].includes(c.state)
- const summary=c=>c?'尾号 '+c.suffix+' · '+(statuses[c.state]||'待核对')+' · 剩余 '+c.remaining+' 次 · '+new Date(c.expires).toLocaleDateString()+' 到期':'尚未激活'
+ const expDate=ms=>{const t=new Date(ms);return isNaN(t)?'':t.getFullYear()+'年'+(t.getMonth()+1)+'月'+t.getDate()+'日'}
+ const summary=c=>c?'尾号 '+c.suffix+' · '+(statuses[c.state]||'待核对')+' · 剩余 '+c.remaining+' 次 · '+expDate(c.expires)+'到期':'尚未激活'
  const dailyCopy='只发送待验收、进度受阻、等你决定、待确认、尚未发出这五类数量，每类最多记 99。不会发送姓名、任务内容和聊天记录。'
  function card(k){
   const c=state?.cards?.[k]
@@ -44,7 +45,7 @@ const ManagedUI=(()=>{
    '<p>先检查工具，再核对将要创建的文件。检查不联网，不会安装软件或改动已有项目。</p>'+
    '<div class="msField"><label>这台电脑主要用来做什么<select id="msProfile"'+(busy?' disabled':'')+'>'+options+'</select></label>'+btn(scan?'重新检查':'检查这台电脑','check','plain','clipboard-check')+'</div>'+
    (scan?planHTML(scan):'')+
-   (host?'<div class="msBlock"><h3>一次性部署</h3>'+hint('授权服务 '+host+'。只接受发行方的卡密，不要填 API 密钥。激活只绑定本机，不扣次数。')+card('setup')+'</div>':setNote('本地版可以直接准备工作区。要用部署卡和自动任务卡，请使用发行方配置好授权地址的安装包。'))+
+   (host?'<div class="msBlock"><h3>一次性部署</h3>'+hint('授权服务 '+host+'。只接受发行方的卡密，不要填 API 密钥。激活只绑定本机，不扣次数。')+card('setup')+'</div>':state.dayProject?setNote('本机的微信资料库已配置 24 小时部署授权，日常自动任务未开通。')+'<a class="plain" href="/projects/wechat">查看授权与执行记录</a>':setNote('本地版可以直接准备工作区。要用部署卡和自动任务卡，请使用发行方配置好授权地址的安装包。'))+
    (scan&&!scan.issue?'<div class="tools">'+btn('创建工作区','apply','mainBtn','folder-open')+(host&&valid(c)&&scan.source==='local'?btn('让 DeepSeek 规划 · 1 次','plan','plain','sparkles'):'')+'</div>':'')+
    (done?'<div class="msDone">'+ic('circle-check')+'<span>已创建 '+h(done.root)+'，共 '+done.dirs.length+' 个目录、'+done.files.length+' 个文件。</span></div>':'')+
    (host?'<div class="msBlock"><h3>每日待办排序 · '+(state.enabled?'已开启':'已关闭')+'</h3>'+hint('与部署卡和自备模型分开。工作台服务运行时，有待办时每天最多调用一次 DeepSeek，按 UTC 零点重置。只建议先后顺序，不更改任务。'+dailyCopy)+card('daily')+
@@ -107,5 +108,14 @@ const ManagedUI=(()=>{
  }
  document.addEventListener('change',e=>{if(e.target.id==='msProfile'){profile=e.target.value;scan=null;note='';error='';Settings.refresh('managed')}})
  Settings.register({id:'managed',order:15,title:'部署与授权',render:section,load,onAct:raw=>raw==='go'?Settings.open('managed'):act(raw)})
- return {line}
+ async function inspect(profileId){
+  if(!seat()||busy||!Object.hasOwn(profiles,profileId))return
+  if(!state)await load()
+  profile=profileId;scan=null;note=error=''
+  Settings.refresh('managed')
+  Settings.open('managed')
+  if($('msProfile'))$('msProfile').value=profileId
+  await act('check')
+ }
+ return {line,inspect}
 })()

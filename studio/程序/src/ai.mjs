@@ -6,6 +6,8 @@ import {join,isAbsolute} from 'node:path'
 import {randomBytes,createHash} from 'node:crypto'
 import {AIPrompt} from './ai-prompt.mjs'
 import {Owner} from './owner.mjs'
+import {deployPrompt,validAdvice} from './managed-policy.mjs'
+import {modelRequest} from './agent/planning.mjs'
 import {send,listModels,detectCli,hostOf,needsConsent,isLocalHost,endpoint,KINDS,AIError} from './transport.mjs'
 import {fail} from './http.mjs'
 import {Dispatch} from './dispatch.mjs'
@@ -251,6 +253,38 @@ export function createAI({store,log=null,fetch:f=globalThis.fetch,spawn,env=proc
  const providerError=e=>e instanceof AIError?fail(502,e.message,{code:e.code}):fail(502,'模型没有给出可用的回答',{code:'server'})
  const secretsOf=m=>{const k=keys()[m.id]||{};return {key:k.key||'',headers:k.headers||{}}}
  const live=(m,sec)=>({...m,headers:sec.headers})
+ // Bound separately from general questions. No project contents, business context or tools enter this call.
+ function deployModel(){
+  const m=pick('ask')
+  if(!m||mode().mode!=='builtin'||!['openai','ollama','anthropic'].includes(m.kind))return null
+  try{gate(m)}catch{return null}
+  return {name:m.name,host:hostOf(m),stamp:createHash('sha256').update(JSON.stringify([m.id,m.baseUrl,m.kind,m.model])).digest('hex')}
+ }
+ function deploy(facts,stamp,day,signal){
+  return typedChoice({messages:deployPrompt(facts),accept:a=>validAdvice('deploy',facts,a)},stamp,day,signal)
+ }
+ function agentChoice(purpose,input,stamp,day,signal){
+  return typedChoice(modelRequest(purpose,input),stamp,day,signal)
+ }
+ async function typedChoice({messages,accept},stamp,day,signal){
+  const selected=deployModel()
+  if(!selected||stamp!==selected.stamp)throw fail(409,'模型设置或同意状态已变化，请重新检查')
+  const m=pick('ask'),purpose='ask',space='private',lim=limitOf(purpose),used=usage(day).today[purpose]
+  const [system,user]=messages,charsIn=system.content.length+user.content.length
+  if(used.calls+1>lim.calls||used.chars+charsIn>lim.chars)throw fail(429,'今天的提问额度已用完，可改用本机规则')
+  const sec=secretsOf(m)
+  let out
+  try{
+   out=await send({...live(m,sec),timeoutSec:35},{system:system.content,messages:[user],maxTokens:160},{key:sec.key,fetch:f,retryOnce:false,signal})
+   const a=JSON.parse(out.text.trim())
+   if(out.truncated||!accept(a))throw Error('format')
+   audit({day,space,purpose,m,charsIn,charsOut:out.text.length,ms:out.ms,ok:true})
+   return a.route
+  }catch{
+   audit({day,space,purpose,m,charsIn,ms:out?.ms||0,ok:false,code:'deployment'})
+   throw fail(409,'所选模型未返回有效动作。已停止请求，可改用本机规则')
+  }
+ }
  async function test(id,day){
   const m=byId(id);gate(m)
   const sec=secretsOf(m)
@@ -387,7 +421,7 @@ export function createAI({store,log=null,fetch:f=globalThis.fetch,spawn,env=proc
   try{store.apply(space,c,{on:day,actor:'ai:'+purpose,via:'内置 AI',label:'内置 AI'})}catch(e){log?.warn?.('ai-note',{msg:String(e?.message||'').slice(0,160)})}
  }
  const reload=()=>{cfg={...blank(),...readJSON(cfgFile,{})}}
- return {mode,setMode,presets,overview,status,addModel,editModel,removeModel,setRoutes,setLimits,consent,consents,usage,test,list,run,reload,files:{config:cfgFile,keys:keyFile}}
+ return {mode,setMode,presets,overview,status,deploy,deployModel,agentChoice,addModel,editModel,removeModel,setRoutes,setLimits,consent,consents,usage,test,list,run,reload,files:{config:cfgFile,keys:keyFile}}
 }
 // Registers the /api/v1/ai/* routes. Settings are admin-only (this computer or the installation key);
 // running a purpose is a business call. Also hardens the older /api/v1/draft route (preview + per-job guard).

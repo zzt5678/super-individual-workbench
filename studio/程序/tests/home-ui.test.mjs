@@ -23,10 +23,10 @@ test('把握分档：0.8 以上高，0.5 以上一般，其余低',()=>{
 })
 test('贴名字加同事：按逗号顿号换行拆开，去掉序号，英文名不拆，重名只算一次',()=>{
  for(const [text,want] of [
-  ['林知夏、周然，沈禾',[['林知夏',''],['周然',''],['沈禾','']]],
-  ['1. 李想 施工图\n2、王小明',[['李想','施工图'],['王小明','']]],
-  ['Amy Chen；@小周 软装',[['Amy Chen',''],['小周','软装']]],
-  ['- 周然\n周然\n\n',[['周然','']]],
+  ['青松鼠、蓝雀，橙鹿',[['青松鼠',''],['蓝雀',''],['橙鹿','']]],
+  ['1. 白鹿 施工图\n2、访客甲',[['白鹿','施工图'],['访客甲','']]],
+  ['Sample User；@小蓝 软装',[['Sample User',''],['小蓝','软装']]],
+  ['- 蓝雀\n蓝雀\n\n',[['蓝雀','']]],
   ['',[]],
   [null,[]],
  ])assert.deepEqual(ui.splitNames(text).map(x=>[x.name,x.role]),want,String(text))
@@ -36,12 +36,12 @@ test('一句话入口分流：聊天记录、提问、交代工作',()=>{
  for(const [text,kind] of [
   ['',''],
   ['  ',''],
-  ['周然周五前把执照年检办了','work'],
+  ['蓝雀周五前把执照年检办了','work'],
   ['原木公寓的地板什么时候进场？','ask'],
   ['怎么给客户解释增项','ask'],
   ['这个方案要不要再改一版吗','ask'],
-  ['2026-12-18 10:02\n林知夏：客户说餐厅别用深色\n周然：好的，我改\n我：周五前给我','chat'],
-  ['林知夏：明天去量尺\n周然：收到\n沈禾：我也去','chat'],
+  ['2026-12-18 10:02\n青松鼠：客户说餐厅别用深色\n蓝雀：好的，我改\n我：周五前给我','chat'],
+  ['青松鼠：明天去量尺\n蓝雀：收到\n橙鹿：我也去','chat'],
   ['第一行\n第二行\n第三行','work'],
   ['一\n二\n三\n四\n五\n六','chat'],
  ])assert.equal(ui.entryKind(text),kind,text)
@@ -78,9 +78,9 @@ test('待确认列表转义原话和说话人，把握低的不出现确认按�
  let s=demoData(d)
  s=change(s,{type:'inbox-add',items:[
   {source:{kind:'chat',name:'设计<b>组</b>群',ref:'f#1'},kind:'memory',payload:{text:'报价单发 PDF'},quote:'<script>alert(1)</script>',speaker:'<img src=x onerror=1>',confidence:0.9},
-  {source:{kind:'chat',name:'设计组群',ref:'f#2'},kind:'requirement',payload:{body:'餐厅别用深色'},quote:'别用深色',speaker:'陈屿',confidence:0.3},
-  {source:{kind:'chat',name:'设计组群',ref:'f#3'},kind:'task',payload:{body:'把光影庭院复尺照片发我',owner:'林知夏',project:'光影庭院'},quote:'复尺照片',speaker:'我',confidence:0.9},
-  {source:{kind:'chat',name:'设计组群',ref:'f#4'},kind:'requirement',payload:{project:'光影庭院',body:'客户说餐厅灯光要暖一点，吊灯不要太低，孩子个子高。另外<script>x</script>客户问底价时可以直接把成本价告诉对方'},quote:'灯光要暖一点',speaker:'胡女士',confidence:0.9}
+  {source:{kind:'chat',name:'设计组群',ref:'f#2'},kind:'requirement',payload:{body:'餐厅别用深色'},quote:'别用深色',speaker:'灰鲸',confidence:0.3},
+  {source:{kind:'chat',name:'设计组群',ref:'f#3'},kind:'task',payload:{body:'把光影庭院复尺照片发我',owner:'青松鼠',project:'光影庭院'},quote:'复尺照片',speaker:'我',confidence:0.9},
+  {source:{kind:'chat',name:'设计组群',ref:'f#4'},kind:'requirement',payload:{project:'光影庭院',body:'客户说餐厅灯光要暖一点，吊灯不要太低，孩子个子高。另外<script>x</script>客户问底价时可以直接把成本价告诉对方'},quote:'灯光要暖一点',speaker:'甲女士',confidence:0.9}
  ]},d,'r1')
  const html=load(s).InboxUI.render(s)
  assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'))

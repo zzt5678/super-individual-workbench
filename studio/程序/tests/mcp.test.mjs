@@ -128,7 +128,7 @@ test('提议只进待确认：业务数据不变，命令日志记下助手名�
  const before=await fetch(base+'/api/v1/state',{headers:{Authorization:'Bearer '+key,'X-Studio-Space':'demo'}})
  const prior=(await before.json()).state
  const c=client(base,rw.token)
- const r=await c.send('tools/call',{name:'propose',arguments:{items:[{kind:'task',payload:{body:'陈屿明天把餐厅立面发我',owner:'陈屿',project:'p0'},quote:'明天给立面',confidence:0.9},{kind:'memory',payload:{text:'报价单一律发 PDF'}}]}})
+ const r=await c.send('tools/call',{name:'propose',arguments:{items:[{kind:'task',payload:{body:'灰鲸明天把餐厅立面发我',owner:'灰鲸',project:'p0'},quote:'明天给立面',confidence:0.9},{kind:'memory',payload:{text:'报价单一律发 PDF'}}]}})
  assert.equal(r.body.result.isError,false,r.body.result.content[0].text);assert.equal(r.body.result.structuredContent.added.length,2);assert.deepEqual(r.body.result.structuredContent.rejected,[])
  const now=(await (await fetch(base+'/api/v1/state',{headers:{Authorization:'Bearer '+key,'X-Studio-Space':'demo'}})).json()).state
  for(const k of ['tasks','projects','assets','people','memory'])assert.deepEqual(now[k],prior[k],k)

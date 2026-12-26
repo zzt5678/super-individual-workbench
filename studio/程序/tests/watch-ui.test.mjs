@@ -184,16 +184,16 @@ test('改人、对号入座、改项目的卡片：原来 → 改成；认不出
  const x=(kind,payload)=>({kind,payload,source:{kind:'agent',name:'我的 Claude'}})
  const rows=r=>JSON.parse(JSON.stringify(r.rows.map(v=>[v.label,v.from,v.to])))
  const table=[
-  [x('person-update',{who:'陈屿',set:{team:'二组',lead:'self'}}),/改陈屿的资料/,[['组','深化组','二组'],['上级','林知夏','老板自己']],''],
-  [x('person-update',{who:'小禾',set:{addAliases:['禾禾'],role:'软装主管'}}),/改沈禾的资料/,[['岗位','软装设计师','软装主管'],['平时怎么叫','还没记','禾禾']],''],
-  [x('person-update',{who:'u3',set:{left:true,transferTo:'u0'}}),/周然离岗/,[['状态','在岗','离岗，手上的事交给林知夏']],''],
-  [x('person-update',{who:'老周',set:{team:'工程组'}}),/改老周的资料/,[['组','没分组','工程组']],'没认出是谁'],
-  [x('person-update',{who:'u1',set:{}}),/改陈屿的资料/,[],'没写要改什么'],
-  [x('alias',{name:'A设计-林',is:'u0'}),/对号入座：聊天里的「A设计-林」是林知夏/,[['「A设计-林」是谁','还不认识','林知夏']],''],
+  [x('person-update',{who:'灰鲸',set:{team:'二组',lead:'self'}}),/改灰鲸的资料/,[['组','深化组','二组'],['上级','青松鼠','老板自己']],''],
+  [x('person-update',{who:'小鹿',set:{addAliases:['鹿鹿'],role:'软装主管'}}),/改橙鹿的资料/,[['岗位','软装设计师','软装主管'],['平时怎么叫','还没记','鹿鹿']],''],
+  [x('person-update',{who:'u3',set:{left:true,transferTo:'u0'}}),/蓝雀离岗/,[['状态','在岗','离岗，手上的事交给青松鼠']],''],
+  [x('person-update',{who:'老蓝',set:{team:'工程组'}}),/改老蓝的资料/,[['组','没分组','工程组']],'没认出是谁'],
+  [x('person-update',{who:'u1',set:{}}),/改灰鲸的资料/,[],'没写要改什么'],
+  [x('alias',{name:'A设计-林',is:'u0'}),/对号入座：聊天里的「A设计-林」是青松鼠/,[['「A设计-林」是谁','还不认识','青松鼠']],''],
   [x('alias',{name:'老大',is:'self'}),/是老板自己/,[['「老大」是谁','老板自己','老板自己']],''],
-  [x('alias',{name:'阿然',is:'u4'}),/是许宁/,[['「阿然」是谁','周然','许宁']],''],
-  [x('alias',{name:'老周',is:'不存在的人'}),/老周/,[['「老周」是谁','还不认识','不存在的人']],'没认出是谁'],
-  [x('project-update',{project:'原木公寓',set:{phase:'竣工验收',client:'王先生（虚构）'}}),/改项目「原木公寓」/,[['进行到','施工落地','竣工验收'],['客户','没记','王先生（虚构）']],''],
+  [x('alias',{name:'阿雀',is:'u4'}),/是紫兔/,[['「阿雀」是谁','蓝雀','紫兔']],''],
+  [x('alias',{name:'老蓝',is:'不存在的人'}),/老蓝/,[['「老蓝」是谁','还不认识','不存在的人']],'没认出是谁'],
+  [x('project-update',{project:'原木公寓',set:{phase:'竣工验收',client:'丁先生（虚构）'}}),/改项目「原木公寓」/,[['进行到','施工落地','竣工验收'],['客户','没记','丁先生（虚构）']],''],
   [x('project-update',{project:'p2',set:{closed:true}}),/把项目「书墙小宅」记成已交付/,[['状态','进行中','已交付']],''],
   [x('project-update',{project:'没有这个项目',set:{phase:'施工'}}),/改项目这个项目/,[['进行到','没写','施工']],'找不到这个项目'],
  ]
@@ -205,12 +205,12 @@ test('改人、对号入座、改项目的卡片：原来 → 改成；认不出
  }
  for(const k of ['person-update','alias','project-update'])assert(c.inboxNewKinds.has(k),k+' 要逐条确认')
  // 规则包给了 diff 就用它的（SPEC3 第 5 节约定），没给就用页面自己读出来的。
- const mine=c.inboxChange(s,x('alias',{name:'老周',is:'u3'}))
- const used=c.inboxDiffRows({ok:true,change:true,diff:[['称呼「老周」','还不认识','周然'],'坏的一行']},mine)
- assert.deepEqual(rows(used),[['称呼「老周」','还不认识','周然']])
+ const mine=c.inboxChange(s,x('alias',{name:'老蓝',is:'u3'}))
+ const used=c.inboxDiffRows({ok:true,change:true,diff:[['称呼「老蓝」','还不认识','蓝雀'],'坏的一行']},mine)
+ assert.deepEqual(rows(used),[['称呼「老蓝」','还不认识','蓝雀']])
  assert.equal(c.inboxDiffRows({ok:false,text:'还缺信息'},mine),mine)
  const evil='<img src=x onerror=alert(1)>'
- const html=c.inboxChangeHTML(c.inboxChange(s,x('person-update',{who:'陈屿',set:{team:evil}})))
+ const html=c.inboxChangeHTML(c.inboxChange(s,x('person-update',{who:'灰鲸',set:{team:evil}})))
  assert(!html.includes('<img')&&html.includes(h(evil)))
 })
 
@@ -222,12 +222,12 @@ test('同事页能按组看，资料里有组和上级；「改组和上级」�
  assert.match(src('crew.js'),/b\('改组和上级','oOrgEdit:'/)
  assert.match(src('manager.js'),/save\(\{type:'staff',id:a,name:p\.name,role:p\.role\|\|'未设岗位',team:/)
  const {change}=await import('../src/domain.mjs')
- const st={people:[{id:'p1',name:'周然',role:'主案设计师',aliases:['然哥']},{id:'p2',name:'陈屿',role:'设计总监'}],projects:[],tasks:[],changes:[],inbox:[],memory:[]}
+ const st={people:[{id:'p1',name:'蓝雀',role:'主案设计师',aliases:['雀哥']},{id:'p2',name:'灰鲸',role:'设计总监'}],projects:[],tasks:[],changes:[],inbox:[],memory:[]}
  const one=x=>x.people.find(p=>p.id==='p1')
- let r=change(st,{type:'staff',id:'p1',name:'周然',role:'主案设计师',team:'设计一组',lead:'p2'},'2026-12-21','c1')
+ let r=change(st,{type:'staff',id:'p1',name:'蓝雀',role:'主案设计师',team:'设计一组',lead:'p2'},'2026-12-21','c1')
  const s1=r.state||r
- assert.deepEqual([one(s1).name,one(s1).role,one(s1).team,one(s1).lead,one(s1).aliases],['周然','主案设计师','设计一组','p2',['然哥']])
- r=change(s1,{type:'staff',id:'p1',name:'周然',role:'主案设计师',team:'',lead:''},'2026-12-21','c2')
+ assert.deepEqual([one(s1).name,one(s1).role,one(s1).team,one(s1).lead,one(s1).aliases],['蓝雀','主案设计师','设计一组','p2',['雀哥']])
+ r=change(s1,{type:'staff',id:'p1',name:'蓝雀',role:'主案设计师',team:'',lead:''},'2026-12-21','c2')
  const s2=r.state||r
  assert.equal(one(s2).team,undefined);assert.equal(one(s2).lead,undefined)
 })

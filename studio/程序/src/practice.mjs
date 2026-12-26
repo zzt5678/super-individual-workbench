@@ -469,7 +469,7 @@ export const Practice=(()=>{
  const ASK=/(?:需要|要|该|应该|得)?(?:注意(?:些|哪些)?什么|注意事项|注意点|(?:看|查|检查|核对|留意|盯)(?:些|哪些)?(?:什么|啥)|看哪(?:些|几样|几点|里)|怎么(?:办|做|弄|写|发|搞|看|查)?|如何|有什么(?:讲究|要求)?|有没有|要不要|吗|呢|吧)[？?。！!\s]*$/
  const topic=q=>{const t=String(q||'').trim(),c=t.replace(ASK,'').trim();return c.replace(/[\p{P}\s]/gu,'').length>=2?c:t}
  // Names, project names and dates say who and when, not what the work is about. Left in, they dilute the score
- // of a short lesson (「周然下周三前把原木公寓卫生间贴砖的交底准备好」 missed 「卫生间…贴砖」, CVB-6).
+ // of a short lesson (「蓝雀下周三前把原木公寓卫生间贴砖的交底准备好」 missed 「卫生间…贴砖」, CVB-6).
  const WHEN=/(?:大?后天|今天|明天|今晚|明早|下{1,2}(?:周|星期)[一二三四五六日天]?|(?:本|这)(?:周|星期)[一二三四五六日天]?|(?:周|星期)[一二三四五六日天]|月底|月初|\d{1,2}月\d{1,2}[日号]?|\d{1,2}[号日])(?:之?前|以前|左右|上午|下午|晚上)?/g
  function quiet(query,noise){
   let t=String(query||'').replace(WHEN,' ')

@@ -31,7 +31,7 @@ function snap(dir){
  return out
 }
 const line=(day,i,who,text)=>'['+day+' 09:'+String(i).padStart(2,'0')+'] '+who+': '+text
-const log=(tag,n,from=0,day='2026-12-18')=>Array.from({length:n},(_,i)=>line(day,from+i,i%2?'老周':'沈禾',tag+' 第 '+(from+i)+' 条：岩板样品和餐厅立面的事'))
+const log=(tag,n,from=0,day='2026-12-18')=>Array.from({length:n},(_,i)=>line(day,from+i,i%2?'老蓝':'橙鹿',tag+' 第 '+(from+i)+' 条：岩板样品和餐厅立面的事'))
 
 test('加文件夹的检查：每一种不能读的都有人话原因，能读的存实际位置',t=>{
  const base=temp(t,'watch-check-'),home=join(base,'home'),data=join(home,'数据'),ok=join(home,'聊天导出')
@@ -110,11 +110,11 @@ test('原文和活的编号：认不出格式的按行入库，来源、原文�
  assert.deepEqual(raw.map(m=>[m.n,m.text,m.speaker,m.time]),[[1,'第一行','',''],[2,'第二行','',''],[3,'第三行','','']])
  for(const [id,want] of [['watch:12',{kind:'file',watch:12}],['watch:0',null],['watch:x',null],['watch:12/../1',null]])assert.deepEqual(parseJob(id),want,id)
  // 来源、原文、不认识的称呼都由 AIPrompt.material 写进材料（内置 AI、take_job、复制粘贴三条路同一份）
- const st={people:[{id:'p1',name:'周然',role:'设计师',aliases:['然哥']}],projects:[],tasks:[],memory:[],selfAliases:['王总']}
+ const st={people:[{id:'p1',name:'蓝雀',role:'设计师',aliases:['雀哥']}],projects:[],tasks:[],memory:[],selfAliases:['白总']}
  const text=m=>{const v=AIPrompt.material('extract',st,m,{day:'2026-12-21'});return AIPrompt.job('extract',v)}
- const out=text({text:'第一行',source:sourceOf('设计组.txt','b1#1','群聊/设计组.txt'),raw:true,unknown:[{name:'老郑',count:32},{name:'A设计-林',count:5},{name:'然哥',count:9},{name:'王总',count:3}]})
- assert.match(out,/来源：群聊\/设计组\.txt/);assert.match(out,/群名、人名或日期/);assert.match(out,/格式没认出来/);assert.match(out,/老郑（32 条）、A设计-林（5 条）/)
- assert.doesNotMatch(out,/然哥（9 条）|王总（3 条）/,'已经认得出的称呼不再列')
+ const out=text({text:'第一行',source:sourceOf('设计组.txt','b1#1','群聊/设计组.txt'),raw:true,unknown:[{name:'老银',count:32},{name:'A设计-林',count:5},{name:'雀哥',count:9},{name:'白总',count:3}]})
+ assert.match(out,/来源：群聊\/设计组\.txt/);assert.match(out,/群名、人名或日期/);assert.match(out,/格式没认出来/);assert.match(out,/老银（32 条）、A设计-林（5 条）/)
+ assert.doesNotMatch(out,/雀哥（9 条）|白总（3 条）/,'已经认得出的称呼不再列')
  assert.match(text({text:'x',source:'群聊/a.txt'}),/来源：群聊\/a\.txt/,'source 写成文字也行')
  assert.doesNotMatch(text({text:'x',source:sourceOf('a.txt','b#1')}),/来源：/,'不是从文件夹来的不写来源')
 })
@@ -182,7 +182,7 @@ test('读进来：只读新增的消息，部分重叠只留新的；改名不�
  assert(took.data.imported?.batch,JSON.stringify(took))
  assert.equal(stats(took.data.imported.batch).fresh,10)
  assert.match(took.text,/来源：聊天\/群聊\/2026-12\/设计组\.txt/);assert.match(took.text,/群名、人名或日期/)
- assert.match(took.text,/还不认识的称呼：[^\n]*老周（5 条）/)
+ assert.match(took.text,/还不认识的称呼：[^\n]*老蓝（5 条）/)
  const fin=await tool(T,'finish_job',{id:took.data.id,result:{items:[]}})
  assert.equal(fin.status,200,JSON.stringify(fin.body))
  const tookR=(await tool(T,'take_job',{id:jobR.id})).body
@@ -234,7 +234,7 @@ test('先不用 AI：有新内容自动按规则读进来；格式没认出来�
  const {admin,server}=await boot(t)
  assert.equal((await admin('/api/v1/ai/mode',{mode:'off'})).status,200)
  const ext=temp(t,'watch-off-')
- writeFileSync(join(ext,'群.txt'),[line('2026-12-18',1,'我','@沈禾 周四前把餐厅软装方案发我'),line('2026-12-18',2,'沈禾','好的，我周四上午发你')].join('\n'))
+ writeFileSync(join(ext,'群.txt'),[line('2026-12-18',1,'我','@橙鹿 周四前把餐厅软装方案发我'),line('2026-12-18',2,'橙鹿','好的，我周四上午发你')].join('\n'))
  writeFileSync(join(ext,'杂.md'),['周三去现场量尺寸','岩板样品下周到工作室'].join('\n'))
  const before=snap(ext)
  assert.equal((await admin('/api/v1/watch',{path:ext})).status,201)
@@ -275,49 +275,49 @@ test('内置 AI：有新内容自动读进来交给内置 AI 整理（假模型�
  assert.deepEqual(snap(ext),before)
 })
 
-test('从空工作台走两天：新同事和交给他的活同一批交回都放进去；对号入座以后，第二天只读新增的，王总认得出、不再列为不认识',async t=>{
+test('从空工作台走两天：新同事和交给他的活同一批交回都放进去；对号入座以后，第二天只读新增的，白总认得出、不再列为不认识',async t=>{
  const {admin,mint,tool,stats}=await boot(t)
  const ext=temp(t,'watch-ext-')
  mkdirSync(join(ext,'群聊'))
  const A=join(ext,'群聊','设计一组.txt')
- writeFileSync(A,[line('2026-12-18',1,'王总','小林，青石巷的餐厅立面周五前改好发我'),line('2026-12-18',2,'小林','好的王总，我周五上午发你')].join('\n'))
+ writeFileSync(A,[line('2026-12-18',1,'白总','小青，展厅甲的餐厅立面周五前改好发我'),line('2026-12-18',2,'小青','好的白总，我周五上午发你')].join('\n'))
  const before=snap(ext)
  assert.equal((await admin('/api/v1/watch',{path:ext,label:'聊天'})).status,201)
  const T=await mint('Claude','process')
  const took=(await tool(T,'take_job',{id:(await tool(T,'get_queue')).body.data.jobs.find(j=>j.id.startsWith('watch:')).id})).body
- assert.match(took.text,/还不认识的称呼：[^\n]*王总（1 条）/)
- const items=[{kind:'alias',payload:{name:'王总',is:'self'}},{kind:'person',payload:{name:'小林',role:'设计师',team:'设计一组',lead:'self'}},{kind:'project',payload:{name:'青石巷'}},
-  {kind:'task',payload:{body:'改好餐厅立面',owner:'小林',project:'青石巷',due:'2026-12-25'}},{kind:'person-update',payload:{who:'没有这个人',set:{team:'二组'}}}].map(x=>({...x,quote:'小林，青石巷的餐厅立面周五前改好发我',confidence:0.7}))
+ assert.match(took.text,/还不认识的称呼：[^\n]*白总（1 条）/)
+ const items=[{kind:'alias',payload:{name:'白总',is:'self'}},{kind:'person',payload:{name:'小青',role:'设计师',team:'设计一组',lead:'self'}},{kind:'project',payload:{name:'展厅甲'}},
+  {kind:'task',payload:{body:'改好餐厅立面',owner:'小青',project:'展厅甲',due:'2026-12-25'}},{kind:'person-update',payload:{who:'没有这个人',set:{team:'二组'}}}].map(x=>({...x,quote:'小青，展厅甲的餐厅立面周五前改好发我',confidence:0.7}))
  const fin=(await tool(T,'finish_job',{id:took.data.id,result:{items}})).body.data
  assert.deepEqual(fin.added.map(a=>a.index),[0,1,2,3],JSON.stringify(fin));assert.deepEqual(fin.rejected.map(r=>r.index),[4])
  // F7: what it will do first, then what it waits for.
- assert.match(fin.added[3].what,/^给小林派活（青石巷）：改好餐厅立面.*（要先确认新增的「青石巷」「小林」，这条才能确认）$/)
+ assert.match(fin.added[3].what,/^给小青派活（展厅甲）：改好餐厅立面.*（要先确认新增的「展厅甲」「小青」，这条才能确认）$/)
  const open=async()=>(await admin('/api/v1/state')).body.state.inbox.filter(x=>x.status==='open')
  for(const kind of ['alias','person','project','task']){const x=(await open()).find(v=>v.kind===kind);const r=await admin('/api/v1/change',{command:{type:'inbox-accept',id:x.id}});assert.equal(r.status,200,kind+' '+JSON.stringify(r.body))}
  const people=(await tool(T,'list_people')).body.data
- assert.deepEqual(people.selfAliases,['王总']);assert.equal(people.items[0].team,'设计一组');assert.match(people.teams,/设计一组（1 人）：小林/)
+ assert.deepEqual(people.selfAliases,['白总']);assert.equal(people.items[0].team,'设计一组');assert.match(people.teams,/设计一组（1 人）：小青/)
  // 第二天：末尾多 3 行，另有一个新文件
- writeFileSync(A,['',line('2026-12-21',1,'王总','小林你明天把排版图发我'),line('2026-12-21',2,'小林','收到'),line('2026-12-21',3,'小周','王总好，我是新来的小周')].join('\n'),{flag:'a'})
- writeFileSync(join(ext,'群聊','客户群.txt'),line('2026-12-21',4,'沈禾','灯光暖一点'))
+ writeFileSync(A,['',line('2026-12-21',1,'白总','小青你明天把排版图发我'),line('2026-12-21',2,'小青','收到'),line('2026-12-21',3,'小蓝','白总好，我是新来的小蓝')].join('\n'),{flag:'a'})
+ writeFileSync(join(ext,'群聊','客户群.txt'),line('2026-12-21',4,'橙鹿','灯光暖一点'))
  const day2=snap(ext)
  await admin('/api/v1/watch/scan',{})
  const jobs=(await tool(T,'get_queue')).body.data.jobs.filter(j=>j.id.startsWith('watch:'))
  assert.equal(jobs.length,2)
  const r=(await tool(T,'take_job',{id:jobs.find(j=>/设计一组/.test(j.source)).id})).body
  assert.equal(stats(r.data.imported.batch).fresh,3)
- assert.match(r.text,/老板本人在聊天里可能显示为：王总/);assert.match(r.text,/还不认识的称呼：小周（1 条）\n/)
- assert.match(r.text,/"kind":"task","payload":\{[^\n]*"owner":"小林"/,'王总交代的话按老板交代的活找出来')
+ assert.match(r.text,/老板本人在聊天里可能显示为：白总/);assert.match(r.text,/还不认识的称呼：小蓝（1 条）\n/)
+ assert.match(r.text,/"kind":"task","payload":\{[^\n]*"owner":"小青"/,'白总交代的话按老板交代的活找出来')
  assert.deepEqual(snap(ext),day2,'外部文件夹原样不动');assert.notDeepEqual(before,day2)
 })
 
 test('不认识的称呼：只凭「先生」「建材」猜成客户的也算还不认识，要 AI 提议他是谁；老板自己不算',async t=>{
  const {admin,mint,tool}=await boot(t)
  const ext=temp(t,'watch-who-')
- writeFileSync(join(ext,'客户群.txt'),[line('2026-12-18',1,'王先生','厨房台面颜色要浅一点'),line('2026-12-18',2,'我','好的明天出图'),line('2026-12-18',3,'老周','我来改台面')].join('\n'))
+ writeFileSync(join(ext,'客户群.txt'),[line('2026-12-18',1,'丁先生','厨房台面颜色要浅一点'),line('2026-12-18',2,'我','好的明天出图'),line('2026-12-18',3,'老蓝','我来改台面')].join('\n'))
  assert.equal((await admin('/api/v1/watch',{path:ext,label:'客户'})).status,201)
  const T=await mint('Claude','process')
  const job=(await tool(T,'get_queue')).body.data.jobs.find(j=>j.id.startsWith('watch:'))
  const took=(await tool(T,'take_job',{id:job.id})).body
- assert.match(took.text,/还不认识的称呼：[^\n]*王先生（1 条）/);assert.match(took.text,/还不认识的称呼：[^\n]*老周（1 条）/)
+ assert.match(took.text,/还不认识的称呼：[^\n]*丁先生（1 条）/);assert.match(took.text,/还不认识的称呼：[^\n]*老蓝（1 条）/)
  assert.doesNotMatch(took.text,/还不认识的称呼：[^\n]*我（/)
 })

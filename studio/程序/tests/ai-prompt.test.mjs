@@ -41,11 +41,11 @@ test('解析 JSON：去掉代码块、前后说明和多余逗号，结构不对
 })
 test('提取结果只保留合规的待确认提议，字段截断、日期校验、把握夹在 0 到 1',()=>{
  const rows=[
-  [{kind:'task',payload:{body:'周三前出平面',owner:'沈禾',due:'2026-12-23'},quote:'周三前出平面',confidence:0.9},true],
+  [{kind:'task',payload:{body:'周三前出平面',owner:'橙鹿',due:'2026-12-23'},quote:'周三前出平面',confidence:0.9},true],
   [{kind:'memory',payload:{text:'报价单发 PDF',tags:['报价']},confidence:3},true],
   [{kind:'unknown',payload:{body:'x'}},false],
   [{kind:'task',payload:{}},false],
-  [{kind:'person',payload:{name:'小王',aliases:['王工']}},true],
+  [{kind:'person',payload:{name:'小白',aliases:['白工']}},true],
   [null,false],
   [{kind:'lesson',payload:{body:'柜门撞椅背'}},true],
  ]
@@ -59,14 +59,14 @@ test('提取结果只保留合规的待确认提议，字段截断、日期校�
 })
 test('姓名换成代号再发，回来再换回；手机号也遮住',()=>{
  const rows=[
-  [['沈禾','周然'],'沈禾说周然明天交','【人1】说【人2】明天交'],
-  [['林知夏','知夏'],'林知夏和知夏','【人1】和【人2】'],
-  [[],'电话 13812345678 找我','电话 【电话1】 找我'],
-  [['沈禾'],'没有人名','没有人名'],
+  [['橙鹿','蓝雀'],'橙鹿说蓝雀明天交','【人1】说【人2】明天交'],
+  [['青松鼠','松鼠'],'青松鼠和松鼠','【人1】和【人2】'],
+  [[],'电话 19'+'0'.repeat(9)+' 找我','电话 【电话1】 找我'],
+  [['橙鹿'],'没有人名','没有人名'],
   // AIS-2: project names (client names often sit in them), spaced phone numbers, landlines and room numbers.
-  [['周小然',{text:'滨江花园王建国家',tag:'项目'}],'周小然去滨江花园王建国家量房','【人1】去【项目1】量房'],
-  [[],'她电话 138 1234 5678，座机 0571-87654321','她电话 【电话1】，座机 【电话2】'],
-  [[],'地址滨江花园3栋1201，另一套 12幢2单元302室','地址滨江花园【门牌1】，另一套 【门牌2】'],
+  [['蓝小雀',{text:'示例庭院客户甲家',tag:'项目'}],'蓝小雀去示例庭院客户甲家量房','【人1】去【项目1】量房'],
+  [[],'她电话 '+['190','0000','0000'].join(' ')+'，座机 0000-'+'0'.repeat(8),'她电话 【电话1】，座机 【电话2】'],
+  [[],'地址示例庭院0栋0000，另一套 00幢0单元000室','地址示例庭院【门牌1】，另一套 【门牌2】'],
   [[],'面积 120 平，2026 年交付','面积 120 平，2026 年交付'],
  ]
  for(const [names,text,want] of rows){
@@ -174,11 +174,11 @@ test('今日简报给 AI 的材料：今天到期但还没交回的事也在里�
  assert.equal(out.data.first,ref)
 })
 test('换代号的名单里带上全部项目名',()=>{
- const s={people:[{id:'u0',name:'周小然',aliases:['小然']}],projects:[{id:'p0',name:'滨江花园王建国家'},{id:'p1',name:'云栖别墅',closed:'2025-01-01'}]}
+ const s={people:[{id:'u0',name:'蓝小雀',aliases:['小雀']}],projects:[{id:'p0',name:'示例庭院客户甲家'},{id:'p1',name:'住宅样例乙',closed:'2025-01-01'}]}
  const m=A.masker(A.names(s))
- const sent=m.apply('进行中的项目：滨江花园王建国家、云栖别墅；小然负责')
- assert.doesNotMatch(sent,/王建国|云栖|小然/)
- assert.equal(m.restore(sent),'进行中的项目：滨江花园王建国家、云栖别墅；小然负责')
+ const sent=m.apply('进行中的项目：示例庭院客户甲家、住宅样例乙；小雀负责')
+ assert.doesNotMatch(sent,/客户甲|样例甲|小雀/)
+ assert.equal(m.restore(sent),'进行中的项目：示例庭院客户甲家、住宅样例乙；小雀负责')
 })
 test('问「欠我东西的都有谁」时把派出去没交回的事交给模型（JRN-3）',async()=>{
  const {demoData,change}=await import('../src/domain.mjs')

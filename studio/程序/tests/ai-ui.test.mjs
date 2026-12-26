@@ -27,7 +27,7 @@ test('第一次发往外部地址先问一次，同意后记下再发；不同�
  }
  let asked=''
  const A=load({fetch,confirm:t=>{asked=t;return true}})
- const r=await A.parse('让沈禾周三出平面')
+ const r=await A.parse('让橙鹿周三出平面')
  assert.equal(r.owner,'u1');assert.equal(r.draft,true);assert.match(asked,/api\.deepseek\.com/)
  assert.deepEqual(calls.map(c=>c[0]),['/api/v1/ai/run','/api/v1/ai/consent','/api/v1/ai/run'])
  assert.deepEqual(calls[1][3],{host:'api.deepseek.com',allow:true})

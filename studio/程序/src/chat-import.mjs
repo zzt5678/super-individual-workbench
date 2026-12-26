@@ -98,7 +98,7 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
   return ''
  }
  // One import: raw text in, batch out. Used by the page (create) and by 待处理 for files in the 收件夹.
- async function importText(space,day,v,{route:forced}={}){
+ async function importText(space,day,v,{route:forced,messageKeys=null}={}){
   ensure(v&&typeof v==='object','请求内容格式不对')
   const src=SOURCES.includes(v.source)?v.source:'chat'
   const text=typeof v.text==='string'?v.text:''
@@ -128,7 +128,9 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
    messages=ChatParse.includeSpeakers(messages,map)
    if(!messages.length)throw fail(400,'已经忽略了全部说话人，请保留至少一位再继续',{code:'ignored'})
   }
-  const hashes=ChatParse.hashes(messages)
+  // Only the personal adapter can supply stable per-conversation identifiers. Never trust IDs from a request body.
+  if(messageKeys!==null)ensure(forced===''&&src==='chat'&&Array.isArray(messageKeys)&&messageKeys.length===totalRead&&messageKeys.every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)),'消息标识与本页不一致')
+  const hashes=messageKeys===null?ChatParse.hashes(messages):messages.map(m=>messageKeys[m.n-1])
   const seen=new Set()
   for(let i=0;i<hashes.length;i+=500){
    const part=hashes.slice(i,i+500)

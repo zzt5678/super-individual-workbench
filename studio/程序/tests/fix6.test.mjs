@@ -40,8 +40,8 @@ async function boot(t){
 test('W1：扫描登记以后把中间的文件夹换成链接，领活读不到外面的文件；内容和登记时不一样就不导入',async t=>{
  const {admin,mint,tool}=await boot(t)
  const ext=temp(t,'f6-ext-'),outside=temp(t,'f6-out-'),park=temp(t,'f6-park-')
- mkdirSync(join(ext,'群A'));writeFileSync(join(ext,'群A','chat.txt'),'[2026-12-18 09:01] 小苏: 明天把立面图发我\n[2026-12-18 09:02] 小苏: 好的')
- writeFileSync(join(ext,'b.txt'),'[2026-12-18 09:03] 小苏: 第一版')
+ mkdirSync(join(ext,'群A'));writeFileSync(join(ext,'群A','chat.txt'),'[2026-12-18 09:01] 小金: 明天把立面图发我\n[2026-12-18 09:02] 小金: 好的')
+ writeFileSync(join(ext,'b.txt'),'[2026-12-18 09:03] 小金: 第一版')
  mkdirSync(join(outside,'secret'));writeFileSync(join(outside,'secret','chat.txt'),'[2026-12-18 09:01] 外人: 机密内容 SECRET-OUTSIDE')
  const T=await mint('Claude')
  assert.equal((await admin('/api/v1/watch',{path:ext,label:'导出'})).status,201)
@@ -53,7 +53,7 @@ test('W1：扫描登记以后把中间的文件夹换成链接，领活读不到
  const r=await tool(T,'take_job',{id:a.id})
  assert.notEqual(r.status,200);assert.doesNotMatch(JSON.stringify(r.body),/SECRET-OUTSIDE/);assert.match(r.body.error,/链接|不在了/)
  // changed after the scan: not imported now, registered again at the next scan
- writeFileSync(join(ext,'b.txt'),'[2026-12-18 09:03] 小苏: 第二版，改过了')
+ writeFileSync(join(ext,'b.txt'),'[2026-12-18 09:03] 小金: 第二版，改过了')
  const c=await tool(T,'take_job',{id:b.id})
  assert.equal(c.status,409,JSON.stringify(c.body));assert.match(c.body.error,/刚刚变过/)
  assert.deepEqual(snap(outside),before,'外面的文件夹没被读写改动')
@@ -95,9 +95,9 @@ test('W3：被读文件夹里的聊天软件数据文件夹跳过；整片应用
 
 // ---------- F1: .jsonl / .ndjson / .log are read, JSON lines are parsed as messages ----------
 test('F1：jsonl、ndjson、log 能读；逐行 JSON 认 sender/msg/time 这类字段',t=>{
- const jl=['{"time":"2026-12-19 10:02","sender":"蔓姐","msg":"茶舍的灯具清单周五给我"}','{"ts":"2026-12-19 10:05","from":"老周","text":"好的"}','','{"time":"2026-12-19 10:06","nickname":"林栖","content":"别忘了窗帘"}'].join('\n')
+ const jl=['{"time":"2026-12-19 10:02","sender":"花姐","msg":"茶舍的灯具清单周五给我"}','{"ts":"2026-12-19 10:05","from":"老蓝","text":"好的"}','','{"time":"2026-12-19 10:06","nickname":"青狐","content":"别忘了窗帘"}'].join('\n')
  const p=ChatParse.parse(jl,{day:d})
- assert.equal(p.format,'json');assert.deepEqual(p.messages.map(m=>[m.speaker,m.text]),[['蔓姐','茶舍的灯具清单周五给我'],['老周','好的'],['林栖','别忘了窗帘']])
+ assert.equal(p.format,'json');assert.deepEqual(p.messages.map(m=>[m.speaker,m.text]),[['花姐','茶舍的灯具清单周五给我'],['老蓝','好的'],['青狐','别忘了窗帘']])
  assert.equal(p.messages[0].time.slice(0,10),'2026-12-19')
  assert.equal(ChatParse.sniff(jl,d),'chat')
  assert.notEqual(ChatParse.parse('{"a":1}\n不是 JSON 的一行\n还有一行',{day:d}).format,'json','大半不是 JSON 的不当 JSON 行')
@@ -108,10 +108,10 @@ test('F1：jsonl、ndjson、log 能读；逐行 JSON 认 sender/msg/time 这类�
 
 // ---------- F2: an old project's year is kept, nothing known is not today ----------
 test('F2：往年项目只有年份就记年份，没有就写「交付日期没写」，不写成导入当天',()=>{
- const t=ChatParse.table('项目名称,年份,状态\n枫丹别墅,2024,已完工\n拾光咖啡,,已完工\n江湾大平层,2023 年,已交付')
+ const t=ChatParse.table('项目名称,年份,状态\n住宅样板丁,2024,已完工\n咖啡店甲,,已完工\n平层样板甲,2023 年,已交付')
  let s=demoData(d)
  s=add(s,ChatParse.tableItems(s,t).map(({source,...x})=>x),'chat','往年项目.csv')
- const rows=[['枫丹别墅','2024',/2024 年交付/],['拾光咖啡','',/交付日期没写/],['江湾大平层','2023',/2023 年交付/]]
+ const rows=[['住宅样板丁','2024',/2024 年交付/],['咖啡店甲','',/交付日期没写/],['平层样板甲','2023',/2023 年交付/]]
  for(const [name,closed,text] of rows){
   const x=s.inbox.find(v=>v.payload.name===name),p=inboxPreview(s,x,d)
   assert.equal(p.command.type,'past',name);assert.equal(p.command.closed,closed,name);assert.match(p.text,text,name);assert.doesNotMatch(p.text,new RegExp(d))
@@ -119,57 +119,57 @@ test('F2：往年项目只有年份就记年份，没有就写「交付日期没
  }
  const ctx={state:s,day:d,scopes:['read'],token:{id:'t',name:'测试',projects:[]}}
  const list=runTool('list_projects',{state:'closed',limit:50},ctx).data.items
- assert.equal(list.find(p=>p.name==='枫丹别墅').closed,'2024');assert.equal(list.find(p=>p.name==='拾光咖啡').closed,'');assert.equal(list.find(p=>p.name==='拾光咖啡').phase,'已交付')
- assert(s.projects.find(p=>p.name==='拾光咖啡').closed,'没写日期也算已交付')
+ assert.equal(list.find(p=>p.name==='住宅样板丁').closed,'2024');assert.equal(list.find(p=>p.name==='咖啡店甲').closed,'');assert.equal(list.find(p=>p.name==='咖啡店甲').phase,'已交付')
+ assert(s.projects.find(p=>p.name==='咖啡店甲').closed,'没写日期也算已交付')
 })
 
 // ---------- F3: the same project proposed twice ----------
 test('F3：同名新建项目——第二条提不进去；先确认一条，另一条自动放弃；改项目不被同名的待确认挡住',()=>{
  let s=demoData(d)
- s=add(s,[{kind:'project',payload:{name:'滨江林宅',brief:'从项目清单来'}}],'chat','项目清单.csv')
+ s=add(s,[{kind:'project',payload:{name:'示例住宅',brief:'从项目清单来'}}],'chat','项目清单.csv')
  // an AI proposing the same new project again is told so
- assert.match(inboxCheck(s,{source:{kind:'agent',name:'Claude',ref:''},kind:'project',payload:{name:'滨江林宅',brief:'三口之家'},quote:'',confidence:0.6},d).problems.join(),/已经有一条新建项目「滨江林宅」/)
+ assert.match(inboxCheck(s,{source:{kind:'agent',name:'Claude',ref:''},kind:'project',payload:{name:'示例住宅',brief:'三口之家'},quote:'',confidence:0.6},d).problems.join(),/已经有一条新建项目「示例住宅」/)
  // two got in anyway (older data): confirming one puts the other aside
- s=add(s,[{kind:'project',payload:{name:'滨江林宅',brief:'三口之家'}}])
+ s=add(s,[{kind:'project',payload:{name:'示例住宅',brief:'三口之家'}}])
  const [x1,x2]=s.inbox.filter(v=>v.kind==='project'&&v.status==='open')
  s=act(s,{type:'inbox-accept',id:x2.id})
  const left=s.inbox.find(v=>v.id===x1.id)
  assert.equal(left.status,'rejected');assert.equal(left.result.duplicate,true);assert.match(left.result.msg,/重复/)
- assert.equal(s.projects.filter(p=>p.name==='滨江林宅').length,1)
+ assert.equal(s.projects.filter(p=>p.name==='示例住宅').length,1)
  // a duplicate still open when the project already exists: confirming it puts it aside, no error
- s=add(s,[{kind:'project',payload:{name:'滨江林宅',brief:'又一份清单'}}],'chat','另一份清单.csv')
+ s=add(s,[{kind:'project',payload:{name:'示例住宅',brief:'又一份清单'}}],'chat','另一份清单.csv')
  const dup=s.inbox.find(v=>v.kind==='project'&&v.status==='open')
- const upd={source:{kind:'agent',name:'Claude',ref:''},kind:'project-update',payload:{project:'滨江林宅',set:{phase:'概念设计',type:'住宅'}},quote:'',confidence:0.6}
+ const upd={source:{kind:'agent',name:'Claude',ref:''},kind:'project-update',payload:{project:'示例住宅',set:{phase:'概念设计',type:'住宅'}},quote:'',confidence:0.6}
  const c=inboxCheck(s,upd,d);assert.equal(c.ok,true,c.problems.join());assert.doesNotMatch(c.what,/先确认/)
  s=act(s,{type:'inbox-accept',id:dup.id})
  assert.equal(s.inbox.find(v=>v.id===dup.id).status,'rejected')
  // a wrong phase says the real reason, not 「先确认新增的…」
- assert.match(inboxCheck(s,{...upd,payload:{project:'滨江林宅',set:{phase:'方案设计'}}},d).problems.join(),/phase 只能是 需求沟通、概念设计/)
+ assert.match(inboxCheck(s,{...upd,payload:{project:'示例住宅',set:{phase:'方案设计'}}},d).problems.join(),/phase 只能是 需求沟通、概念设计/)
 })
 
 // ---------- F4 / F7: new colleagues in the same batch, and the right reason ----------
 test('F4/F7：上级写同一批的新同事也放得进去；缺的是谁就说谁；what 先写要做什么',()=>{
  let s=demoData(d)
  const P=(kind,payload)=>({source:{kind:'agent',name:'Claude',ref:''},kind,payload,quote:'',confidence:0.6})
- const lead=P('person',{name:'周峻',role:'组长',team:'一组',lead:'self'}),proj=P('project',{name:'滨江林宅'})
- const member=P('person',{name:'苏晓',role:'设计师',team:'一组',lead:'周峻'})
+ const lead=P('person',{name:'蓝鹊',role:'组长',team:'一组',lead:'self'}),proj=P('project',{name:'示例住宅'})
+ const member=P('person',{name:'金貂',role:'设计师',team:'一组',lead:'蓝鹊'})
  const c1=inboxCheck(s,member,d,{pending:[lead,proj]})
- assert.equal(c1.ok,true,c1.problems.join());assert.match(c1.what,/上级是周峻/);assert.match(c1.warn,/周峻/)
+ assert.equal(c1.ok,true,c1.problems.join());assert.match(c1.what,/上级是蓝鹊/);assert.match(c1.warn,/蓝鹊/)
  // a task for someone nobody proposed: the reason names him, not the new project
- const c2=inboxCheck(s,P('task',{body:'整理现状照片',owner:'陈默',project:'滨江林宅'}),d,{pending:[lead,proj]})
- assert.equal(c2.ok,false);assert.match(c2.problems.join(),/陈默/);assert.doesNotMatch(c2.problems.join(),/先确认新增的「滨江林宅」/)
+ const c2=inboxCheck(s,P('task',{body:'整理现状照片',owner:'灰兔',project:'示例住宅'}),d,{pending:[lead,proj]})
+ assert.equal(c2.ok,false);assert.match(c2.problems.join(),/灰兔/);assert.doesNotMatch(c2.problems.join(),/先确认新增的「示例住宅」/)
  // in 待确认: the member waits for his lead; list_inbox / finish_job say what it will do first
- s=add(s,[lead,proj,member,P('task',{body:'整理现状照片',owner:'苏晓',project:'滨江林宅',due:'2026-12-24'})].map(({source,...x})=>x))
- const m=s.inbox.find(v=>v.kind==='person'&&v.payload.name==='苏晓'),task=s.inbox.find(v=>v.kind==='task')
- assert.match(inboxPreview(s,m,d).text,/先确认新增的「周峻」/)
- assert.match(inboxWhat(s,m,d),/^新增同事：苏晓.*上级是周峻.*（要先确认新增的「周峻」，这条才能确认）/)
- assert.match(inboxWhat(s,task,d),/^给苏晓派活（滨江林宅）：整理现状照片.*（要先确认新增的「(滨江林宅」「苏晓|苏晓」「滨江林宅)」，这条才能确认）$/)
+ s=add(s,[lead,proj,member,P('task',{body:'整理现状照片',owner:'金貂',project:'示例住宅',due:'2026-12-24'})].map(({source,...x})=>x))
+ const m=s.inbox.find(v=>v.kind==='person'&&v.payload.name==='金貂'),task=s.inbox.find(v=>v.kind==='task')
+ assert.match(inboxPreview(s,m,d).text,/先确认新增的「蓝鹊」/)
+ assert.match(inboxWhat(s,m,d),/^新增同事：金貂.*上级是蓝鹊.*（要先确认新增的「蓝鹊」，这条才能确认）/)
+ assert.match(inboxWhat(s,task,d),/^给金貂派活（示例住宅）：整理现状照片.*（要先确认新增的「(示例住宅」「金貂|金貂」「示例住宅)」，这条才能确认）$/)
  const ctx={state:s,day:d,scopes:['read'],token:{id:'t',name:'测试',projects:[]}}
  const rows=runTool('list_inbox',{limit:50},ctx).data.items
- assert.match(rows.find(r=>r.id===task.id).what,/^给苏晓派活/)
+ assert.match(rows.find(r=>r.id===task.id).what,/^给金貂派活/)
  // confirmed in order, everything goes through
- for(const id of [s.inbox.find(v=>v.payload.name==='周峻').id,s.inbox.find(v=>v.kind==='project').id,m.id,task.id])s=act(s,{type:'inbox-accept',id})
- assert.equal(s.people.find(p=>p.name==='苏晓').lead,s.people.find(p=>p.name==='周峻').id)
+ for(const id of [s.inbox.find(v=>v.payload.name==='蓝鹊').id,s.inbox.find(v=>v.kind==='project').id,m.id,task.id])s=act(s,{type:'inbox-accept',id})
+ assert.equal(s.people.find(p=>p.name==='金貂').lead,s.people.find(p=>p.name==='蓝鹊').id)
 })
 
 // ---------- F6 / F8 / F12 / M5: what the tools and the routine say ----------
@@ -191,11 +191,11 @@ test('F6/F8/F12/M5：工具说明和材料一致、报错带合法值、简报�
 // ---------- F9: list_work by a client's or supplier's name ----------
 test('F9：list_work 的 owner 能写外部联系人的名字或称呼',()=>{
  let s=demoData(d)
- s=add(s,[{kind:'person',payload:{name:'郭建',role:'木作厂',outside:true,aliases:['郭工']}},{kind:'waiting',payload:{who:'郭建',body:'木作报价周五发过来'}}],'chat','所内大群')
+ s=add(s,[{kind:'person',payload:{name:'绿竹',role:'木作厂',outside:true,aliases:['绿工']}},{kind:'waiting',payload:{who:'绿竹',body:'木作报价周五发过来'}}],'chat','所内大群')
  for(const x of s.inbox.filter(v=>v.status==='open'))s=act(s,{type:'inbox-accept',id:x.id})
  const ctx={state:s,day:d,scopes:['read'],token:{id:'t',name:'测试',projects:[]}}
- for(const who of ['郭建','郭工']){const r=runTool('list_work',{owner:who},ctx);assert.equal(r.ok,true,r.text);assert.equal(r.data.items.length,1,who);assert.equal(r.data.items[0].owner,'郭建');assert.equal(r.data.owner,'郭建')}
- const bad=runTool('list_work',{owner:'没这个人'},ctx);assert.equal(bad.ok,false);assert.match(bad.text,/外部联系人：郭建/)
+ for(const who of ['绿竹','绿工']){const r=runTool('list_work',{owner:who},ctx);assert.equal(r.ok,true,r.text);assert.equal(r.data.items.length,1,who);assert.equal(r.data.items[0].owner,'绿竹');assert.equal(r.data.owner,'绿竹')}
+ const bad=runTool('list_work',{owner:'没这个人'},ctx);assert.equal(bad.ok,false);assert.match(bad.text,/外部联系人：绿竹/)
 })
 
 // ---------- F5 / F11 / M6 over HTTP ----------

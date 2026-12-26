@@ -52,7 +52,7 @@ async function boot(t,folder,key){
 const DAY=new Date().toISOString().slice(0,10)
 const mapFor=text=>{
  const p=ChatParse.parse(text,{day:DAY})
- return Object.fromEntries(p.speakers.map(x=>[x.name,x.name==='我'?{type:'self'}:/女士/.test(x.name)?{type:'client'}:{type:'staff',id:{林知夏:'u0',陈屿:'u1',沈禾:'u2',周然:'u3',许宁:'u4'}[x.name]}]))
+ return Object.fromEntries(p.speakers.map(x=>[x.name,x.name==='我'?{type:'self'}:/女士/.test(x.name)?{type:'client'}:{type:'staff',id:{青松鼠:'u0',灰鲸:'u1',橙鹿:'u2',蓝雀:'u3',紫兔:'u4'}[x.name]}]))
 }
 
 test('只用规则：导入、原文不进快照、重复导入不重复、看原文、记住对应、删除批次',async t=>{
@@ -73,7 +73,7 @@ test('只用规则：导入、原文不进快照、重复导入不重复、看�
  const mine=s1.inbox.filter(x=>x.source.ref.startsWith('chat:'+id+'#'))
  assert.equal(mine.length,r.v.added)
  assert(mine.every(x=>x.source.kind==='chat'&&x.source.name==='光影庭院项目群'&&x.via==='聊天导入'&&x.quote.length<=200))
- assert(mine.some(x=>x.kind==='person'&&x.payload.name==='苏棠'))
+ assert(mine.some(x=>x.kind==='person'&&x.payload.name==='金燕'))
  // Raw text never enters the snapshot.
  assert(!JSON.stringify(s1).includes('孩子个子高')||mine.some(x=>x.quote.includes('孩子个子高')),'只有原话摘录在快照里')
  assert(!JSON.stringify(s1).includes('[图片]'))
@@ -84,7 +84,7 @@ test('只用规则：导入、原文不进快照、重复导入不重复、看�
  assert.equal(again.code,409);assert.equal(again.v.code,'duplicate');assert.match(again.v.error,/都导入过了/)
  assert.equal((await api('GET','chat/batches')).v.items.length,1)
  // Overlapping export: only the new lines produce proposals.
- const more=text+'\n沈禾  18:30\n明天我把灯具清单发你'
+ const more=text+'\n橙鹿  18:30\n明天我把灯具清单发你'
  const overlap=await api('POST','chat/batches',{name:'有重叠的导出',source:'chat',text:more,map})
  assert.equal(overlap.v.duplicates,overlap.v.batch.count-1)
  assert.equal(overlap.v.added,1)
@@ -99,7 +99,7 @@ test('只用规则：导入、原文不进快照、重复导入不重复、看�
  assert.equal((await api('GET','chat/source?ref=bad')).code,404)
  // Names were remembered for next time.
  const names=(await api('GET','chat/names')).v.names
- assert.deepEqual(names['沈禾'],{type:'staff',id:'u2'});assert.equal(names['我'].type,'self')
+ assert.deepEqual(names['橙鹿'],{type:'staff',id:'u2'});assert.equal(names['我'].type,'self')
  // Confirm one proposal, then delete the batch: the confirmed record stays, the open ones go.
  const pick=mine.find(x=>x.kind==='memory')
  const ok=await api('POST','change',{rev:s1.rev,command:{type:'inbox-accept',id:pick.id}})
@@ -120,11 +120,11 @@ test('只用规则：导入、原文不进快照、重复导入不重复、看�
  // The private space is separate.
  assert.deepEqual((await api('GET','chat/batches',undefined,'private')).v.items,[])
  // Old records: a table and a document.
- const table=await api('POST','chat/batches',{source:'table',text:'项目名称\t客户\t电话\n山间茶舍\t吕女士\t13900000000\n'})
+ const table=await api('POST','chat/batches',{source:'table',text:'项目名称\t客户\t电话\n样板茶舍\t乙女士\tTEST-02\n'})
  assert.equal(table.code,201);assert.equal(table.v.batch.format,'project');assert.equal(table.v.added,1)
  const s3=(await api('GET','state')).v.state
  const proj=s3.inbox.find(x=>x.source.ref==='chat:'+table.v.batch.id+'#1')
- assert.deepEqual(proj.payload,{name:'山间茶舍',brief:'客户：吕女士'})
+ assert.deepEqual(proj.payload,{name:'样板茶舍',brief:'客户：乙女士'})
  const prose=await api('POST','chat/batches',{source:'prose',name:'往年总结',text:'以后所有立面图都要标插座和开关位置。\n\n今年返工最多的是餐厅立面，原因是漏标插座。'})
  assert.equal(prose.code,201);assert.equal(prose.v.added,2)
  assert.equal((await api('POST','chat/batches',{source:'table',text:'不是表格'})).code,400)
@@ -161,13 +161,13 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  assert.equal(done.batch.ai.parts,1);assert.equal(done.batch.ai.done,1)
  // Masked: staff names were replaced by codes before sending, and restored afterwards.
  const sent=fake.bodies.at(-1)
- assert(!sent.includes('沈禾')&&!sent.includes('周然')&&sent.includes('【人'),'发出去的是代号')
+ assert(!sent.includes('橙鹿')&&!sent.includes('蓝雀')&&sent.includes('【人'),'发出去的是代号')
  const s=(await api('GET','state')).v.state
  const mine=s.inbox.filter(x=>x.source.ref.startsWith('chat:'+id+'#'))
  const waiting=mine.filter(x=>x.kind==='waiting'&&/周四/.test(x.quote))
  assert.equal(waiting.length,1,'规则和模型找到的同一件事只留一条')
  assert.equal(waiting[0].payload.body,'周四上午发软装方案','以模型为准')
- assert.equal(waiting[0].payload.who,'沈禾','代号换回了名字')
+ assert.equal(waiting[0].payload.who,'橙鹿','代号换回了名字')
  assert.equal(waiting[0].quote,'好的，我周四上午发你','保留规则的原话')
  assert.match(waiting[0].source.name,/AI 整理/);assert.equal(waiting[0].via,'内置 AI · 聊天导入')
  assert.equal(mine.filter(x=>x.kind==='decision').length,1)
@@ -180,8 +180,8 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  assert.equal(cached(),0)
  // A failing model: the part fails, can be retried, or the rest done by rules only.
  fake.mode='fail'
- const big=Array.from({length:120},(_,i)=>'沈禾  '+String(8+Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0')+'\n第 '+i+' 条：'+'现场照片我晚点发你，'.repeat(12)).join('\n')
- const r2=await api('POST','chat/batches',{name:'大文件',source:'chat',text:big,map:{沈禾:{type:'staff',id:'u2'}},ai:{on:true}})
+ const big=Array.from({length:120},(_,i)=>'橙鹿  '+String(8+Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0')+'\n第 '+i+' 条：'+'现场照片我晚点发你，'.repeat(12)).join('\n')
+ const r2=await api('POST','chat/batches',{name:'大文件',source:'chat',text:big,map:{橙鹿:{type:'staff',id:'u2'}},ai:{on:true}})
  assert.equal(r2.code,201)
  const failed=await until(async()=>{const b=(await api('GET','chat/batches/'+r2.v.batch.id)).v;return b.batch.status==='failed'&&b})
  assert(failed.batch.ai.parts>=2,'大文件分成几批');assert.equal(failed.batch.ai.failed,failed.batch.ai.parts)
@@ -197,7 +197,7 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  // Pause and resume.
  fake.mode='slow'
  const big2=big.replaceAll('现场照片','软装清单')
- const r3=await api('POST','chat/batches',{name:'暂停测试',source:'chat',text:big2,map:{沈禾:{type:'staff',id:'u2'}},ai:{on:true}})
+ const r3=await api('POST','chat/batches',{name:'暂停测试',source:'chat',text:big2,map:{橙鹿:{type:'staff',id:'u2'}},ai:{on:true}})
  const paused=await api('POST','chat/batches/'+r3.v.batch.id+'/pause',{})
  assert.equal(paused.v.batch.status,'paused')
  await new Promise(r=>setTimeout(r,400))
@@ -229,8 +229,8 @@ test('忽略说话人时服务端不存这部分原文，也不会把它交给�
  const {server,api}=await boot(t,temp(t,'studio-ignore-'),randomBytes(32).toString('hex'))
  const fake=await fakeModel(t)
  await api('POST','ai/models',{preset:'custom',name:'测试模型',baseUrl:fake.base+'/v1',model:'fake',key:'local'})
- const map={我:{type:'self'},周然:{type:'ignore'},陈屿:{type:'staff',id:'u1'}}
- const text='我：陈屿，明天把光影庭院的图发给我\n周然：这行绝对不应出现\n陈屿：好的，我周四上午发你'
+ const map={我:{type:'self'},蓝雀:{type:'ignore'},灰鲸:{type:'staff',id:'u1'}}
+ const text='我：灰鲸，明天把光影庭院的图发给我\n蓝雀：这行绝对不应出现\n灰鲸：好的，我周四上午发你'
  const start=(s,ai)=>api('POST','chat/batches',{text:s,format:'colon',map,project:'',remember:false,ai})
  const r=await start(text,{on:true})
  assert.equal(r.code,201);assert.equal(r.v.batch.stats.ignored,1)
@@ -242,7 +242,7 @@ test('忽略说话人时服务端不存这部分原文，也不会把它交给�
  const b=await start(text.replace('明天','下周一').replace('周四','周五'),{mine:true})
  const job=await server.studio.queue.take('demo',DAY,'extract:'+b.v.batch.id+'#0')
  assert(!job.text.includes('这行绝对不应出现'))
- const empty=await start('周然：本批只有这条消息',{mine:true})
+ const empty=await start('蓝雀：本批只有这条消息',{mine:true})
  assert.equal(empty.code,400);assert.equal(empty.v.code,'ignored')
  assert.equal((await api('GET','chat/batches')).v.items.length,2)
 })

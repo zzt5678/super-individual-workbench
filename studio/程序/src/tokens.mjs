@@ -8,7 +8,9 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {ensure} from './domain.mjs'
 export const TOKEN_PREFIX='swt_'
-export const TOKEN_SCOPES={read:['read'],propose:['read','propose'],process:['read','propose','process']}
+// Separate prefix so older desktop builds cannot downgrade an unknown scope to general read access.
+const HANDOFF_PREFIX='swh_'
+export const TOKEN_SCOPES={handoff:['handoff'],read:['read'],propose:['read','propose'],process:['read','propose','process']}
 export const LIMITS={perMinute:60,perDay:5000,tokens:20,auditDays:90,auditRows:20000}
 const hash=v=>createHash('sha256').update(String(v)).digest('hex')
 export const tables=[
@@ -21,20 +23,21 @@ export function tokenInput(v,{spaces=['demo','private'],projects=null}={}){
  const name=typeof v.name==='string'?v.name.replace(/[\u0000-\u001f<>]/g,'').trim():''
  ensure(name.length>=1&&name.length<=30,'给这个助手起个名字，30 个字以内')
  const scope=v.scope||'read'
- ensure(Object.hasOwn(TOKEN_SCOPES,scope),'权限只能是「只能看」「可以提建议」或「可以替我整理」')
+ ensure(Object.hasOwn(TOKEN_SCOPES,scope),'权限只能是「只接我交的事」「只能看」「可以提建议」或「可以替我整理」')
  const list=v.projects==null?[]:v.projects
  ensure(Array.isArray(list)&&list.length<=50&&list.every(p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(p)),'限定的项目不对')
  if(projects)ensure(list.every(p=>projects.includes(p)),'限定的项目不存在')
  ensure(spaces.includes(v.space),'空间无效')
  ensure(v.vision==null||typeof v.vision==='boolean','「可看图」只能开或关')
  ensure(v.files==null||typeof v.files==='boolean','「可取文件」只能开或关')
+ if(scope==='handoff')ensure(v.space==='private'&&!list.length&&!v.vision&&!v.files,'只接我交的事不需要项目、图片和文件权限')
  return {name,scope,projects:[...new Set(list)],space:v.space,vision:v.vision===true,files:v.files===true}
 }
 // Changing an existing connection: its level and its two switches. Pure, table-tested.
 export function tokenFlags(v){
  ensure(v&&typeof v==='object'&&!Array.isArray(v),'请求内容格式不对')
  const out={}
- if(v.scope!==undefined){ensure(Object.hasOwn(TOKEN_SCOPES,v.scope),'权限只能是「只能看」「可以提建议」或「可以替我整理」');out.scope=v.scope}
+ if(v.scope!==undefined){ensure(Object.hasOwn(TOKEN_SCOPES,v.scope),'权限只能是「只接我交的事」「只能看」「可以提建议」或「可以替我整理」');out.scope=v.scope}
  for(const k of ['vision','files'])if(v[k]!==undefined){ensure(typeof v[k]==='boolean','开关只能开或关');out[k]=v[k]}
  ensure(Object.keys(out).length,'没有要改的')
  return out
@@ -68,7 +71,7 @@ export function createTokens({store,now=()=>Date.now(),limits=LIMITS}){
  function create(input){
   ensure(db.prepare('SELECT COUNT(*) AS n FROM gateway_tokens').get().n<limits.tokens,'最多连接 '+limits.tokens+' 个助手，先删掉不用的')
   ensure(!db.prepare('SELECT 1 FROM gateway_tokens WHERE name=?').get(input.name),'已经有一个叫「'+input.name+'」的连接，换个名字')
-  const token=TOKEN_PREFIX+randomBytes(32).toString('base64url'),id='tok_'+randomUUID().slice(0,8)
+  const token=(input.scope==='handoff'?HANDOFF_PREFIX:TOKEN_PREFIX)+randomBytes(32).toString('base64url'),id='tok_'+randomUUID().slice(0,8)
   db.prepare('INSERT INTO gateway_tokens(id,hash,name,scope,projects,space,created,vision,files) VALUES(?,?,?,?,?,?,?,?,?)').run(id,hash(token),input.name,input.scope,JSON.stringify(input.projects),input.space,now(),input.vision?1:0,input.files?1:0)
   return {token,item:get(id)}
  }
@@ -76,21 +79,25 @@ export function createTokens({store,now=()=>Date.now(),limits=LIMITS}){
  const list=()=>db.prepare('SELECT * FROM gateway_tokens ORDER BY created DESC').all().map(row)
  function setDisabled(id,disabled){ensure(db.prepare('UPDATE gateway_tokens SET disabled=? WHERE id=?').run(disabled?1:0,id).changes,'找不到这个连接')}
  function update(id,flags){
-  get(id)
+  const old=get(id)
   const f=tokenFlags(flags)
+  // Single-purpose connections can be suspended or removed, never widened in-place.
+  ensure(old.scope!=='handoff'&&f.scope!=='handoff','专用连接不能变更权限，请另建连接')
   for(const [k,v] of Object.entries(f))db.prepare('UPDATE gateway_tokens SET '+k+'=? WHERE id=?').run(k==='scope'?v:v?1:0,id)
   return get(id)
  }
  function remove(id){ensure(db.prepare('DELETE FROM gateway_tokens WHERE id=?').run(id).changes,'找不到这个连接')}
  // Identity resolver for access.resolver(): Authorization: Bearer swt_… on the loopback listener only.
  function resolve(req,{via}={}){
-  const m=/^Bearer (swt_[A-Za-z0-9_-]{20,80})$/.exec(req.headers?.authorization||'')
+  const m=/^Bearer (sw[th]_[A-Za-z0-9_-]{20,80})$/.exec(req.headers?.authorization||'')
   if(!m||via!=='loop')return null
   const r=db.prepare('SELECT * FROM gateway_tokens WHERE hash=?').get(hash(m[1]))
-  if(!r||r.disabled)return null
+  if(!r||r.disabled||!Object.hasOwn(TOKEN_SCOPES,r.scope))return null
+  if(m[1].startsWith(HANDOFF_PREFIX)!==(r.scope==='handoff'))return null
+  if(r.scope==='handoff'&&(r.space!=='private'||r.vision||r.files||r.projects!=='[]'))return null
   if(now()-r.last_used>6e4)db.prepare('UPDATE gateway_tokens SET last_used=? WHERE id=?').run(now(),r.id)
   const t=row(r)
-  return {kind:'token',id:t.id,label:'助手:'+t.name,scopes:[...(TOKEN_SCOPES[t.scope]||['read']),...(t.vision?['vision']:[]),...(t.files?['files']:[])],token:t}
+  return {kind:'token',id:t.id,label:'助手:'+t.name,scopes:[...TOKEN_SCOPES[t.scope],...(t.vision?['vision']:[]),...(t.files?['files']:[])],token:t}
  }
  const allow=id=>limit(id,now())
  let writes=0

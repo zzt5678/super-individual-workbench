@@ -106,6 +106,9 @@ test('电话端：输入框 16px、触控目标 44px、底部弹层带关闭状�
  assert.match(forms,/#dlg\.closing\{animation:formSheetOut/)
  assert.match(forms,/var\(--kb\)/)
  assert.match(kit,/@media print\{[\s\S]*body:has\(#dlg\[open\]\)>\*:not\(#dlg\)\{display:none!important\}/)
+ assert.match(kit,/body:has\(\.fab:not\(\[hidden\]\)\) #foot\{padding-bottom:84px\}/)
+ assert.match(kit,/\.ciSource mark\{background:var\(--accent-tint\)/)
+ assert.match(kit,/^\.dlgActions\{display:flex/m)
 })
 
 test('员工页：识别微信内置浏览器',()=>{
@@ -151,4 +154,13 @@ test('员工页：多个附件逐个处理，照片逐张压缩，单个与总�
  assert.equal(ticketBudget([doc(MB)],'send').each,8*MB)
  // Offline reply file stays well below the 11.5 M-character import limit even at the cap.
  assert(Math.ceil(4*MB/3)*4<11500000/2)
+})
+
+test('所有无回退值的 CSS 变量均已声明或由脚本按元素写入',()=>{
+ const all=Object.values(sources).map(strip).join('\n')
+ const defined=new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map(m=>m[1]),)
+ for(const k of ['--p','--h','--bar','--row','--kb'])defined.add(k)
+ for(const [name,css]of Object.entries(sources)){
+  for(const m of strip(css).matchAll(/var\(\s*(--[\w-]+)\s*\)/g))assert(defined.has(m[1]),name+' 引用了未定义的变量 '+m[1])
+ }
 })

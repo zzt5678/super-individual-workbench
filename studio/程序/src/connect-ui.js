@@ -11,10 +11,10 @@ const ConnectUI=(()=>{
  const q=v=>"'"+String(v).replace(/'/g,"'\\''")+"'"
  const when=iso=>{if(!iso)return '还没用过';const t=new Date(iso),n=new Date(),hm=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');return t.toDateString()===n.toDateString()?'今天 '+hm:(t.getMonth()+1)+'月'+t.getDate()+'日 '+hm}
  const scopes=[['read','只能看','能查所里的事、读做法和经验，不能改任何东西'],['propose','可以提建议','建议先进「待确认」，你点头才生效；可以提议改已有的事、交回做完的成果'],['process','可以替我整理','再多一步：能领「待处理」里的活，读你导入的聊天原文和收件夹里的文件，整理成待确认']]
- const scopeName=v=>(scopes.find(x=>x[0]===v)||scopes[0])[1]
+ const scopeName=v=>v==='handoff'?'只接我交的事':(scopes.find(x=>x[0]===v)||scopes[0])[1]
  const SAY=()=>typeof MyAI!=='undefined'&&MyAI?.SAY||'处理工作台'
  let where=null
- const spaceName=v=>v==='private'?'所里的数据':'演示数据'
+ const spaceName=v=>v==='private'?'工作台数据':'演示数据'
  const projName=id=>(typeof s!=='undefined'&&s?.projects?.find(p=>p.id===id)?.name)||id
  // Quoting per shell: POSIX single quotes; Windows cmd double quotes; PowerShell single quotes ('' inside).
  const qc=v=>'"'+String(v).replace(/"/g,'""')+'"',qp=v=>"'"+String(v).replace(/'/g,"''")+"'"
@@ -58,9 +58,10 @@ const ConnectUI=(()=>{
    '<button type="button" class="mainBtn" data-gw="create"'+(busy?' disabled':'')+'>创建连接</button></div>'
  }
  function listBlock(){
+  if(!data&&typeof deskUI==='function'&&deskUI())return error?'':'<p role="status">正在读取连接…</p>'
   const items=data?.items||[]
   if(!items.length)return '<div class="setSection"><h3>已连接的助手</h3><p>还没有连接。建好后，助手每次来查什么都会记在这里。</p></div>'
-  return '<div class="setSection"><h3>已连接的助手</h3>'+items.map(t=>'<div class="setRow"><div><b>'+esc(t.name)+'</b> <span class="tag '+(t.disabled?'outline':t.scope==='read'?'ok':'accent')+'">'+esc(t.disabled?'已停用':scopeName(t.scope))+'</span>'+(t.vision&&!t.disabled?' <span class="tag outline">可看图</span>':'')+(t.files&&!t.disabled?' <span class="tag outline">可取文件</span>':'')+'<small>'+esc(spaceName(t.space)+' · '+(t.projects.length?'只看 '+t.projects.map(projName).join('、'):'全部项目')+' · 最近使用 '+when(t.lastUsedAt)+' · 共 '+t.calls+' 次')+'</small></div>'+
+  return '<div class="setSection"><h3>已连接的助手</h3>'+items.map(t=>'<div class="setRow"><div><b>'+esc(t.name)+'</b> <span class="tag '+(t.disabled?'outline':t.scope==='read'?'ok':'accent')+'">'+esc(t.disabled?'已停用':scopeName(t.scope))+'</span>'+(t.vision&&!t.disabled?' <span class="tag outline">可看图</span>':'')+(t.files&&!t.disabled?' <span class="tag outline">可取文件</span>':'')+'<small>'+esc(spaceName(t.space)+' · '+(t.scope==='handoff'?'仅指定任务':t.projects.length?'只看 '+t.projects.map(projName).join('、'):'全部项目')+' · 最近使用 '+when(t.lastUsedAt)+' · 共 '+t.calls+' 次')+'</small></div>'+
    '<span>'+(t.disabled?'<button type="button" class="plain" data-gw="enable" data-id="'+esc(t.id)+'">恢复</button>':'<button type="button" class="plain" data-gw="disable" data-id="'+esc(t.id)+'">停用</button>')+'<button type="button" class="ghostBtn" data-gw="remove" data-id="'+esc(t.id)+'">删除</button></span></div>').join('')+'</div>'
  }
  function recentBlock(){
@@ -87,6 +88,9 @@ const ConnectUI=(()=>{
  function inner(){
   const intro='<p>让你自己订阅的 AI（Claude、ChatGPT 等）来查所里的事、用所里的技能，替你整理和起草。它最多提建议，真正的改动都要你在「待确认」里点头。</p>'
   if(!online())return intro+'<p>连接助手需要用「打开设计所工作台」启动的本机版。下面两项现在就能用；要 AI 出手的地方也都能「复制给 AI，再把回答贴回来」。</p>'+packBlock()
+  if(typeof deskUI==='function'&&deskUI())return (error?'<p class="gwError" role="alert">'+esc(error)+'</p>':'')+
+   '<div class="setSection gwQuick"><button type="button" class="mainBtn" data-act="day:connect">新增助手</button><p>只接你交给它的事。</p></div>'+listBlock()+(data?.recent?.length?'<details><summary>最近的调用</summary>'+recentBlock()+'</details>':'')+
+   '<details'+(fresh?' open':'')+'><summary>更多权限和导入工具</summary>'+freshBlock()+createForm()+skillBlock()+inboxBlock()+packBlock()+'</details>'
   return intro+(error?'<p class="gwError" role="alert">'+esc(error)+'</p>':'')+freshBlock()+createForm()+listBlock()+skillBlock()+inboxBlock()+recentBlock()+packBlock()+
    '<p><small>可以如实告诉别人的三句话：资料和经验存在工作台里，换模型不会丢；数值核对是固定算法，任何模型结果都一样；做法类经验换了模型要抽查一两次。</small></p>'
  }
@@ -99,10 +103,10 @@ const ConnectUI=(()=>{
   paint()
  }
  async function act(kind,el){
-  if(kind==='copy'){const t=el.dataset.text||'';if(typeof copyText==='function')copyText(t);else navigator.clipboard?.writeText(t);el.dataset.copied='已复制';setTimeout(()=>delete el.dataset.copied,1500);return}
+  if(kind==='copy'){const t=el.dataset.text||'';if(typeof copyText==='function')return copyText(t,el);await navigator.clipboard?.writeText(t);el.dataset.copied='已复制';setTimeout(()=>delete el.dataset.copied,1500);return}
   if(kind==='hide'){fresh=null;return paint()}
   if(kind==='pack'){
-   try{const text=ContextPack.build(s,d,{scope:'today'});if(typeof copyText==='function')copyText(text);else await navigator.clipboard.writeText(text)}catch(e){error=e.message;paint()}
+   try{const text=ContextPack.build(s,d,{scope:'today'});if(typeof copyText==='function')await copyText(text,el);else await navigator.clipboard.writeText(text)}catch(e){error=e.message;paint()}
    return
   }
   if(kind==='skills')return SkillSync.open()

@@ -18,12 +18,12 @@ function inbox(state){
 const person=(s,name)=>s.people.find(p=>p.name===name).id
 test('一句话里交给不同的人：按人拆成几条，各自带日期；只有一个人或认不出人时不拆',()=>{
  const s=demoData(d),ui=inbox(s)
- const two=ui.splitEntry(s,'陈屿周五前改完立面，沈禾下周三出效果图',d)
+ const two=ui.splitEntry(s,'灰鲸周五前改完立面，橙鹿下周三出效果图',d)
  assert.equal(two.length,2)
- assert.deepEqual(two.map(x=>x.owner),[person(s,'陈屿'),person(s,'沈禾')])
+ assert.deepEqual(two.map(x=>x.owner),[person(s,'灰鲸'),person(s,'橙鹿')])
  assert.equal(two[0].due,'2026-12-25');assert.equal(two[1].due,'2026-12-23')
- assert.equal(ui.splitEntry(s,'陈屿周五前改完立面 沈禾明天量房',d).length,2,'空格隔开也能拆')
- for(const text of ['陈屿周五前改完立面，顺便把剖面也看一下','原木公寓的地板什么时候进场？','','某某明天量房，另一个人后天出图'])assert.deepEqual(ui.splitEntry(s,text,d),[],text)
+ assert.equal(ui.splitEntry(s,'灰鲸周五前改完立面 橙鹿明天量房',d).length,2,'空格隔开也能拆')
+ for(const text of ['灰鲸周五前改完立面，顺便把剖面也看一下','原木公寓的地板什么时候进场？','','某某明天量房，另一个人后天出图'])assert.deepEqual(ui.splitEntry(s,text,d),[],text)
 })
 test('规则版今日简报：等验收、卡住、今天到期、发出没回、待确认，先办哪件有理由',()=>{
  const s=demoData(d),r=inbox(s).briefRules(s,d)
@@ -40,7 +40,7 @@ test('规则版今日简报：等验收、卡住、今天到期、发出没回�
 })
 test('该催了：发出两天以上没回的才算，今天催过的标出来',()=>{
  let s=demoData(d)
- s=change(s,{type:'d-send',kind:'task',owner:person(s,'沈禾'),project:'',title:'出软装清单',body:'出软装清单',due:shift(d,3)},shift(d,-3),'w-late')
+ s=change(s,{type:'d-send',kind:'task',owner:person(s,'橙鹿'),project:'',title:'出软装清单',body:'出软装清单',due:shift(d,3)},shift(d,-3),'w-late')
  const id=Dispatch.state(s).work[0].id
  s=change(s,{type:'d-mark-sent',id,channel:'copy'},shift(d,-3),'w-late-sent')
  const late=inbox(s).owedLate(s,d)
@@ -58,7 +58,7 @@ test('项目很久没动静：两周没有任何记录的进行中项目被标�
  assert.deepEqual(inbox(closed).quietProjects(closed,far),[])
 })
 test('同一个人两次以上因为类似问题被退回：派活时给出提示；只退一次或问题不像时不提示',()=>{
- const s=structuredClone(demoData(d)),who=person(s,'周然')
+ const s=structuredClone(demoData(d)),who=person(s,'蓝雀')
  const mine=s.tasks.filter(t=>t.owner===who)
  assert(mine.length>=1)
  const ui=inbox(s)
@@ -115,7 +115,7 @@ test('这周回顾：AI 起草被采用、聊天确认、经验用上，没有�
 test('长期记忆按相关性挑：相关的和重要的优先，字数放不下就跳过，换个问题挑的不同',()=>{
  let s={...demoData(d),memory:[]}
  for(const [text,weight,tags] of [['报价单一律发 PDF',1,['报价']],['退回时先肯定再提修改',3,[]],['软装清单要写品牌和型号',1,['软装']],['周五不约现场',1,[]]])s=change(s,{type:'memory-add',text,weight,tags},d,'m'+text.length+weight)
- const soft=A.memoryPick(s,{text:'沈禾出软装清单'}).map(x=>x.text)
+ const soft=A.memoryPick(s,{text:'橙鹿出软装清单'}).map(x=>x.text)
  assert(soft.includes('软装清单要写品牌和型号'));assert(soft.includes('退回时先肯定再提修改'),'必须遵守的总带上')
  assert(!soft.includes('周五不约现场'),'不相关的不带')
  const quote=A.memoryPick(s,{text:'报价单'}).map(x=>x.text)
@@ -123,7 +123,7 @@ test('长期记忆按相关性挑：相关的和重要的优先，字数放不�
  const tight=A.memoryPick(s,{text:'软装清单',chars:12})
  assert(tight.reduce((n,x)=>n+x.text.length,0)<=12)
  assert.equal(A.memoryPick(s,{}).length,4,'没有问题时按权重全给')
- assert(A.relevance({text:'软装清单'},'沈禾出软装清单')>A.relevance({text:'周五不约现场'},'沈禾出软装清单'))
+ assert(A.relevance({text:'软装清单'},'橙鹿出软装清单')>A.relevance({text:'周五不约现场'},'橙鹿出软装清单'))
 })
 test('提示词带版本和全部来源：验收时列出要求、交回内容、记忆，每条都有编号',()=>{
  let s=demoData(d)
@@ -138,10 +138,10 @@ test('提示词带版本和全部来源：验收时列出要求、交回内容�
 })
 test('一句话拆成几件事：模型给的每件都对上人，认不出的标出来',()=>{
  const s=demoData(d)
- const out=A.parseOutput('parse',JSON.stringify({items:[{title:'改立面',body:'陈屿周五前改完立面',owner:'陈屿',due:'2026-12-25'},{title:'出效果图',body:'某某出效果图',owner:'某某'}]}),s,{day:d})
+ const out=A.parseOutput('parse',JSON.stringify({items:[{title:'改立面',body:'灰鲸周五前改完立面',owner:'灰鲸',due:'2026-12-25'},{title:'出效果图',body:'某某出效果图',owner:'某某'}]}),s,{day:d})
  const items=out.data.items
  assert.equal(items.length,2)
- assert.equal(items[0].owner,person(s,'陈屿'));assert.equal(items[0].due,'2026-12-25')
+ assert.equal(items[0].owner,person(s,'灰鲸'));assert.equal(items[0].due,'2026-12-25')
  assert(!items[1].owner);assert.match(items[1].unsure,/没认出「某某」/)
 })
 // ---- page side ----

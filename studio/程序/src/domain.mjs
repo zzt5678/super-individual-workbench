@@ -44,7 +44,7 @@ export const inboxSources=['chat','ai','agent','rule']
 export function demoData(d){
  const s=emptyState(),date=n=>shift(d,n)
  s.people=[
- ['林知夏','知夏 Lin','主案设计师'],['陈屿','陈屿·深化','深化设计师'],['沈禾','小禾','软装设计师'],['周然','阿然','工程管家'],['许宁','Ning','视觉设计师']
+ ['青松鼠','松鼠 Lead','主案设计师'],['灰鲸','灰鲸·深化','深化设计师'],['橙鹿','小鹿','软装设计师'],['蓝雀','阿雀','工程管家'],['紫兔','Art05','视觉设计师']
  ].map(([name,nick,role],i)=>({id:'u'+i,name,nick,role,wx:'demo/staff'+i,groups:['设计所 · 全员'],added:date(-54)}))
  s.projects=[
  ['光影庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
@@ -82,7 +82,7 @@ export function demoData(d){
  addTask(1,3,'地板进场前复验','受阻',-3,-1,'到现场复验基层含水率和平整度，拍照发群里，合格了再让地板进场。')
  // What the blocked step says (the newest log): why it is stuck, in the colleague's own words.
  s.tasks.at(-1).logs.at(-1).body='现场基层还没干，复验做不了，等干透再约。'
- addTask(0,1,'复核餐厅平面图 v03','待验收',-2,0,'请对照现场记录检查拉椅空间。','陈屿交了第 3 版平面图，请确认长桌两侧各 3 个座位的排布。')
+ addTask(0,1,'复核餐厅平面图 v03','待验收',-2,0,'请对照现场记录检查拉椅空间。','灰鲸交了第 3 版平面图，请确认长桌两侧各 3 个座位的排布。')
  addTask(2,4,'准备首轮材质意向板','进行中',0,2,'参考弧线公寓，突出木梁和亚麻。')
  addTask(1,2,'核对石材增项报价','进行中',0,1,'分列开孔和磨边费用，保留报价版本。')
  addTask(0,2,'补齐餐椅面料样卡','待接单',0,null,'核对供应商样卡，收齐后请主案确认。')
@@ -107,9 +107,9 @@ export function demoData(d){
 export function groupSamples(d){
  const m=(i,nick,days)=>({id:'staff'+i,nick,seen:days===null?'':shift(d,-days)})
  return {scope:'demo',groups:[
-  {id:'a',name:'全案设计组',date:shift(d,-1),complete:true,members:[m(0,'知夏 Lin',1),m(1,'陈屿·深化',1),m(2,'小禾',3),m(5,'小北',null),m(6,'林深',5)]},
-  {id:'b',name:'现场执行组',date:d,complete:true,members:[m(3,'阿然',0),m(1,'陈屿·深化',0),m(6,'林深',6),m(7,'林深',2),m(8,'门窗供应商',8)]},
-  {id:'c',name:'软装协作组',date:shift(d,-3),complete:false,members:[m(2,'小禾',3),m(4,'Ning',4),m(9,'安安',15)]},
+  {id:'a',name:'全案设计组',date:shift(d,-1),complete:true,members:[m(0,'松鼠 Lead',1),m(1,'灰鲸·深化',1),m(2,'小鹿',3),m(5,'小苔',null),m(6,'青鹭',5)]},
+  {id:'b',name:'现场执行组',date:d,complete:true,members:[m(3,'阿雀',0),m(1,'灰鲸·深化',0),m(6,'青鹭',6),m(7,'青鹭',2),m(8,'门窗供应商',8)]},
+  {id:'c',name:'软装协作组',date:shift(d,-3),complete:false,members:[m(2,'小鹿',3),m(4,'Art05',4),m(9,'点点',15)]},
   {id:'d',name:'旧项目组',date:shift(d,-35),complete:true,members:[m(11,'旧成员',35)]}
  ]}
 }
@@ -159,7 +159,7 @@ export function localOutline(packet){
   ...packet.sources.map(a=>'['+a.id+' v'+a.version+'] '+a.principle+'\n限制　'+a.avoid),
   ...(packet.skill?[Practice.text(packet.skill)]:[]),'待确认　最新测量、预算和使用授权。未读取文件原件，未生成图纸或模型。'].join('\n\n')
 }
-// Aliases are how the boss actually calls someone: 小周, 然哥, 知夏.
+// Aliases are how the boss actually calls someone: 小蓝, 雀哥, 松鼠.
 function aliasList(s,list,self){
  ensure(Array.isArray(list)&&list.length<=12,'称呼最多 12 个')
  const out=[]
@@ -211,7 +211,7 @@ function personOf(s,v,label='负责人'){
 }
 // Who a name in a chat is: 'self' (the boss), a person id, 'outside' (a client or supplier the boss confirmed), or ''
 // when nobody or more than one person answers to it. Pure; rule parsing and the 「不认识的称呼」 count both use it.
-// Names, nicknames and aliases count before derived forms (小周, 然哥); colleagues who left are still known.
+// Names, nicknames and aliases count before derived forms (小蓝, 雀哥); colleagues who left are still known.
 export function knownName(s,name){
  const n=typeof name==='string'?name.trim():''
  if(!n||n.length>60||!s)return ''
@@ -247,11 +247,11 @@ const dueFrom=(p,d)=>{
 }
 // What a colleague promised, as a task title: 「老板，书墙小宅的材质意向板我明天下午发你」 → 「书墙小宅的材质意向板」.
 // Owner.infer reads the boss's own wording (「X 明天把Y给我」) and mangles a first-person promise.
-// s (optional): with it, a colleague's name at the start (「宋哥，…」 when 宋哥 is 宋知远) is someone being talked to, not the
+// s (optional): with it, a colleague's name at the start (「金哥，…」 when 金哥 is 金海豹) is someone being talked to, not the
 // boss the promise was made to, and stays (dfix2). When what is left would mean less than the sentence (「我尽量这」), ''.
 export function promiseTitle(text,s=null){
  let t=String(text||'').split('\n')[0].trim()
- // A greeting is cut only when it is one: 「王总，」 yes, 「向总包要…」 no (向总 is not someone being addressed, D4).
+ // A greeting is cut only when it is one: 「白总，」 yes, 「向总包要…」 no (向总 is not someone being addressed, D4).
  let head=t
  for(let i=0;i<6;i++){
   const m=/^(?:(?:好的?|好嘞|收到|嗯+|行|可以|没问题|ok)[，,。.!！~～\s]*|(老板|领导|[\u4e00-\u9fa5]{1,2}(?:总|哥|姐))(?:[，,。.!！~～\s]+|$))/i.exec(t)
@@ -620,7 +620,7 @@ export function inboxCommand(s,x,d,patch){
  }
  throw Error('不支持这类提议')
 }
-// 「项目：北岸样板间；状态：中止；备注：甲方取消」 (a table row as stored in a proposal) → the stop word it says, or ''.
+// 「项目：住宅样板戊；状态：中止；备注：甲方取消」 (a table row as stored in a proposal) → the stop word it says, or ''.
 function stoppedRow(text){
  const cells=String(text||'').split('；').map(c=>{const i=c.indexOf('：');return i>0?[c.slice(0,i).trim(),c.slice(i+1).trim()]:null}).filter(Boolean)
  const status=cells.find(([k,v])=>/^(?:状态|阶段|进度|项目状态)$/.test(k)&&v)
@@ -656,7 +656,7 @@ export function inboxWords(e,x,said=INBOX_BROKEN){
  try{inboxTroubleHook?.(e,{kind:x?.kind||'',id:x?.id||''})}catch{}
  return said
 }
-// 「（要先确认新增的「云栖茶空间」，这条才能确认）」: the same words in finish_job, propose, list_inbox and the card (D1 d).
+// 「（要先确认新增的「茶室样例甲」，这条才能确认）」: the same words in finish_job, propose, list_inbox and the card (D1 d).
 export const inboxWaitNote=names=>'要先确认新增的「'+names.join('」「')+'」，这条才能确认'
 export function inboxPreview(s,x,d,patch){
  try{return previewOf(s,x,d,patch)}catch(e){return {ok:false,broken:true,text:inboxWords(e,x)}}
@@ -723,7 +723,7 @@ export function inboxBulkSkip(s,x,d,min=0.8){
 // what: the 「将会发生什么」 sentence the boss will see. Change kinds are tried on a copy, so a proposal to 验收 work
 // that is not back yet, or to mark a message sent twice, is caught here and not when the boss clicks 确认.
 // The state as it would be once the open 新增同事 / 新项目 proposals (and `pending`, earlier items of the same
-// submission) were confirmed. From an empty workbench the AI proposes 「新同事小林」 and 「交给小林的活」 together;
+// submission) were confirmed. From an empty workbench the AI proposes 「新同事小青」 and 「交给小青的活」 together;
 // the second one only makes sense after the first. Pure; proposals that do not run are left out.
 const PENDING_KINDS=['person','project']
 function pendingState(s,pending,d,self=''){
@@ -749,7 +749,7 @@ function waitsFor(s,x,pending=[]){
  const text=JSON.stringify(x.payload||{})
  return [...new Set(names.filter(n=>text.includes('"'+n+'"')))]
 }
-// The names an item waits for, only when what failed is exactly one of them (「没认出「陈默」」 is not about 「滨江林宅」, F4).
+// The names an item waits for, only when what failed is exactly one of them (「没认出「灰兔」」 is not about 「示例住宅」, F4).
 function waitingOn(s,x,e,pending=[]){
  const miss=/没认出(?:项目)?「([^」]+)」/.exec(String(e?.message||''))?.[1]
  if(!miss)return []
@@ -757,7 +757,7 @@ function waitingOn(s,x,e,pending=[]){
  return wait.includes(miss)?wait:[]
 }
 // What an open item will do, in one sentence, also when it waits for a new colleague or project that is still in
-// 待确认: 「给陈默派活（滨江林宅）：…（要先确认「滨江林宅」那条…）」 rather than only what is missing (F7). Pure.
+// 待确认: 「给灰兔派活（示例住宅）：…（要先确认「示例住宅」那条…）」 rather than only what is missing (F7). Pure.
 export function inboxWhat(s,x,d,cache={}){
  try{
   const p=inboxPreview(s,x,d)
@@ -847,7 +847,7 @@ export function inboxSame(s,x,c,d){
 }
 export function inboxCount(s){return (s.inbox||[]).filter(x=>x.status==='open').length}
 const sourceNames={chat:'聊天记录',ai:'内置 AI',agent:'我的 AI',rule:'规则提醒'}
-// One proposal in a log line: what it does and where it came from, e.g. 「给周然派活：灯具清单，周五交（来自设计组群）」.
+// One proposal in a log line: what it does and where it came from, e.g. 「给蓝雀派活：灯具清单，周五交（来自设计组群）」.
 export function inboxLabel(s,x,d,patch){
  let what=''
  try{const p=inboxPreview(s,x,d,patch);what=p.ok?p.text:''}catch{}
@@ -1167,7 +1167,7 @@ function runCommand(s,c,d,id,via){
   if(c.client!==undefined){const v=clean(String(c.client??''),60,true);if(v)a.client=v;else delete a.client}
   if(c.cover){ensure(/^blob_[a-zA-Z0-9_-]+$/.test(c.cover),'封面标识有误');a.cover=c.cover;a.coverType=choose(c.coverType,['image/png','image/jpeg','image/webp'])}
   if(!c.id)s.projects.unshift(a)
-  pid=a.id;msg=c.id?'更新项目':'创建项目';break
+  pid=a.id;msg=c.id?'已更新「'+a.name+'」':'已创建「'+a.name+'」';break
  }
  case 'deliver':{
   const a=live(c.project)
@@ -1175,7 +1175,7 @@ function runCommand(s,c,d,id,via){
   a.summary=clean(c.summary,1600);a.closed=d;pid=a.id;msg='已交付并归档';break
  }
  case 'reopen':{
-  const a=p(c.project);ensure(a.closed,'此项目仍在进行');if(a.owner!=='self'&&u(a.owner).left)a.owner='self';a.closed='';delete a.closedUnknown;if(!phases.includes(a.phase))a.phase='需求沟通';pid=a.id;msg='重新开展项目';break
+  const a=p(c.project);ensure(a.closed,'此项目仍在进行');if(a.owner!=='self'&&u(a.owner).left)a.owner='self';a.closed='';delete a.closedUnknown;if(!phases.includes(a.phase))a.phase='需求沟通';pid=a.id;msg='已重新开展「'+a.name+'」';break
  }
  case 'transfer':{
   const a=u(c.id);ensure(c.confirm===true,'请确认交接清单')
@@ -1203,7 +1203,7 @@ function runCommand(s,c,d,id,via){
   // Say what changed: the same command saves 姓名和岗位, 组和上级 and 称呼.
   const now=[a.name,a.role,a.team||'',a.lead||'',a.aliases||[],a.avatar||''],old=JSON.parse(was)
   const said=['姓名','岗位','组','上级','称呼','头像'].filter((k,i)=>JSON.stringify(now[i])!==JSON.stringify(old[i]))
-  if(!c.id)s.people.push(a);msg=c.id?(said.length?'已更新'+a.name+'的'+said.join('、'):'没有改动'):'已添加成员';who=a.id;break
+  if(!c.id)s.people.push(a);msg=c.id?(said.length?'已更新'+a.name+'的'+said.join('、'):'没有改动'):'已添加同事「'+a.name+'」';who=a.id;break
  }
  case 'alias':{
   const a=u(c.id),now=Array.isArray(a.aliases)?a.aliases:[]
@@ -1212,7 +1212,7 @@ function runCommand(s,c,d,id,via){
   msg=a.aliases.length?'以后写「'+a.aliases.join('」「')+'」也能认出'+a.name:'已清空'+a.name+'的称呼';break
  }
  case 'self-alias':{
-  // How the boss shows up in chats (「王总」「Leo」): add / remove, or aliases to replace the whole list.
+  // How the boss shows up in chats (「白总」「Leo」): add / remove, or aliases to replace the whole list.
   const now=Array.isArray(s.selfAliases)?s.selfAliases:[]
   const next=Array.isArray(c.aliases)?c.aliases:[...now,...(Array.isArray(c.add)?c.add:[])].filter(x=>!(Array.isArray(c.remove)?c.remove:[]).includes(x))
   ensure(next.length<=20,'老板自己的称呼最多 20 个')
@@ -1310,7 +1310,7 @@ function runCommand(s,c,d,id,via){
   const colors=clean(c.colors||'',160,true).split(/[ ,，、]+/).filter(Boolean)
   ensure(colors.length<=8&&colors.every(color=>/^#[0-9a-f]{6}$/i.test(color)),'最多 8 个六位色号，如 #D3BEA9，空格分开')
   s.assets.unshift({id,project:a.id,kind,colors,preview:c.preview||'',previewType:c.previewType||'',room:clean(c.room,60),art:a.art,title,ver,body:clean(c.body,1800),avoid:clean(c.avoid,1000),rights:choose(c.rights,modes),path,file,filename:clean(c.filename||'',250,true),created:d,prev:c.prev||''})
-  pid=a.id;msg=previous?'已登记新版，旧引用不变':'已登记设计资源';break
+  pid=a.id;msg=previous?'已登记新版「'+title+'」v'+ver+'，旧引用不变':'已登记资料「'+title+'」';break
  }
  case 'link':{
   const a=live(c.project),r=byId(s.assets,c.asset)
