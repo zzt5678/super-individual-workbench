@@ -41,7 +41,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const [addr,peer,p,device]=process.argv.slice(2)
  const load=name=>readFileSync(join(process.env.CREDENTIALS_DIRECTORY,name))
  const server=deviceServer({addr,peer,port:Number(p),device,certificate:load('public'),key:load('identity'),
-  secret:load('deepseek').toString().trim(),folder:process.env.STATE_DIRECTORY,
+  secret:load('provider').toString().trim(),folder:process.env.STATE_DIRECTORY,
   log:({status,model,ms,count})=>console.log(JSON.stringify({status,model,ms,count}))})
  function stop(){server.close();server.closeIdleConnections()}
  process.once('SIGTERM',stop);process.once('SIGINT',stop)

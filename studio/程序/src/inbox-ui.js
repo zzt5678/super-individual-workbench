@@ -28,7 +28,7 @@ function entryKind(text){
  const said=/^(?:\[?(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s*)?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[^\s:：]{1,20}\s*[:：]\s*\S/
  const talk=lines.filter(l=>stamp.test(l)||said.test(l)||/^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?\s+\d{1,2}:\d{2}/.test(l)).length
  if(lines.length>=3&&talk>=2||lines.length>=6)return 'chat'
- // CVA-1: the chat parser knows more layouts (微信电脑版「蓝雀 10:01」, [时间] 名字: 内容). Two or more timed messages
+ // CVA-1: the chat parser knows more layouts (桌面聊天工具「蓝雀 10:01」, [时间] 名字: 内容). Two or more timed messages
  // with a speaker are a chat; a single message, or plain lines like「蓝雀：改吊顶」, stay a work instruction.
  if(lines.length>=2&&typeof ChatParse!=='undefined'&&typeof ChatParse.parse==='function'){
   try{

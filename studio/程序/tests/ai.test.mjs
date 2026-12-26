@@ -55,7 +55,7 @@ test('工作站：添加模型、测试连接、各用途调用、缓存、上�
  const none=await api('POST','ai/run',{purpose:'parse',input:'帮我看看',ruleFirst:false})
  assert.equal(none.code,400);assert.equal(none.v.code,'none');assert.match(none.v.error,/接上 AI 后/)
  const presets=(await api('GET','ai/presets')).v
- assert(['deepseek','dashscope','ark','kimi','zhipu','siliconflow','anthropic','ollama','cli-claude','cli-codex'].every(id=>presets.presets.some(p=>p.id===id)))
+ assert(['openai','custom','anthropic','ollama','cli-claude','cli-codex'].every(id=>presets.presets.some(p=>p.id===id)))
  assert.equal((await api('POST','ai/models',{preset:'custom',name:'外网',baseUrl:'http://example.com/v1',model:'x'})).code,400)
  assert.equal((await api('POST','ai/models',{preset:'custom',name:'没模型名',baseUrl:fake.base})).code,400)
  const added=await api('POST','ai/models',{preset:'custom',name:'假模型',baseUrl:fake.base+'/v1',model:'fake-1',key:SECRET,headers:{'X-Team':'studio-'+SECRET}})
@@ -133,32 +133,32 @@ test('同意门槛：发往外部地址前要同意一次，记下域名和时�
  const folder=temp(t,'studio-ai-consent-'),store=openStore(folder)
  t.after(()=>store.close())
  const calls=[]
- const fetch=async(url,init)=>{calls.push(String(url));return new Response(JSON.stringify(String(url).includes('/models')?{object:'list',data:[{id:'deepseek-flash'}]}:{choices:[{message:{content:'{"answer":"好","refs":[]}'}}]}),{status:200,headers:{'Content-Type':'application/json'}})}
+ const fetch=async(url,init)=>{calls.push(String(url));return new Response(JSON.stringify(String(url).includes('/models')?{object:'list',data:[{id:'studio-chat'}]}:{choices:[{message:{content:'{"answer":"好","refs":[]}'}}]}),{status:200,headers:{'Content-Type':'application/json'}})}
  const ai=createAI({store,fetch,now:()=>Date.parse('2026-12-20T09:30:00Z')})
- const m=ai.addModel({preset:'deepseek',model:'deepseek-flash',key:'sk-test-consent'})
- assert.equal(m.host,'api.deepseek.com');assert.equal(m.consented,false)
+ const m=ai.addModel({preset:'custom',baseUrl:'https://model.example.invalid',name:'在线模型',model:'studio-chat',key:'sk-test-consent'})
+ assert.equal(m.host,'model.example.invalid');assert.equal(m.consented,false)
  const day='2026-12-20'
  for(const attempt of [()=>ai.run('demo',{purpose:'ask',input:'进度'},{day}),()=>ai.test(m.id,day),()=>ai.list({id:m.id})]){
   const e=await attempt().catch(e=>e)
-  assert.equal(e.status,409);assert.equal(e.extra.code,'consent');assert.deepEqual(e.extra.needConsent,{host:'api.deepseek.com',model:'DeepSeek'})
+  assert.equal(e.status,409);assert.equal(e.extra.code,'consent');assert.deepEqual(e.extra.needConsent,{host:'model.example.invalid',model:'在线模型'})
  }
  assert.equal(calls.length,0)
- assert.deepEqual(ai.consent({host:'api.deepseek.com'}),[{host:'api.deepseek.com',at:'2026-12-20T09:30:00.000Z'}])
+ assert.deepEqual(ai.consent({host:'model.example.invalid'}),[{host:'model.example.invalid',at:'2026-12-20T09:30:00.000Z'}])
  assert.equal((await ai.run('demo',{purpose:'ask',input:'进度'},{day})).data.answer,'好')
- assert.deepEqual(await ai.list({id:m.id}),{models:['deepseek-flash']})
- assert.deepEqual(calls,['https://api.deepseek.com/chat/completions','https://api.deepseek.com/models'])
- ai.consent({host:'api.deepseek.com',allow:false})
+ assert.deepEqual(await ai.list({id:m.id}),{models:['studio-chat']})
+ assert.deepEqual(calls,['https://model.example.invalid/chat/completions','https://model.example.invalid/models'])
+ ai.consent({host:'model.example.invalid',allow:false})
  assert.equal((await ai.run('demo',{purpose:'ask',input:'另一问'},{day}).catch(e=>e)).status,409)
  assert.throws(()=>ai.consent({host:'evil.example.com'}),/没有用到这个地址/)
  // 新模型还没保存就点「获取模型列表」：带 pending 的同意可以先记下，本机地址和怪写法仍然不收
- for(const [host,ok] of [['api.moonshot.cn',true],['10.0.0.9',true],['127.0.0.1',false],['localhost',false],['a b.com',false],['x.com/evil',false]]){
+ for(const [host,ok] of [['model.example.invalid',true],['10.0.0.9',true],['127.0.0.1',false],['localhost',false],['a b.com',false],['x.com/evil',false]]){
   const r=(()=>{try{ai.consent({host,pending:true});return true}catch{return false}})()
   assert.equal(r,ok,host)
  }
  const before=calls.length
- assert.deepEqual(await ai.list({preset:'kimi',baseUrl:'https://api.moonshot.cn/v1',key:'sk-x'}),{models:['deepseek-flash']})
+ assert.deepEqual(await ai.list({preset:'custom',baseUrl:'https://model.example.invalid/v1',key:'sk-x'}),{models:['studio-chat']})
  assert.equal(calls.length,before+1)
- const local=ai.addModel({preset:'ollama',model:'qwen'})
+ const local=ai.addModel({preset:'ollama',model:'local-model'})
  assert.equal(local.local,true);assert.equal(local.consented,true)
  const cli=ai.addModel({preset:'cli-claude'})
  assert.equal(cli.host,'anthropic.com');assert.equal(cli.consented,false)
@@ -203,7 +203,7 @@ test('把卡密误填到自备模型时不存储、不发起列表请求、也�
  let hits=0
  const ai=createAI({store,fetch:async()=>{hits++;throw Error('no provider')}})
  const key='WB1-S-'+'a'.repeat(24)+'-'+'b'.repeat(32)
- const v={preset:'deepseek',model:'deepseek-flash',key}
+ const v={preset:'custom',baseUrl:'https://model.example.invalid',name:'在线模型',model:'studio-chat',key}
  assert.throws(()=>ai.addModel(v),/部署与授权/)
  const m=ai.addModel({...v,key:'sk-local'})
  assert.throws(()=>ai.editModel(m.id,{key,name:'不应保存'}),/部署与授权/)

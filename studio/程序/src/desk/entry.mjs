@@ -9,7 +9,7 @@ import {engine,messages} from './engine.mjs'
 import {installedHost} from './alma.mjs'
 import {conversationLink} from './link.mjs'
 import {exact,ID} from './protocol.mjs'
-import {createProject} from '../projects/yichen/project.mjs'
+import {createProject} from '../projects/archive/project.mjs'
 import {pageCSP,scriptHashes} from '../pwa.mjs'
 import {fail} from '../http.mjs'
 export const readConfig=()=>{
@@ -19,7 +19,7 @@ export const readConfig=()=>{
 }
 export function previousComponent(folder,home=homedir()){
  const old=join(home,'Library','Application Support','StudioWorkbench-MiniTest-1.6.1')
- const previous=join(old,'agent-state','yichen')
+ const previous=join(old,'agent-state','archive')
  try{
   if(!existsSync(join(previous,'current.json'))||!existsSync(join(previous,'receipt.json'))||realpathSync.native(previous)!==previous||!lstatSync(previous).isDirectory())return null
   // Reuse only the local, verified installation. No earlier account, business DB or tokens are attached.

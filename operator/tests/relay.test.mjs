@@ -1,10 +1,12 @@
+process.env.STUDIO_CHAT_ENDPOINT='https://model.example.invalid/v1/chat/completions'
+process.env.STUDIO_CHAT_MODEL='studio-chat'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync} from 'node:crypto'
 import {mkdtempSync,rmSync,readFileSync,existsSync,symlinkSync,mkdirSync,writeFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {createRelay,ledger,issue,revoke,inventory,deepseek,promptFor} from '../relay.mjs'
+import {createRelay,ledger,issue,revoke,inventory,requestAdvice,promptFor} from '../relay.mjs'
 import {client,signedRequest} from '../../studio/程序/src/managed.mjs'
 import {bundle} from '../manage.mjs'
 import {suggestions,serviceOrigin} from '../../studio/程序/src/managed-policy.mjs'
@@ -84,17 +86,17 @@ test('服务端拒绝模型的命令、自选模型、额外字段、非枚举�
  await assert.rejects(send(req(c,'run',setup)),{code:'used'})
  assert.throws(()=>promptFor('setup',{...setup,model:'any'}))
  const fake=(answer,reason='stop')=>async(url,opt)=>{
-  assert.equal(url,'https://api.deepseek.com/chat/completions')
+  assert.equal(url,'https://model.example.invalid/v1/chat/completions')
   assert.equal(opt.redirect,'error')
-  const p=JSON.parse(opt.body);assert.equal(p.model,'deepseek-flash')
+  const p=JSON.parse(opt.body);assert.equal(p.model,'studio-chat')
   assert.equal(p.max_tokens,320);assert.match(p.messages[0].content,/github\.com\/git\/git/)
   return Response.json({choices:[{finish_reason:reason,message:{content:JSON.stringify(answer)}}]})
  }
  for(const answer of [out,{actions:['folders','unknown'],tools:[]},{actions:['folders'],tools:['node']}]){
-  await assert.rejects(deepseek('fake','setup',setup,{fetcher:fake(answer)}))
+  await assert.rejects(requestAdvice('fake','setup',setup,{fetcher:fake(answer)}))
  }
- await assert.rejects(deepseek('fake','setup',setup,{fetcher:fake(suggestions(setup),'length')}))
- assert.deepEqual(await deepseek('fake','setup',setup,{fetcher:fake(suggestions(setup))}),suggestions(setup))
+ await assert.rejects(requestAdvice('fake','setup',setup,{fetcher:fake(suggestions(setup),'length')}))
+ assert.deepEqual(await requestAdvice('fake','setup',setup,{fetcher:fake(suggestions(setup))}),suggestions(setup))
 })
 test('部署不会启动日常调用，另卡需显式开启，重启、暂停、无事项和故障均控量',async t=>{
  const f=fixture(t),m=f.open(),a=f.card(),b=f.card('daily')
@@ -102,7 +104,7 @@ test('部署不会启动日常调用，另卡需显式开启，重启、暂停�
  assert.throws(()=>m.enable(true))
  await m.tick();assert.equal(f.calls.length,0)
  const scan=m.scan('data'),preview=await m.plan(scan.token)
- assert.equal(preview.source,'deepseek')
+ assert.equal(preview.source,'provider')
  assert.throws(()=>m.apply(scan.token));assert.equal(readdirSync(f.home).length,0)
  const result=m.apply(preview.token)
  assert(existsSync(join(result.root,'02-整理脚本','示例.csv')))

@@ -35,7 +35,7 @@ const log=(tag,n,from=0,day='2026-12-18')=>Array.from({length:n},(_,i)=>line(day
 
 test('加文件夹的检查：每一种不能读的都有人话原因，能读的存实际位置',t=>{
  const base=temp(t,'watch-check-'),home=join(base,'home'),data=join(home,'数据'),ok=join(home,'聊天导出')
- for(const d of [data,join(data,'收件夹'),ok,join(ok,'设计组'),join(home,'WeChat Files','wxid'),join(home,'Library','Containers','com.tencent.xinWeChat'),join(home,'Library','Application Support','DingTalk'),join(home,'Documents','Feishu导出'),join(base,'另一个')])mkdirSync(d,{recursive:true})
+ for(const d of [data,join(data,'收件夹'),ok,join(ok,'设计组'),join(home,'ChatApp Files','account'),join(home,'Library','Containers','com.example.chat'),join(home,'Library','Application Support','TeamChat'),join(home,'Documents','TeamClient导出'),join(base,'另一个')])mkdirSync(d,{recursive:true})
  writeFileSync(join(ok,'一个文件.txt'),'x')
  symlinkSync(ok,join(base,'链接'))
  const dirs=[{id:'w_1',path:ok,label:'聊天导出',on:true}]
@@ -52,9 +52,9 @@ test('加文件夹的检查：每一种不能读的都有人话原因，能读�
   [data,{},/工作台自己的数据/],
   [join(data,'收件夹'),{},/工作台自己的数据/],
   [base,{},/包含工作台自己的数据/],
-  [join(home,'WeChat Files','wxid'),{},/聊天软件自己的数据/],
-  [join(home,'Library','Containers','com.tencent.xinWeChat'),{},/聊天软件自己的数据/],
-  [join(home,'Library','Application Support','DingTalk'),{},/聊天软件自己的数据/],
+  [join(home,'ChatApp Files','account'),{},/聊天软件自己的数据/],
+  [join(home,'Library','Containers','com.example.chat'),{},/聊天软件自己的数据/],
+  [join(home,'Library','Application Support','TeamChat'),{},/聊天软件自己的数据/],
   [ok,{dirs},/已经加过了/],
   [join(base,'链接'),{dirs},/已经加过了/],
   [join(ok,'设计组'),{dirs},/重叠/],
@@ -65,8 +65,8 @@ test('加文件夹的检查：每一种不能读的都有人话原因，能读�
  // What people paste: quotes from 「复制为路径」 or a terminal, file:// from a browser, ~ from instructions.
  for(const p of ['~/聊天导出','"'+ok+'"',"'"+ok+"'",'\u201c'+ok+'\u201d','file://'+encodeURI(ok),'  '+ok+'  '])assert.deepEqual(watchPathProblem(p,o),{why:'',real:realpathSync(ok)},p)
  for(const [raw,want] of [['"C:\\聊天"','C:\\聊天'],['file:///C:/x/y','C:/x/y'],['~','/h'],['~/a','/h/a'],['~x','~x'],['"/a','"/a'],['/a b/','/a b/']])assert.equal(cleanWatchPath(raw,'/h'),want,raw)
- assert.equal(watchPathProblem(join(home,'Documents','Feishu导出'),o).why,'','用户自己起名的导出文件夹不算聊天软件的数据')
- for(const [p,want] of [['/Users/x/Library/Containers/com.tencent.xinWeChat/Data',true],['C:\\Users\\x\\Documents\\WeChat Files\\wxid',true],['/Users/x/Library/Application Support/LarkShell',true],['C:\\Users\\x\\AppData\\Roaming\\DingTalk',true],['/Users/x/Documents/飞书导出',false],['/Users/x/Documents/Lark 导出',false]])assert.equal(chatAppDir(p),want,p)
+ assert.equal(watchPathProblem(join(home,'Documents','TeamClient导出'),o).why,'','用户自己起名的导出文件夹不算聊天软件的数据')
+ for(const [p,want] of [['/Users/x/Library/Containers/com.example.chat/Data',true],['C:\\Users\\x\\Documents\\ChatApp Files\\account',true],['/Users/x/Library/Application Support/AppShell',true],['C:\\Users\\x\\AppData\\Roaming\\TeamChat',true],['/Users/x/Documents/团队客户端导出',false],['/Users/x/Documents/Collab 导出',false]])assert.equal(chatAppDir(p),want,p)
 })
 
 test('扫描：只读、递归，链接、点开头的、太深、太多、太大、不支持的类型、写入中的各有说法',t=>{

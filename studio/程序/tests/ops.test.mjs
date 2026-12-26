@@ -99,7 +99,7 @@ test('网络地址、附件文件头、路由表与操作者',()=>{
  assert.equal(r.match('POST','/api/v1/x/abc/y').known,true)
  assert.equal(r.match('GET','/api/v1/x/../y').known,false)
  assert.throws(()=>r.add('GET','/api/v1/x/:id/y',{},()=>{}))
- for(const [a,want] of [['owner',true],['import',true],['staff:青松鼠',true],['ai:deepseek',true],['agent:我的 Claude',true],['agent:',false],['ai:',false],['root',false]])assert.equal(actorOk(a),want,a)
+ for(const [a,want] of [['owner',true],['import',true],['staff:青松鼠',true],['ai:provider',true],['agent:我的 Claude',true],['agent:',false],['ai:',false],['root',false]])assert.equal(actorOk(a),want,a)
 })
 
 async function bench(t,extra={}){

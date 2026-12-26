@@ -14,7 +14,7 @@ test('完整群列出未发言者，跨群按稳定 ID 去重，同名分开',()
  const list=candidates(s,input,['a','b','d'],d)
  assert.equal(list.length,8);assert.equal(list.filter(v=>v.nick==='青鹭').length,2)
  assert.equal(list.find(v=>v.nick==='小苔').seen,'')
- assert.equal(list.find(v=>v.wx==='demo/staff1').groups.length,2)
+ assert.equal(list.find(v=>v.accountRef==='demo/staff1').groups.length,2)
 })
 test('仅发言群排除窗口外发言，成员缺稳定 ID 则拒绝导入',()=>{
  const data=structuredClone(input);data.groups[2].members[2].seen=shift(d,-31)

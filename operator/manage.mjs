@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
-import {ledger,issue,inventory,revoke,createRelay,deepseek} from './relay.mjs'
+import {ledger,issue,inventory,revoke,createRelay,requestAdvice} from './relay.mjs'
 import {serviceOrigin} from '../studio/程序/src/managed-policy.mjs'
 const root=fileURLToPath(new URL('../studio/',import.meta.url))
 // Only release files from the reviewed checksum list. Never enumerate a customer's working folder.
@@ -65,12 +65,12 @@ function main(){
   }else if(op==='list')console.table(inventory(db).map(c=>({...c,expires:new Date(c.expires).toISOString()})))
   else if(op==='revoke'){if(!revoke(db,a))throw Error('没有这张卡');console.log('已停用')}
   else{
-   const keyFile=process.env.DEEPSEEK_KEY_FILE||(process.env.CREDENTIALS_DIRECTORY&&join(process.env.CREDENTIALS_DIRECTORY,'deepseek'))
-   const key=keyFile?readFileSync(keyFile,'utf8').trim():process.env.DEEPSEEK_API_KEY?.trim()
+   const keyFile=process.env.STUDIO_MODEL_KEY_FILE||(process.env.CREDENTIALS_DIRECTORY&&join(process.env.CREDENTIALS_DIRECTORY,'provider'))
+   const key=keyFile?readFileSync(keyFile,'utf8').trim():process.env.STUDIO_MODEL_API_KEY?.trim()
    if(key&&/\s/.test(key))throw Error('invalid credential')
    const port=Number(process.env.STUDIO_OPERATOR_PORT||4781)
    if(!Number.isInteger(port)||port<1024||port>65535)throw Error('端口无效')
-   const {server}=createRelay({db,ready:()=>Boolean(key),provider:(kind,facts,signal)=>deepseek(key,kind,facts,{signal}),
+   const {server}=createRelay({db,ready:()=>Boolean(key),provider:(kind,facts,signal)=>requestAdvice(key,kind,facts,{signal}),
     dailyCap:Number(process.env.STUDIO_DAILY_CAP||50),perMinute:Number(process.env.STUDIO_MINUTE_CAP||6),
     concurrency:Number(process.env.STUDIO_CONCURRENCY||2)})
    server.on('close',()=>db.close())

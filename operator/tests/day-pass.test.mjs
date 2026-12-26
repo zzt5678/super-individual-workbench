@@ -1,9 +1,11 @@
+process.env.STUDIO_CHAT_ENDPOINT='https://model.example.invalid/v1/chat/completions'
+process.env.STUDIO_CHAT_MODEL='studio-chat'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,randomBytes,sign} from 'node:crypto'
-import {dayPass,deepseek,fetchModule} from '../day/issuer.mjs'
-import {project,validFacts,acceptRoute,DAY,model,payload,prompt} from '../../studio/程序/src/projects/yichen/recipe.mjs'
-import {signed} from '../../studio/程序/src/projects/yichen/advisor.mjs'
+import {dayPass,requestAdvice,fetchModule} from '../day/issuer.mjs'
+import {project,validFacts,acceptRoute,DAY,model,payload,prompt} from '../../studio/程序/src/projects/archive/recipe.mjs'
+import {signed} from '../../studio/程序/src/projects/archive/advisor.mjs'
 
 const peer='100.64.0.2'
 const env={os:'mac',arch:'arm64',runtime:'absent',failed:'none',proof:'none'}
@@ -67,13 +69,13 @@ test('只发送有限环境和状态，不接受任意网址、模型命令或�
  const p=prompt(env)
  assert.deepEqual(JSON.parse(p.messages[1].content).environment,env)
  const fetcher=answer=>async(url,opts)=>{
-  assert.equal(url,'https://api.deepseek.com/chat/completions')
+  assert.equal(url,'https://model.example.invalid/v1/chat/completions')
   assert.equal(JSON.parse(opts.body).model,model)
   assert.equal(opts.redirect,'error')
   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(answer)}}]})
  }
- assert.equal(await deepseek('test',env,undefined,fetcher({route:'portable_github'})),'portable_github')
- await assert.rejects(deepseek('test',env,undefined,fetcher({route:'portable_github',run:'x'})),/model/)
+ assert.equal(await requestAdvice('test',env,undefined,fetcher({route:'portable_github'})),'portable_github')
+ await assert.rejects(requestAdvice('test',env,undefined,fetcher({route:'portable_github',run:'x'})),/model/)
  const refuse=()=>assert.fail('unexpected network')
  await assert.rejects(fetchModule('../other',refuse),/invalid/)
  await assert.rejects(fetchModule(Object.keys(project.files)[0],async()=>new Response('wrong')),/integrity/)

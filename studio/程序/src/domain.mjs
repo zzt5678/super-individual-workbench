@@ -45,7 +45,7 @@ export function demoData(d){
  const s=emptyState(),date=n=>shift(d,n)
  s.people=[
  ['青松鼠','松鼠 Lead','主案设计师'],['灰鲸','灰鲸·深化','深化设计师'],['橙鹿','小鹿','软装设计师'],['蓝雀','阿雀','工程管家'],['紫兔','Art05','视觉设计师']
- ].map(([name,nick,role],i)=>({id:'u'+i,name,nick,role,wx:'demo/staff'+i,groups:['设计所 · 全员'],added:date(-54)}))
+ ].map(([name,nick,role],i)=>({id:'u'+i,name,nick,role,accountRef:'demo/staff'+i,groups:['设计所 · 全员'],added:date(-54)}))
  s.projects=[
  ['光影庭院','设计深化','庭院住宅',386,'当代东方',0,'保留庭院视线，把用餐和阅读放在同一个空间。餐桌需容纳六人，落位先复尺。','胡桃木、石灰墙面、自然光','餐厅复尺与图纸会审'],
  ['原木公寓','施工落地','平层住宅',218,'温暖极简',1,'餐厨联通，减少吊顶压低感。定制木作与机电先核对尺寸。','烟熏橡木、米色石材、漫射光','木作收口与地板复验'],
@@ -129,11 +129,11 @@ export function candidates(s,input,selected,d){
  for(const g of recentGroups(input,d).filter(g=>selected.includes(g.id))){
   for(const m of g.members){
    if(!g.complete&&!in30(m.seen,d))continue
-   const wx=input.scope+'/'+m.id, prior=map.get(wx)
-   const row=prior||{wx,nick:m.nick,seen:'',existing:s.people.find(p=>p.wx===wx)?.id||'',groups:[]}
+   const accountRef=input.scope+'/'+m.id, prior=map.get(accountRef)
+   const row=prior||{accountRef,nick:m.nick,seen:'',existing:s.people.find(p=>p.accountRef===accountRef)?.id||'',groups:[]}
    if(!row.groups.includes(g.name))row.groups.push(g.name)
    if(m.seen>row.seen){row.seen=m.seen;row.nick=m.nick}
-   map.set(wx,row)
+   map.set(accountRef,row)
   }
  }
  return [...map.values()]
@@ -1191,7 +1191,7 @@ function runCommand(s,c,d,id,via){
   who=a.id;msg='已归档 '+a.name+'，转交 '+projects.length+' 个进行中项目、'+tasks.length+' 件未完工作';break
  }
  case 'staff':{
-  const a=c.id?u(c.id):{id,added:d,nick:'',groups:[],wx:''}
+  const a=c.id?u(c.id):{id,added:d,nick:'',groups:[],accountRef:''}
   const was=JSON.stringify([a.name,a.role,a.team||'',a.lead||'',a.aliases||[],a.avatar||''])
   a.name=clean(c.name,80);a.role=clean(c.role||'未设岗位',50)
   if(c.aliases!==undefined)a.aliases=aliasList(s,c.aliases,a.id)
@@ -1237,10 +1237,10 @@ function runCommand(s,c,d,id,via){
   ensure(Array.isArray(c.rows)&&c.rows.length&&c.rows.length<=1500,'请选择要导入的成员')
   let added=0,joined=0
   for(const [i,r] of c.rows.entries()){
-   ensure(/^[a-zA-Z0-9_.@-]{1,100}\/[a-zA-Z0-9_.@-]{1,100}$/.test(r.wx)&&Array.isArray(r.groups)&&r.groups.length,'成员标识或群组有误')
-   let a=s.people.find(v=>v.wx===r.wx)
+   ensure(/^[a-zA-Z0-9_.@-]{1,100}\/[a-zA-Z0-9_.@-]{1,100}$/.test(r.accountRef)&&Array.isArray(r.groups)&&r.groups.length,'成员标识或群组有误')
+   let a=s.people.find(v=>v.accountRef===r.accountRef)
    if(!a){
-    a={id:id+'_'+i,added:d,nick:clean(r.nick,80),name:clean(r.name||r.nick,80),role:clean(r.role||'未设岗位',50),groups:[],wx:r.wx}
+    a={id:id+'_'+i,added:d,nick:clean(r.nick,80),name:clean(r.name||r.nick,80),role:clean(r.role||'未设岗位',50),groups:[],accountRef:r.accountRef}
     s.people.push(a);added++
    }else joined++
    a.groups=[...new Set([...a.groups,...r.groups.map(g=>clean(g,80))])]

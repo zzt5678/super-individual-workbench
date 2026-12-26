@@ -11,7 +11,7 @@ const S=()=>demoData(DAY)
 
 test('格式识别：每种来源一份虚构样例，读出说话人、时间、内容和消息类型',()=>{
  const cases=[
-  ['wechat-pc.txt','name-time',3,{speaker:'橙鹿',time:'2026-12-18 09:15',text:'好的，我周四上午发你'},{2:'image'},{3:'原木公寓木工明天进场\n现场我盯着'}],
+  ['archive-pc.txt','name-time',3,{speaker:'橙鹿',time:'2026-12-18 09:15',text:'好的，我周四上午发你'},{2:'image'},{3:'原木公寓木工明天进场\n现场我盯着'}],
   ['forward.txt','forward',3,{speaker:'灰鲸',time:'2026-12-18 14:20',approx:true},{3:'recall'}],
   ['mail.txt','mail',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{2:'voice'},{3:'方案已发你邮箱'}],
   ['export.txt','time-name',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{2:'file'}],
@@ -19,10 +19,10 @@ test('格式识别：每种来源一份虚构样例，读出说话人、时间�
   ['export.html','html',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{},{2:'收到 & 等你'}],
   ['export.json','json',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{2:'image'}],
   ['export-messages.json','json',2,{speaker:'橙鹿',time:'2026-12-18 09:15'},{},{2:'收到，周四见'}],
-  ['wecom.csv','csv',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{2:'image'}],
-  ['dingtalk.txt','name-time',2,{speaker:'橙鹿(sample03)',time:'2026-12-18 09:15'}],
-  ['dingtalk.csv','csv',2,{speaker:'橙鹿',time:'2026-12-18 09:15'}],
-  ['feishu.txt','name-time',2,{speaker:'橙鹿',time:'2026-12-18 09:15'}],
+  ['team-chat.csv','csv',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{2:'image'}],
+  ['teamchat.txt','name-time',2,{speaker:'橙鹿(sample03)',time:'2026-12-18 09:15'}],
+  ['teamchat.csv','csv',2,{speaker:'橙鹿',time:'2026-12-18 09:15'}],
+  ['teamclient.txt','name-time',2,{speaker:'橙鹿',time:'2026-12-18 09:15'}],
   ['bracket.txt','bracket',3,{speaker:'橙鹿',time:'2026-12-18 09:15'},{},{2:'收到\n等你消息'}],
   ['inline.txt','inline',3,{speaker:'橙鹿',time:'2026-12-18 09:15'}],
   ['colon-dated.txt','colon',4,{speaker:'橙鹿',time:'2026-12-18'},{},{4:'@蓝雀 麻烦把进场照片发群里'}],

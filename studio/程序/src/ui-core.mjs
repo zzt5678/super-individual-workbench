@@ -20,7 +20,7 @@ export function searchTerms(q){
  const long=out.filter(t=>[...t].length>1)
  return long.length?long:out.length?out:[raw]
 }
-// Chinese has no spaces: 「餐桌排布」 is one term that rarely appears as written. When no record holds a term as a whole,
+// unsegmented text has no spaces: 「餐桌排布」 is one term that rarely appears as written. When no record holds a term as a whole,
 // its two-character pieces are scored instead (CVA-2). Returns the share of pieces found, 0 when there are fewer than 2.
 export function searchPieces(terms){
  const out=[]
@@ -63,7 +63,7 @@ export function snippetParts(text,terms,width=56){
  return parts
 }
 
-const fileKinds={pdf:'pdf',dwg:'dwg',dxf:'dxf',doc:'doc',docx:'doc',rtf:'doc',pages:'doc',wps:'doc',xls:'xls',xlsx:'xls',csv:'xls',numbers:'xls',ppt:'ppt',pptx:'ppt',key:'ppt',jpg:'img',jpeg:'img',png:'img',webp:'img',gif:'img',tif:'img',tiff:'img',heic:'img',psd:'img',blend:'model',fbx:'model',glb:'model',gltf:'model',obj:'model','3dm':'model',skp:'model',max:'model',rvt:'model',zip:'zip',rar:'zip','7z':'zip',txt:'txt',md:'txt'}
+const fileKinds={pdf:'pdf',dwg:'dwg',dxf:'dxf',doc:'doc',docx:'doc',rtf:'doc',pages:'doc',xls:'xls',xlsx:'xls',csv:'xls',numbers:'xls',ppt:'ppt',pptx:'ppt',key:'ppt',jpg:'img',jpeg:'img',png:'img',webp:'img',gif:'img',tif:'img',tiff:'img',heic:'img',psd:'img',blend:'model',fbx:'model',glb:'model',gltf:'model',obj:'model','3dm':'model',skp:'model',max:'model',rvt:'model',zip:'zip',rar:'zip','7z':'zip',txt:'txt',md:'txt'}
 export const fileKindLabels={pdf:'PDF',dwg:'DWG',dxf:'DXF',doc:'文档',xls:'表格',ppt:'演示稿',img:'图片',model:'模型',zip:'压缩包',txt:'文字',other:'资料'}
 // File type for the .fileTile placeholder, from a file name or path.
 export function fileKind(name){

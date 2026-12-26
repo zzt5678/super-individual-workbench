@@ -1,13 +1,13 @@
 # Shared by the two macOS launchers. Finds Node.js 24+, or (only after the owner agrees) downloads the
 # official build into the data folder's runtime/ directory. No administrator password is needed.
 NODE_VERSION=v24.24.0
-# SHA-256 from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt (checked 2026-12-20; identical on both mirrors).
+# SHA-256 from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt (checked 2026-12-20).
 typeset -A NODE_SHA
 NODE_SHA=(
   darwin-arm64 a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14
   darwin-x64 584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272
 )
-NODE_MIRRORS=(https://nodejs.org/dist https://cdn.npmmirror.com/binaries/node https://mirrors.cloud.tencent.com/nodejs-release)
+NODE_MIRRORS=(https://nodejs.org/dist)
 STUDIO_DATA_DIR="${STUDIO_DATA:-$HOME/Library/Application Support/StudioWorkbench}"
 NODE_BIN=""
 node_ok() { [[ -n "$1" && -x "$1" ]] && "$1" -e "process.exit(Number(process.versions.node.split('.')[0])>=24?0:1)" 2>/dev/null }

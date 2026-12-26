@@ -154,7 +154,7 @@ export function client({folder,origin=config(),fetcher=fetch,now=Date.now,home,r
    const r=await request('setup','run',facts)
    if(!validAdvice('setup',facts,r.advice))throw unavailable('offline')
    state.setup={facts,advice:r.advice};delete state.pendingFacts;save()
-   current(token);p.advice=r.advice;p.source='deepseek';p.token=randomBytes(12).toString('hex')
+   current(token);p.advice=r.advice;p.source='provider';p.token=randomBytes(12).toString('hex')
    return details()
   })
  }

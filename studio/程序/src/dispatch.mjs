@@ -464,7 +464,7 @@ export const Dispatch=(()=>{
    if(people.has(r.owner))score+=10
    if(places.has(r.project))score+=10
    for(const w of words)if(hay.includes(w.toLowerCase()))score+=3
-   // fuzzy (pasted replies): Chinese has no spaces, so count title bigrams that appear in the pasted text.
+   // fuzzy (pasted replies): unsegmented text has no spaces, so count title bigrams that appear in the pasted text.
    if(q.fuzzy&&text){const low=text.toLowerCase(),tt=String(r.title||'').toLowerCase().replace(/\s+/g,'');let hit=0;for(let i=0;i<tt.length-1;i++)if(low.includes(tt.slice(i,i+2)))hit++;if(hit>=2)score+=hit}
    if(text&&!score)continue
    out.push({...r,score})

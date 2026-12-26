@@ -82,13 +82,13 @@ test('W2：文件名或文件夹名里有换行等控制字符的不读，列出
 })
 
 // ---------- W3: chat apps' own folders, also inside or above the chosen folder ----------
-test('W3：被读文件夹里的聊天软件数据文件夹跳过；整片应用数据文件夹和 xwechat_files 不能加',t=>{
+test('W3：被读文件夹里的聊天软件数据文件夹跳过；整片应用数据文件夹和 chatapp_files 不能加',t=>{
  const root=temp(t,'f6-app-')
- for(const [p,txt] of [['WeChat Files/wxid_x/Msg/note.txt','微信数据'],['xwechat_files/wxid/db.txt','微信 4'],['Tencent Files/123/a.txt','QQ'],['钉钉/a.txt','钉钉'],['com.tencent.xinWeChat/a.txt','容器'],['飞书导出/群.txt','用户导出的'],['Lark 导出/群.txt','用户导出的']]){mkdirSync(join(root,...p.split('/').slice(0,-1)),{recursive:true});writeFileSync(join(root,...p.split('/')),txt)}
+ for(const [p,txt] of [['ChatApp Files/account_x/Msg/note.txt','聊天数据'],['chatapp_files/account/db.txt','聊天应用'],['Client Files/123/a.txt','IM'],['消息客户端/a.txt','消息客户端'],['com.example.chat/a.txt','容器'],['团队客户端导出/群.txt','用户导出的'],['Collab 导出/群.txt','用户导出的']]){mkdirSync(join(root,...p.split('/').slice(0,-1)),{recursive:true});writeFileSync(join(root,...p.split('/')),txt)}
  const r=scanDir(root,{settle:0})
- assert.deepEqual(r.files.map(f=>f.rel).sort(),['Lark 导出/群.txt','飞书导出/群.txt'])
- for(const dir of ['WeChat Files/','xwechat_files/','Tencent Files/','钉钉/','com.tencent.xinWeChat/'])assert.match(r.skipped.find(s=>s.rel===dir)?.why||'',/聊天软件自己的数据/,dir)
- for(const [p,want] of [['/Users/a/Documents/xwechat_files',true],['C:\\Users\\a\\xwechat_files',true],['C:\\Users\\a\\Documents\\Tencent Files',true],['/Users/a/Library',true],['/Users/a/Library/Containers',true],['/Users/a/Library/Group Containers/',true],['/Users/a/Library/Application Support',true],['C:\\Users\\a\\AppData',true],['C:\\Users\\a\\AppData\\Roaming',true],['/Users/a/Documents/聊天导出',false],['/Users/a/Documents/Library 资料',false]])assert.equal(chatAppDir(p),want,p)
+ assert.deepEqual(r.files.map(f=>f.rel).sort(),['Collab 导出/群.txt','团队客户端导出/群.txt'])
+ for(const dir of ['ChatApp Files/','chatapp_files/','Client Files/','消息客户端/','com.example.chat/'])assert.match(r.skipped.find(s=>s.rel===dir)?.why||'',/聊天软件自己的数据/,dir)
+ for(const [p,want] of [['/Users/a/Documents/chatapp_files',true],['C:\\Users\\a\\chatapp_files',true],['C:\\Users\\a\\Documents\\Client Files',true],['/Users/a/Library',true],['/Users/a/Library/Containers',true],['/Users/a/Library/Group Containers/',true],['/Users/a/Library/Application Support',true],['C:\\Users\\a\\AppData',true],['C:\\Users\\a\\AppData\\Roaming',true],['/Users/a/Documents/聊天导出',false],['/Users/a/Documents/Library 资料',false]])assert.equal(chatAppDir(p),want,p)
  const home=temp(t,'f6-home2-');mkdirSync(join(home,'Library','Containers'),{recursive:true})
  assert.match(watchPathProblem(join(home,'Library','Containers'),{home,dataDir:join(home,'数据')}).why,/聊天软件自己的数据/)
 })

@@ -187,6 +187,6 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 
 ## 13. 安装脚本
 
-- macOS：`打开设计所工作台.command`、`关闭本机服务.command`，共用 `程序/scripts/node-runtime.zsh`。依次找：数据目录 `runtime/` 里的 Node、PATH、Homebrew、`/usr/local/bin`、ChatGPT 自带的 Node（仅作最后备选）。都没有时说明情况并询问，同意后下载 `v24.24.0` 官方包，按脚本里写死的 SHA-256 核对，依次尝试 nodejs.org、npmmirror、腾讯云镜像（2026-12-20 实际核对三处可下载且校验值一致）。只写数据目录，不需要管理员密码。
+- macOS 启动脚本使用本机运行时，缺少时可按提示从官方发行站获取并校验。
 - Windows：`打开设计所工作台.bat`、`关闭本机服务.bat` 调用 `程序/scripts/windows/studio.ps1`（UTF-8 带 BOM，用 `-ExecutionPolicy Bypass` 仅对本次进程生效）。逻辑与 macOS 相同，数据在 `%APPDATA%\StudioWorkbench`。**没有在 Windows 实机上运行过。**
 - 升级 Node 版本时，同时改两个脚本里的版本号和 SHA-256（取自对应版本的 `SHASUMS256.txt`）。

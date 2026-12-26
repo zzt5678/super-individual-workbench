@@ -55,8 +55,8 @@ const AgentUI=(()=>{
   return '<input aria-label="'+h(label)+'" id="ag-'+id+'" type="text" value="'+h(value)+'" maxlength="'+len+'" autocomplete="off" placeholder="'+h(placeholder)+'">'
  }
  function openVault(v){
-  if(!data?.dayProject||!seat()||!/(微信资料库|微信.*(记录|会话|消息|检索|只读)|(查|看|检索).*微信|yichen-wechat-local-vault)/i.test(v))return false
-  location.assign('/projects/wechat');return true
+  if(!data?.dayProject||!seat()||!/(聊天资料库|聊天工具.*(记录|会话|消息|检索|只读)|(查|看|检索).*聊天工具|message-archive-reader)/i.test(v))return false
+  location.assign('/projects/archive');return true
  }
  function choose(){
   return '<div class="agPrompt"><div class="agField">'+input('intent','要办的事',draft,'例如，帮我找图号 A-103，或检查任务清单',300)+btn('找工具','plan','plain','arrow-right')+'</div>'+
@@ -122,10 +122,10 @@ const AgentUI=(()=>{
   if(!seat())return setNote(c.showcase||c.offline?'安装桌面版可以在自己的电脑上检索图纸、检查清单。':'请在本机「我的设计所」空间使用。')
   if(!data)return setNote(setData.agent?.error||'正在检查本机服务…')+btn('重新载入','refresh','link')
   const t=active()
-  return '<div class="msBox agBox">'+(data.dayProject?'<div class="pvCatalog"><div class="pvIcon">'+ic('archive')+'</div><div><strong>微信资料库 · 只读查询</strong><small>本机部署与验收</small></div><a class="plain" href="/projects/wechat">打开资料库</a></div>':'')+choose()+startup(t)+
+  return '<div class="msBox agBox">'+(data.dayProject?'<div class="pvCatalog"><div class="pvIcon">'+ic('archive')+'</div><div><strong>聊天资料库 · 只读查询</strong><small>本机部署与验收</small></div><a class="plain" href="/projects/archive">打开资料库</a></div>':'')+choose()+startup(t)+
    '<div class="agFeedback" role="'+(error?'alert':'status')+'">'+(busy||error||message?tip(busy||error||message,!!error):'')+'</div>'+
    (t.status==='ready'?(selected==='drawings'?drawings():tasks())+teach(t):'')+ledger(t)+
-   '<div class="pvFoot">'+btn('微信、开源项目及设置','more','link','box')+btn('刷新状态','refresh','link','refresh-cw')+'</div></div>'
+   '<div class="pvFoot">'+btn('聊天工具、开源项目及设置','more','link','box')+btn('刷新状态','refresh','link','refresh-cw')+'</div></div>'
  }
 
  function open(body='',pid=''){
@@ -191,7 +191,7 @@ const AgentUI=(()=>{
    },'.agChoices')
   }
   if(['enable','repair','revert','check','assist','hosted'].includes(op)){
-   if(op==='hosted'&&!await askSure('只在本次启用遇到可修复故障时，经 '+data.repair+' 让 DeepSeek 选择恢复方式。发送工具类型、系统、架构和错误类别。正常完成不扣额度，发出请求即使用一份部署额度，最多一次。',{ok:'同意并启用'}))return
+   if(op==='hosted'&&!await askSure('只在本次启用遇到可修复故障时，经 '+data.repair+' 让在线模型选择恢复方式。发送工具类型、系统、架构和错误类别。正常完成不扣额度，发出请求即使用一份部署额度，最多一次。',{ok:'同意并启用'}))return
    if(op==='assist'&&!await askSure('遇到可修复故障时，允许 '+data.model.name+'（'+data.model.host+'）最多判断一次。只发送工具类型、平台、架构和错误类别，计入提问用量。',{ok:'允许并启用'}))return
    return perform('正在启动检查…',async()=>{
     clear()

@@ -16,16 +16,10 @@ export const CONFIG_FILE='ai-config.json',KEYS_FILE='ai-keys.json'
 // Addresses checked against each vendor's own documentation on 2026-12-20. `list` is only set where the
 // vendor documents a model-list endpoint; elsewhere the owner types the model name shown in the console.
 export const PRESETS=[
- {id:'deepseek',name:'DeepSeek',kind:'openai',baseUrl:'https://api.deepseek.com',list:'/models',models:['deepseek-flash','deepseek-v4-pro'],site:'platform.deepseek.com'},
- {id:'dashscope',name:'通义千问（阿里云百炼）',kind:'openai',baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1',list:'',models:[],site:'bailian.console.aliyun.com',note:'阿里云建议改用控制台里业务空间专属的地址：https://业务空间ID.cn-beijing.maas.aliyuncs.com/compatible-mode/v1，旧地址仍可用。模型名照控制台填写'},
- {id:'ark',name:'豆包（火山方舟）',kind:'openai',baseUrl:'https://ark.cn-beijing.volces.com/api/v3',list:'',models:[],site:'console.volcengine.com/ark',note:'模型名填控制台里已开通的模型 ID 或接入点 ID'},
- {id:'kimi',name:'Kimi（月之暗面）',kind:'openai',baseUrl:'https://api.moonshot.cn/v1',list:'',models:['kimi-k3.1-pro','kimi-k3'],site:'platform.kimi.com'},
- {id:'zhipu',name:'智谱 GLM',kind:'openai',baseUrl:'https://open.bigmodel.cn/api/paas/v4',list:'',models:['glm-5.4','glm-5.3-flash'],site:'open.bigmodel.cn',note:'glm-5.3-flash 支持看图，选它时可以勾上「能看图」'},
- {id:'siliconflow',name:'硅基流动',kind:'openai',baseUrl:'https://api.siliconflow.cn/v1',list:'/models?sub_type=chat',models:[],site:'cloud.siliconflow.cn'},
  {id:'openai',name:'OpenAI',kind:'openai',baseUrl:'https://api.openai.com/v1',list:'/models',models:[],site:'platform.openai.com'},
  {id:'anthropic',name:'Claude（Anthropic 接口）',kind:'anthropic',baseUrl:'https://api.anthropic.com',list:'/v1/models',models:['claude-opus-5-5','claude-sonnet-5-5','claude-haiku-5-5','claude-fable-5-2'],vision:true,site:'platform.claude.com'},
  {id:'ollama',name:'本机模型（Ollama）',kind:'ollama',baseUrl:'http://127.0.0.1:11434',list:'/api/tags',models:[],keyless:true,note:'先在这台电脑上安装并打开 Ollama。数据不出这台电脑。内容长时工作台会请它用更大的上下文，更吃内存；内存小的电脑请选小一点的模型'},
- {id:'custom',name:'其他兼容 OpenAI 的服务',kind:'openai',baseUrl:'',list:'/models',models:[]},
+ {id:'custom',name:'兼容接口（自定义地址）',kind:'openai',baseUrl:'',list:'/models',models:[]},
  {id:'cli-claude',name:'Claude 订阅（本机 Claude Code）',kind:'cli-claude',baseUrl:'',list:'',models:['opus','sonnet'],keyless:true,note:'用这台电脑上已登录的 Claude Code。没装的话：先安装 Claude Code，在终端里运行一次 claude 按提示登录'},
  {id:'cli-codex',name:'ChatGPT 订阅（本机 Codex）',kind:'cli-codex',baseUrl:'',list:'',models:[],vision:true,keyless:true,note:'用这台电脑上已登录的 Codex 命令行（ChatGPT 桌面版自带）。没登录的话：在终端里运行一次 codex 按提示登录。工作台启动它时已关掉执行命令和联网搜索，但这些开关没有在每个版本上核实过；万一不认，Codex 可能会自己读这台电脑上的文件。导入聊天这类内容不确定的活，更稳妥的是选 Claude 订阅或本机模型'}
 ]

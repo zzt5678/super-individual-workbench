@@ -81,7 +81,7 @@ export const ChatParse=(()=>{
   if(/^\[(?:文件|File)\]/.test(t))return 'file'
   if(/^\[(?:动画表情|表情|Sticker|自定义表情)\]$/.test(t))return 'sticker'
   if(/^.{0,40}撤回了一条消息$/.test(t))return 'recall'
-  if(/^\[(?:链接|分享|小程序|公众号文章)\]/.test(t))return 'link'
+  if(/^\[(?:链接|分享|轻应用|公共账号文章)\]/.test(t))return 'link'
   if(/^\[(?:位置|Location)\]/.test(t))return 'location'
   if(/^\[(?:红包|转账|收款)\]/.test(t))return 'money'
   if(/^\[(?:语音通话|视频通话)\]|^通话时长/.test(t))return 'call'
@@ -106,14 +106,14 @@ export const ChatParse=(()=>{
  const reBracket=new RegExp(`^[\\[【(（]\\s*(${STAMP})\\s*[\\]】)）]\\s*([^:：]{1,40}?)\\s*[:：]\\s?(.*)$`)
  const reColon=/^([^\s:：，,。！？!?、"“”'‘’()（）\[\]【】<>《》]{1,20})\s*[:：]\s?(.*\S.*)$/
  const formats={
-  'name-time':'「名字 时间」下一行是内容（微信电脑版多选复制、企业微信、钉钉、飞书导出常见）',
+  'name-time':'「名字 时间」下一行是内容（常见于聊天工具的电脑端或团队会话导出）',
   'time-name':'「时间 名字」下一行是内容（常见导出工具的文本）',
   forward:'合并转发的聊天记录',
-  mail:'手机微信「更多 → 邮件」得到的文字',
+  mail:'手机聊天工具「更多 → 邮件」得到的文字',
   bracket:'「[时间] 名字: 内容」',
   inline:'「时间 名字: 内容」一行一条',
   colon:'「名字：内容」',
-  csv:'表格导出（.csv，常见导出工具、企业微信、钉钉、飞书）',
+  csv:'表格导出（.csv，常见的会话记录和团队协作导出文件）',
   html:'网页格式导出（.html）',
   json:'数据文件导出（.json / .jsonl）',
   plain:'没有格式的文字（按段落整理）',
@@ -400,7 +400,7 @@ export const ChatParse=(()=>{
   const candidates=[...new Set([...(index.own.get(n)||[]),...(index.derived.get(n)||[]),...contains.map(p=>p.id)])]
   if(/(?:客户|业主|甲方|先生|女士|太太|小姐|阿姨|叔叔)/.test(n))return {type:'client',id:'',how:'hint',candidates}
   if(/(?:建材|石材|瓷砖|家居|五金|灯饰|灯具|板业|木业|涂料|窗帘|工厂|厂家|供应|物流|安装|师傅)/.test(n))return {type:'client',id:'',how:'hint',candidates}
-  if(/(?:系统消息|群通知|公众号|服务通知)/.test(n))return {type:'ignore',id:'',how:'hint',candidates}
+  if(/(?:系统消息|群通知|公共账号|服务通知)/.test(n))return {type:'ignore',id:'',how:'hint',candidates}
   return {type:'',id:'',how:'',candidates}
  }
  function match(s,speakers,saved={}){
@@ -429,7 +429,7 @@ export const ChatParse=(()=>{
   want:/(希望|想要|想(?:加|改|换|做|弄|让|把|再)|要求|需要|不要|别|能不能|能否|可不可以|可以[^，。]{0,10}吗|改成|换成|喜欢|不喜欢|太(?:暗|亮|深|浅|贵|小|大|窄|高|低|吵|花)|预算|颜色|风格|感觉|担心|不满意|满意)/,
   rework:/(又(?:错|漏|忘|晚|改|返|出|是)|上次也|上回也|每次都|老是|总是|再次|返工|重做|重画|重新(?:画|做|改|出)|下次注意|以后注意|下次(?:要|别|不要)|以后(?:都|要|别|不要|记得)|吸取|教训|别再|长点心)/,
   rule:/(以后都|一律|统一|所有项目|今后|规定|必须|都要|都得)/,
-  money:/((?:报价|总价|单价|预算|合同价|合同|定金|订金|尾款|首付|进度款|费用|价格|造价|设计费|增项|多少钱)[^。\n]{0,20}?(?:[¥￥]\s*)?\d[\d,.]*\s*(?:万元|万|元|块|k|K|w|W)?|[¥￥]\s*\d[\d,.]*|\d[\d,.]*\s*(?:万元|元|块钱|块)(?![a-zA-Z]))/,
+  money:/((?:报价|总价|单价|预算|合同价|合同|定金|订金|尾款|首付|进度款|费用|价格|造价|设计费|增项|多少钱)[^。\n]{0,20}?(?:\p{Sc}\s*)?\d[\d,.]*\s*(?:万元|万|元|块|k|K|w|W)?|\p{Sc}\s*\d[\d,.]*|\d[\d,.]*\s*(?:万元|元|块钱|块)(?![a-zA-Z]))/u,
   node:/(节点|进场|开工|完工|交付|竣工|验收|量房|复尺|交底|下单|安装|截止|deadline|ddl|上门|测量|封板|闭水|水电|木工|油漆|软装进场)/i,
   supply:/(供应商|厂家|工厂|商家|品牌|建材|石材|瓷砖|岩板|木作|板材|五金|灯具|灯饰|涂料|乳胶漆|艺术漆|地板|窗帘|柜体|台面|样板|色号|型号|墙布|墙纸)/,
   vendor:/((?:^|[^\u4e00-\u9fa5A-Za-z])?[^\s我你他她把将的了给在是和就也都去来，。,.!?！？：:、]{2,6}(?:建材|石材行|家居|五金|灯饰|板业|木业|陶瓷|工厂|厂家|商行|公司|旗舰店)|(?:色号|型号)\s*[:：]?\s*[A-Za-z0-9-]{2,})/,
@@ -657,7 +657,7 @@ export const ChatParse=(()=>{
   return out
  }
  // ---------- old records: tables and documents ----------
- const SENSITIVE=/电话|手机|联系方式|微信|邮箱|身份证|银行|账号|卡号|密码|地址/
+ const SENSITIVE=/电话|手机|联系方式|社交账号|聊天账号|邮箱|身份证|银行|账号|卡号|密码|地址/
  const tableKinds={
   project:{label:'项目清单',name:/^(?:项目|项目名|项目名称|工程|工程名称|楼盘|项目简称)$/,extra:/客户|业主|面积|风格|状态|阶段|类型|开工|完工|交付|预算|造价|负责人|设计师|备注|户型/},
   people:{label:'同事名单',name:/^(?:姓名|名字|员工|同事|员工姓名|成员)$/,extra:/岗位|职位|职务|角色|部门|称呼|昵称|别名|入职/},
@@ -820,7 +820,7 @@ export const ChatParse=(()=>{
   const ext=(/\.([a-z0-9]+)$/i.exec(String(name||''))||[])[1]?.toLowerCase()||''
   const u8=bytes?new Uint8Array(bytes.slice?bytes.slice(0,8):bytes):new Uint8Array()
   if(['xlsx','xls','numbers','et'].includes(ext))return '表格文件'
-  if(['docx','doc','pages','wps'].includes(ext))return '文档文件'
+  if(['docx','doc','pages'].includes(ext))return '文档文件'
   if(ext==='pdf'||u8[0]===0x25&&u8[1]===0x50&&u8[2]===0x44&&u8[3]===0x46)return 'PDF 文件'
   if(['db','sqlite','dat','enc'].includes(ext)||u8[0]===0x53&&u8[1]===0x51&&u8[2]===0x4c)return '聊天软件的数据文件'
   if(u8[0]===0x50&&u8[1]===0x4b&&u8[2]===3&&u8[3]===4)return '压缩或办公文件'

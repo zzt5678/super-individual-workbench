@@ -1,10 +1,10 @@
 // 本机工具。只保存表单草稿到当前页面内存，聊天内容不进 localStorage、模型、网址或日志。
 const ProvisionUI=(()=>{
  const seat=()=>served&&localSeat&&space==='private'&&location.hostname==='127.0.0.1'
- const labels={reader:'本机微信',catalog:'内置项目',github:'GitHub 项目',local:'本机目录',wechat:'导出文件夹',tasks:'任务与设置'}
+ const labels={reader:'本机聊天记录',catalog:'内置项目',github:'GitHub 项目',local:'本机目录',archive:'导出文件夹',tasks:'任务与设置'}
  let data=null,preview=null,selected='',busy='',error='',note='',poll=null,requestNo=0
  let person='',contacts=null,target='',from='',to='',page=null,saved=null,meta=null,wipeTimer=null
- const draft={github:'',local:'',wechat:'',tasks:''}
+ const draft={github:'',local:'',archive:'',tasks:''}
  let query=''
  const tasks=[
   ['查找图纸','按图号或关键词定位到 PDF 的具体页面。','assistant:drawings',/图纸|图号|pdf|立面图/i],
@@ -12,10 +12,10 @@ const ProvisionUI=(()=>{
   ['准备开发环境','检查 Git、编辑器、Python 等工具，创建开发与协作目录。','profile:dev',/开发|写代码|编程|python|git|node|工具|环境|代码/i],
   ['整理设计档案','按原始资料、设计过程、交付成果分开建目录。','profile:studio',/归档|档案|设计|资料|交付|工程|目录/],
   ['准备表格工作区','建立数据整理目录和 CSV、JSON 示例。','profile:data',/数据|表格|清洗|报表|excel|csv|json/i],
-  ['接入本机微信','按会话和日期查看现有记录。','tab:reader',/微信|聊天|消息|记录/],
-  ['部署语音桥','检查本机条件并准备离线版本。','check:voice',/语音|麦克风|远程|通话|uu/i],
+  ['接入本机聊天记录','按会话和日期查看现有记录。','tab:reader',/聊天工具|聊天|消息|记录/],
+  ['部署语音桥','检查本机条件并准备离线版本。','check:voice',/语音|麦克风|远程|通话/i],
   ['接入开源项目','粘贴 GitHub 地址，或选择已有源码。','tab:github',/git|开源|仓库|源码|部署|安装/i],
-  ['设置模型','选择自己的模型或本机 Ollama。','settings:ai',/模型|deepseek|ollama|ai|密钥/i],
+  ['设置模型','选择自己的模型或本机 Ollama。','settings:ai',/模型|接口|ollama|ai|密钥/i],
   ['核对备份','查看最近备份，设置备份位置。','settings:data',/备份|恢复|迁移/],
   ['设置手机访问','查看同一网络的连接与配对。','settings:phone',/手机|配对|局域网|扫码/],
   ['修改所名和主色','调整工作台名称和外观。','settings:brand',/名称|改名|所名|颜色|主色|外观|品牌/]
@@ -24,7 +24,7 @@ const ProvisionUI=(()=>{
  const when=raw=>{const dt=new Date(raw),p=n=>String(n).padStart(2,'0');return dt.getFullYear()+'-'+p(dt.getMonth()+1)+'-'+p(dt.getDate())+' '+p(dt.getHours())+':'+p(dt.getMinutes())}
  const btn=(label,op,cls='plain',icon='',disabled=false)=>b(label,'set:provision:'+op,cls,icon,busy||disabled?'disabled':'')
  const msg=(text,warn=false)=>'<p class="pvNote'+(warn?' warnText':'')+'">'+h(text)+'</p>'
- const scopeText=()=>meta?'快照时间 '+when(meta.at)+'（本机时间）':'读取现有快照。查询时不会启动或刷新微信。'
+ const scopeText=()=>meta?'快照时间 '+when(meta.at)+'（本机时间）':'读取现有快照。查询时不会启动或刷新聊天工具。'
  const pathText=v=>'<div class="pvPath">'+h(v)+'</div>'
  const input=(field,label,value,placeholder='',type='text',extra='')=>'<label>'+h(label)+'<input id="pv-'+field+'" type="'+type+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" autocomplete="off" spellcheck="false" '+extra+'></label>'
  const post=(action,body={},timeout=50000)=>api('provision/'+action,{method:'POST',body,timeout})
@@ -61,8 +61,8 @@ const ProvisionUI=(()=>{
   monitor()
  }
  function readerView(){
-  if(data.dayProject)return msg('微信资料库已内置。选择已有的只读快照，按会话或关键词查询。')+'<div class="tools"><a class="mainBtn" href="/projects/wechat">打开微信资料库</a>'+btn('粘贴聊天或选文件','paste','plain','clipboard-list')+'</div>'
-  if(!data.reader)return msg('此副本没有绑定本机微信查询工具。已有明文记录时可使用导入或文件夹同步。')+'<div class="tools">'+btn('粘贴聊天或选文件','paste','plain','clipboard-list')+btn('设置文件夹同步','tab:wechat','link','folder-open')+'</div>'
+  if(data.dayProject)return msg('聊天资料库支持已配置的只读组件，也可粘贴聊天内容或导入文件。')+'<div class="tools"><a class="mainBtn" href="/projects/archive">打开聊天资料库</a>'+btn('粘贴聊天或选文件','paste','plain','clipboard-list')+'</div>'
+  if(!data.reader)return msg('此副本没有绑定本机聊天记录查询工具。已有明文记录时可使用导入或文件夹同步。')+'<div class="tools">'+btn('粘贴聊天或选文件','paste','plain','clipboard-list')+btn('设置文件夹同步','tab:archive','link','folder-open')+'</div>'
   const chosen=contacts?.results.find(x=>x.id===target)
   const results=contacts&&!chosen?'<div class="pvResults">'+(contacts.results.length?contacts.results.map(x=>'<button type="button" class="pvResult" data-act="set:provision:pick:'+h(x.id)+'"><span class="pvKind">'+(x.group?'群聊':'个人')+'</span><span>'+h(x.label)+(x.note?' · '+h(x.note):'')+'</span>'+ic('chevron-right')+'</button>').join(''):msg('没有匹配的会话。请试试备注名、群名或更短的关键词。'))+(contacts.more?msg('只列出前 20 个匹配项，可以输入更完整的名称。'):'')+'</div>':''
   const dates=chosen?'<div class="pvSelection"><b>'+h(chosen.label)+'</b>'+btn('换会话','back','link')+'</div><div class="msField pvDates">'+input('from','从',from,'','date','max="'+h(today())+'"')+input('to','到',to,'','date','max="'+h(today())+'"')+btn('读取文字消息','read','mainBtn','search')+'</div>':''
@@ -70,10 +70,10 @@ const ProvisionUI=(()=>{
    (page.messages.length?'<ol class="pvMessages" tabindex="0" aria-label="只在本机显示的消息">'+page.messages.map(m=>'<li><small>'+h(m.sender)+'　'+h(m.time)+'</small><div>'+h(m.content)+'</div></li>').join('')+'</ol>':msg('这段日期内没有可读的文字消息。请核对时间和快照日期。'))+
    (saved?msg('已整理，新增 '+saved.fresh+' 条，跳过重复 '+saved.duplicates+' 条，待确认 '+saved.added+' 项。'):msg('只预览，不会自动存入工作台。整理后保存在本机数据和备份中，可到导入记录里管理。'))+
    '<div class="tools">'+(page.messages.length&&!saved?btn('整理这页到工作台','save','mainBtn','check'):'')+(page.more?btn('更早的 200 条','next','plain','history'):'')+btn('清除预览','clear','link')+'</div></div>':''
-  return '<div class="pvTitle"><strong>查本机微信记录</strong>'+btn('检查快照','status','link','refresh-cw')+'</div>'+
+  return '<div class="pvTitle"><strong>查本机聊天记录</strong>'+btn('检查快照','status','link','refresh-cw')+'</div>'+
    msg(scopeText()+' · 只看选中的会话和日期，原文不交给模型。')+
    (!chosen?'<div class="msField">'+input('name','联系人或群聊',person,'输入昵称、备注或群名','search','maxlength="80"')+btn('找会话','search','mainBtn','search')+'</div>':'')+results+dates+batch+
-   '<div class="tools">'+btn('已有文件或复制的聊天','paste','link','clipboard-list')+btn('其他来源','tab:wechat','link')+'</div>'
+   '<div class="tools">'+btn('已有文件或复制的聊天','paste','link','clipboard-list')+btn('其他来源','tab:archive','link')+'</div>'
  }
  function choose(){
   if(selected==='tasks'){
@@ -83,26 +83,26 @@ const ProvisionUI=(()=>{
     hits.map(([name,detail,op])=>setRow(name,detail,btn(op.startsWith('profile:')?'检查本机':'打开',op,'link','arrow-right'))).join('')
   }
   if(selected==='reader')return readerView()
-  if(selected==='catalog')return (data.dayProject?'<div class="pvCatalog"><div class="pvIcon">'+ic('archive')+'</div><div><strong>微信资料库 · 只读查询</strong><small>本机部署与验收</small></div><a class="plain" href="/projects/wechat">打开项目</a></div>':'')+(typeof AgentUI!=='undefined'?AgentUI.cards():'')+data.catalog.map(x=>'<div class="pvCatalog"><div class="pvIcon">'+ic('box')+'</div><div><strong>'+h(x.name)+'</strong>'+msg(x.about)+'<small>'+(x.id==='voice'?'随程序提供':h(x.repo))+' · '+h(x.commit.slice(0,8))+'</small></div>'+btn('检查本机','check:'+x.id,'mainBtn','scan-line',data.busy)+'</div>').join('')+
+  if(selected==='catalog')return (data.dayProject?'<div class="pvCatalog"><div class="pvIcon">'+ic('archive')+'</div><div><strong>聊天资料库 · 只读查询</strong><small>本机部署与验收</small></div><a class="plain" href="/projects/archive">打开项目</a></div>':'')+(typeof AgentUI!=='undefined'?AgentUI.cards():'')+data.catalog.map(x=>'<div class="pvCatalog"><div class="pvIcon">'+ic('box')+'</div><div><strong>'+h(x.name)+'</strong>'+msg(x.about)+'<small>'+(x.id==='voice'?'随程序提供':h(x.repo))+' · '+h(x.commit.slice(0,8))+'</small></div>'+btn('检查本机','check:'+x.id,'mainBtn','scan-line',data.busy)+'</div>').join('')+
    (data.favorites.length?'<div class="pvTitle"><strong>我的常用项目</strong><small>仅保存在这台电脑上</small></div>'+data.favorites.map(f=>'<div class="pvItem"><strong>'+h(f.name)+'</strong>'+pathText(f.address)+'<div class="tools">'+btn('重新检查','saved:'+f.id,'plain','scan-line',data.busy)+btn('移出常用','unbookmark:'+f.id,'link')+'</div></div>').join(''):'')
   const details={
    github:['公开仓库地址','https://github.com/作者/项目','按提交号核对文件。静态网站、已适配的应用和支持的 Node 网页服务可在本机启动，其他项目会列明准备结果。'],
    local:['项目文件夹','粘贴本机项目的完整路径','检查入口和依赖，只在新目录中准备。跳过隐藏文件、链接和常见凭据文件。'],
-   wechat:['独立的导出文件夹','留空自动创建专用文件夹','只用本机规则读取 TXT、CSV、JSON 或 HTML 聊天导出。工作台运行时每 10 分钟检查新增消息。']
+   archive:['独立的导出文件夹','留空自动创建专用文件夹','只用本机规则读取 TXT、CSV、JSON 或 HTML 聊天导出。工作台运行时每 10 分钟检查新增消息。']
   }[selected]
   return msg(details[2])+'<div class="msField">'+input('value',details[0],draft[selected],details[1],'text','maxlength="1000"')+btn(selected==='github'?'获取并检查':'检查本机','check','mainBtn','scan-line',data.busy)+'</div>'
  }
  function review(){
   const x=preview
   const head='<div class="pvTitle"><strong>'+h(x.name)+'</strong>'+btn('重新选择','reset','link')+'</div>'
-  if(x.kind==='wechat')return head+pathText(x.path)+msg((x.create?'将创建专用空目录。':'已发现 '+x.count+' 个候选文件，抽查识别 '+x.sample+' 条消息，写入中 '+x.settling+' 个，跳过 '+x.skipped+' 个。')+' 仅本机读取并去重，工作台运行期间每 10 分钟检查一次。')+btn('接入并整理','start:local','mainBtn','check')
+  if(x.kind==='archive')return head+pathText(x.path)+msg((x.create?'将创建专用空目录。':'已发现 '+x.count+' 个候选文件，抽查识别 '+x.sample+' 条消息，写入中 '+x.settling+' 个，跳过 '+x.skipped+' 个。')+' 仅本机读取并去重，工作台运行期间每 10 分钟检查一次。')+btn('接入并整理','start:local','mainBtn','check')
   const env={mac:'macOS',windows:'Windows',linux:'Linux',other:'其他系统'}[x.facts.os]+' · '+x.facts.arch+' · Node '+x.node
   const available=x.choices.map(c=>'<li>'+h(c.label)+(c.entry?' <code>'+h(c.entry)+'</code>':'')+(c.count?' · '+c.count+' 项依赖':'')+'</li>').join('')
   const network=x.choices.some(c=>c.count)
   const detail=(x.source==='catalog'?'':x.favorite?msg('已加入常用，下次可从「内置项目」重新检查。'):btn('加入常用项目','bookmark:'+x.token,'link','bookmark'))+'<details><summary>来源与检查明细</summary>'+pathText(x.location)+msg((x.commit?'提交 '+x.commit+' · ':'')+'内容校验 '+x.revision+' · 跳过 '+x.skipped+' 项')+x.notes.map(t=>msg(t)).join('')+'</details>'
   return head+msg(env+' · 已核对 '+x.count+' 个文件')+(x.guide.length?msg('从项目说明识别到 '+x.guide.join('、')):'')+'<div class="pvReceipt"><strong>将写入新目录</strong>'+pathText(x.root)+'<ol class="pvSteps">'+available+'</ol>'+(x.fields.length?msg('生成 studio.local.json，写入 '+x.fields.join('、')):'')+
    msg('按条件选择一种方式。'+(network?'可能访问 npm 或 PyPI 下载锁定依赖。':'')+'不会覆盖原件。'+(x.voice?'麦克风授权和系统音频设备由你控制。':''))+'</div>'+detail+
-   '<div class="tools">'+btn('本机自动部署','start:local','mainBtn','check',data.busy)+(x.model?btn('交给 '+x.model.name,'start:own','plain','sparkles',data.busy):'')+(x.hosted?btn('DeepSeek 部署 · 1 份','start:hosted','plain','sparkles',data.busy):'')+'</div>'+
+   '<div class="tools">'+btn('本机自动部署','start:local','mainBtn','check',data.busy)+(x.model?btn('交给 '+x.model.name,'start:own','plain','sparkles',data.busy):'')+(x.hosted?btn('在线模型部署 · 1 份','start:hosted','plain','sparkles',data.busy):'')+'</div>'+
    msg(x.model||x.hosted?'模型只收到系统、架构、工具状态、项目分类、可选动作和错误类别。最多规划一次、修复两次。':'本机规则可直接执行，不消耗额度。使用自己的模型时，在「AI」中设置并同意后重新检查。')
  }
  function progress(){
@@ -128,15 +128,15 @@ const ProvisionUI=(()=>{
     (x.stage==='prepared'?msg('入口和依赖准备完成，未运行项目脚本。'):'')+
     '<div class="tools">'+open+control+btn('复制位置','copy:'+x.id,'link','copy')+btn('撤回','archive:'+x.id,'link')+'</div></div>'
   }
-  return apps.map(row).join('')+folders.map(x=>'<div class="pvItem"><div class="pvTitle"><strong>微信文件夹 · '+(x.on?'同步中':'已暂停')+'</strong><small>仅本机规则</small></div>'+pathText(x.path)+msg(x.error||x.problem||('累计新增 '+(x.fresh||0)+' 条 · 进入待确认 '+(x.added||0)+' 项 · 等待 '+(x.pending+x.settling)+' 个 · 跳过 '+((x.unread||0)+(x.skippedCount||0))+' 个'),!!(x.error||x.problem))+
+  return apps.map(row).join('')+folders.map(x=>'<div class="pvItem"><div class="pvTitle"><strong>聊天工具文件夹 · '+(x.on?'同步中':'已暂停')+'</strong><small>仅本机规则</small></div>'+pathText(x.path)+msg(x.error||x.problem||('累计新增 '+(x.fresh||0)+' 条 · 进入待确认 '+(x.added||0)+' 项 · 等待 '+(x.pending+x.settling)+' 个 · 跳过 '+((x.unread||0)+(x.skippedCount||0))+' 个'),!!(x.error||x.problem))+
    '<div class="tools">'+(x.on?btn('现在读取','sync:'+x.id,'plain','refresh-cw')+btn('暂停','pause:'+x.id,'link'):btn('恢复','resume:'+x.id,'plain'))+btn('停止接入','detach:'+x.id,'link')+'</div></div>').join('')
  }
  function render(s,c){
-  if(c.showcase||c.offline)return setNote('在本机版中按这台电脑的环境部署项目、接入已有的微信查询工具。体验页不会访问本机文件。')
+  if(c.showcase||c.offline)return setNote('在本机版中按这台电脑的环境部署项目、接入已有的聊天查询工具。体验页不会访问本机文件。')
   if(!seat())return setNote('请在安装工作台的电脑上进入「我的设计所」使用。')+(localSeat&&space==='demo'?b('进入我的设计所','swap','plain'):'')
   if(!data)return setNote(error||setData.provision?.error||'正在读取本机工具…')+btn('刷新','load','link')
   const tabs=['reader','catalog','github','local','tasks']
-  if(selected==='wechat')tabs.push('wechat')
+  if(selected==='archive')tabs.push('archive')
   return '<div class="msBox pvBox"><div class="pvTabs" role="group" aria-label="本机任务">'+tabs.map(k=>b(labels[k],'set:provision:tab:'+k,'pvTab','',('aria-pressed="'+(selected===k)+'" '+(busy?'disabled':'')))).join('')+'</div>'+
    '<div class="pvPanel">'+(preview?review():choose())+'<div class="pvFeedback" role="'+(error?'alert':'status')+'">'+(busy?msg(busy):error?msg(error,true):note?msg(note):'')+'</div></div>'+
    progress()+historyView()+'<div class="pvFoot">'+btn('检查开发环境','settings:managed','link','monitor')+btn('模型设置','settings:ai','link','settings-2')+btn('刷新状态','load','link','refresh-cw')+'</div></div>'

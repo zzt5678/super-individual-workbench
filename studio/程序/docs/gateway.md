@@ -36,7 +36,7 @@
 | `get_today` | read | 等验收 / 进度受阻 / 老板来决定三类与各项计数，加上 `owed`（谁欠我东西：派出去还没交回的，和聊天里别人答应了还没给的「等对方」）。工具说明里逐个解释 `counts` 的字段：`title`（= review + blocked + decide）、`review`、`blocked`、`decide`、`waiting`（首页「N 条等交回」）、`unsent`、`promised`、`poke`、`late`、`avail`（派活页里还可以派出去的活）、`held`（明天再看）、`inbox`。每条（sections 和 owed）都带 `late`（截止日早于今天），`counts.late` 就是这些条目里 `late` 为真的条数（SPEC2 2-7；`Dispatch.home` 的 `counts.late` 只数派活单，网关用自己的口径覆盖）。老板本人一律写「老板自己」 | `Dispatch.home`（其余数字与首页、派活页、今日简报同一口径，有测试） |
 | `list_projects` | read | 项目列表，`state`: active / closed / all | — |
 | `get_project` | read | 项目需求、没做完的事、最近 10 条记录、可参考资料、相关做法 | `Dispatch.find` |
-| `list_people` | read | 同事：姓名、岗位、组 `team`、上级 `lead`（名字）、称呼、手上未完成数；离岗的排在最后，带 `left`（离岗日期）。另给 `selfAliases`（老板自己在聊天里的称呼）和 `teams`（按组的文字摘要，也是返回的 text，`peopleByTeam(state)`）。不给微信标识 | — |
+| `list_people` | read | 同事：姓名、岗位、组 `team`、上级 `lead`（名字）、称呼、手上未完成数；离岗的排在最后，带 `left`（离岗日期）。另给 `selfAliases`（老板自己在聊天里的称呼）和 `teams`（按组的文字摘要，也是返回的 text，`peopleByTeam(state)`）。不给聊天工具标识 | — |
 | `list_work` | read | 未完成任务与派活单（含等对方），可按 `owner`、`project` 筛。`status` 取值：还没发、等回复、等对方、待接单、进行中、待验收、受阻、遇到困难；外部的人答应的，`owner` 是对方的名字 | `Dispatch.find` |
 | `search` | read | 一句话同时查项目、同事、任务派活、资料（含正文）、做法、长期记忆 | `Dispatch.find`、二元组匹配 |
 | `list_skills` | read | 做法（技能）列表 | `s.practice.skills` |

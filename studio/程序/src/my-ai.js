@@ -179,7 +179,7 @@ const MyAI=(()=>{
    (n>1?'<p class="myPart"><b>第 '+(f.i+1)+' / '+n+' 块</b>'+(part.label?'<small>'+esc(part.label)+'</small>':'')+'</p>':'')+
    (f.msg?'<p class="hint" role="status">'+esc(f.msg)+'</p>':'')+
    '<ol class="myPasteSteps">'+
-   '<li><b>复制给 AI</b><span>把这件活连同格式要求复制下来，贴给你常用的 AI（Claude、ChatGPT、豆包都行）。</span>'+
+   '<li><b>复制给 AI</b><span>把这件活连同格式要求复制下来，贴给你常用的 AI（Claude、ChatGPT都行）。</span>'+
    '<div class="tools"><button type="button" class="mainBtn" data-my="copy:'+f.id+'"'+(f.busy?' disabled':'')+'>复制给 AI</button></div>'+
    (part.text?'<details><summary>看看要复制的内容 · '+part.text.length+' 字</summary><textarea readonly rows="6" class="myCopyText" aria-label="要复制给 AI 的内容">'+esc(part.text)+'</textarea></details>':'')+'</li>'+
    '<li><b>把回答贴回来</b><span>AI 回答后，整段复制，贴到下面。前后的客套话、代码框都不要紧。</span>'+

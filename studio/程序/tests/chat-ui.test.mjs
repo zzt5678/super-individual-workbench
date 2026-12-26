@@ -94,11 +94,11 @@ test('往年资料：表格认成项目清单，自由文本按段落；格式�
 test('所内版：显示发给哪个模型、多少字、分几批，可选姓名换代号；第一次发外网先问一次',async()=>{
  let consent=0,posted=null
  const api=async(path,opts,ctx)=>{
-  if(path==='chat/batches'&&opts.method==='GET')return {items:[],ai:{available:true,model:'深度求索',host:'api.deepseek.com',local:false,consented:false},names:{}}
+  if(path==='chat/batches'&&opts.method==='GET')return {items:[],ai:{available:true,model:'在线模型',host:'model.example.invalid',local:false,consented:false},names:{}}
   if(path==='chat/check')return {duplicates:0,found:[],batches:[]}
   if(path==='ai/consent'){consent++;return {consents:[]}}
   if(path==='chat/batches'&&opts.method==='POST'){
-   if(!consent){const e=Error('需要同意');e.status=409;e.data={code:'consent',needConsent:{host:'api.deepseek.com',model:'深度求索'}};throw e}
+   if(!consent){const e=Error('需要同意');e.status=409;e.data={code:'consent',needConsent:{host:'model.example.invalid',model:'在线模型'}};throw e}
    posted=opts.body
    return {batch:{id:'cb_1',name:opts.body.name,status:'running',stats:{added:0},ai:{parts:1,done:0,failed:0,queued:1,skipped:0}},duplicates:0,added:0,skipped:0,rules:{count:5}}
   }
@@ -111,7 +111,7 @@ test('所内版：显示发给哪个模型、多少字、分几批，可选姓�
  await new Promise(r=>setImmediate(r))
  await CI._run('next1');await CI._run('next2')
  const html=root.innerHTML
- assert.match(html,/会发给「深度求索」（api\.deepseek\.com）/);assert.match(html,/预计分 1 批/);assert.match(html,/第一次发到这个地址前会问你一次/)
+ assert.match(html,/会发给「在线模型」（model\.example\.invalid）/);assert.match(html,/预计分 1 批/);assert.match(html,/第一次发到这个地址前会问你一次/)
  assert.match(html,/项目名、电话、门牌号换成代号再发/);assert.match(html,/AI 起草，发出前请看一眼/)
  CI._state().mask=true
  await CI._run('start:ai')

@@ -181,7 +181,7 @@ test('AI 看图预算：最多 4 张、单张 5 MB、合计 12 MB，多出的说
 })
 
 test('命令行模型名不能变成参数',()=>{
- const cases=[['gpt-5.5',true],['claude-opus-5-5',true],['qwen3:32b',true],['org/model-1',true],['-c',false],['--dangerously-bypass',false],['a b',false],['x;rm -rf /',false],['',false],['a'.repeat(121),false]]
+ const cases=[['gpt-5.5',true],['claude-opus-5-5',true],['local-model:32b',true],['org/model-1',true],['-c',false],['--dangerously-bypass',false],['a b',false],['x;rm -rf /',false],['',false],['a'.repeat(121),false]]
  for(const [v,ok] of cases)assert.equal(cliModelOk(v),ok,v)
  const args=cliArgs('cli-codex',{model:'--yolo',dir:'/tmp/x',out:'/tmp/x/o'})
  assert(!args.includes('--yolo'),'不合规的模型名直接丢掉')

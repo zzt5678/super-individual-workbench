@@ -526,7 +526,7 @@ function membersForm(){
  '<div class="line">'+b('重新选群','groupsBack','link','arrow-left')+b('选择全部新成员','chooseAll','link','check-check')+'</div>'+
  importing.map((a,i)=>{
   const existing=a.existing?u(a.existing):null
-  return '<div class="candidate"><label class="tick"><input type="checkbox" name="who" value="'+i+'" '+(existing?'checked':'')+'><span><b>'+h(a.nick)+'</b> '+(existing?chip('已在册'):dupe(a.nick)?chip('同名分列'):'')+'<small>'+h(a.groups.join(' / '))+' · '+(a.seen?fmt(a.seen)+' 发言':'无近期发言记录')+(dupe(a.nick)?' · 账号尾号 '+h(a.wx.slice(-5)):'')+'</small></span></label>'+
+  return '<div class="candidate"><label class="tick"><input type="checkbox" name="who" value="'+i+'" '+(existing?'checked':'')+'><span><b>'+h(a.nick)+'</b> '+(existing?chip('已在册'):dupe(a.nick)?chip('同名分列'):'')+'<small>'+h(a.groups.join(' / '))+' · '+(a.seen?fmt(a.seen)+' 发言':'无近期发言记录')+(dupe(a.nick)?' · 账号尾号 '+h(a.accountRef.slice(-5)):'')+'</small></span></label>'+
   (existing?hint('保留 '+existing.name+' · '+existing.role):duo(field('显示姓名','name'+i,a.nick,'text',80,false),field('岗位（选填）','role'+i,'','text',50,false)))+'</div>'
  }).join('')+'<p class="hint" id="selectedCount"></p>','members','导入勾选成员',true)
  countSelected()

@@ -97,7 +97,7 @@ export async function localStudio(src,{signal,stop=false,openOwner}={}){
    const out=openSync(log,'a',0o600)
    try{
     child=spawn(process.execPath,[path,'run',data,String(port)],{cwd:dir,detached:true,windowsHide:true,
-     env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:home,LANG:'zh_CN.UTF-8'},stdio:['ignore',out,out]})
+     env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin',HOME:home,LANG:'C.UTF-8'},stdio:['ignore',out,out]})
     child.once('error',()=>{spawnError=true});child.unref()
    }finally{closeSync(out)}
    for(let i=0;i<150&&status==='empty';i++){

@@ -15,22 +15,20 @@ export const WATCH_MAX=5,WATCH_DEPTH=6,WATCH_ENTRIES=5000
 export const WATCH_EVERY=10*60*1000,WATCH_THROTTLE=30*1000
 const SKIP_SHOWN=20
 // Chat apps' own data folders (their databases): never read, only exported text files are.
-const APP_DIR=/WeChat Files|xinWeChat|xwechat_files|Tencent Files|com\.tencent\./i
+const APP_DIR=/(?:^|[\\/])(?:[a-z0-9._-]+[ _]files|[a-z0-9._-]*chat|com\.[a-z0-9_-]+\.[a-z0-9_.-]+)(?:[\\/]|$)/i
 // Whole folders of apps' own data (one level above a chat app's folder): never read as a whole either.
 const APP_ROOT=/(?:^|[\/\\])(?:Library(?:[\/\\](?:Containers|Group Containers|Application Support))?|AppData(?:[\/\\](?:Roaming|Local|LocalLow))?)$/i
 // Names that make a line break or look like one: a file name is data and must stay on one line in the material.
 export const ODD_NAME=/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
 // The app folders by their exact names, for folders found inside the chosen folder.
-const APP_NAME=/^(?:dingtalk|dingtalkmac|com\.alibaba\.dingtalk.*|lark|larkshell|feishu|com\.bytedance\..*|钉钉|飞书)$/i
-const APP_DIR2=/^(?:dingtalk.*|com\.alibaba\.dingtalk.*|lark.*|feishu.*|com\.bytedance\..*|钉钉|飞书)$/i
+const APP_NAME=/^(?:[a-z0-9._-]+(?:chat|messenger|talk|client)|消息客户端|团队客户端|消息数据|群聊数据)$/i
 const inside=(p,base)=>p===base||p.startsWith(base.endsWith(sep)?base:base+sep)
 const realOr=p=>{if(!p)return '';try{return realpathSync.native(p)}catch{return String(p)}}
 // Is this folder a chat app's own data folder? Pure (on the path text).
 export function chatAppDir(p){
  const s=String(p||'')
  if(APP_DIR.test(s)||APP_ROOT.test(s.replace(/[\/\\]+$/,'')))return true
- const parts=s.split(/[\/\\]+/)
- return /[\/\\](?:Library|AppData|\.config)[\/\\]/i.test(s)&&parts.some(x=>APP_DIR2.test(x))
+ return /[\/\\](?:Library|AppData|\.config)[\/\\]/i.test(s)
 }
 // What people actually paste: "C:\\…" from Windows 「复制为路径」, '/…' from a terminal drag, file:///… from a browser,
 // ~/… from instructions. → the bare path text (pure; never touches the disk).
@@ -89,7 +87,7 @@ export function scanDir(root,{settle=20,now=Date.now(),localOnly=false}={}){
    try{s=lstatSync(p)}catch{continue}
    if(s.isSymbolicLink()){skipped.push({rel,why:'是快捷方式（链接），不跟过去读'});continue}
    if(s.isDirectory()){
-    // A chat app's own data folder inside the chosen folder (e.g. 文档/WeChat Files): never read (SPEC3 1.1).
+    // A chat app's own data folder inside the chosen folder (e.g. 文档/Chat Files): never read (SPEC3 1.1).
     if(chatAppDir(p)||APP_NAME.test(name)){skipped.push({rel:rel+'/',why:'是聊天软件自己的数据位置，不读；工作台只读导出的文字文件'});continue}
     if(level>=WATCH_DEPTH)skipped.push({rel:rel+'/',why:'文件夹太深（超过 '+WATCH_DEPTH+' 层），没往里看'})
     else walk(p,rel,level+1)

@@ -106,7 +106,7 @@ test('这周回顾：AI 起草被采用、聊天确认、经验用上，没有�
  let s=demoData(d)
  const ui=inbox(s)
  assert(!ui.weekRecap(s,d).parts.some(p=>/AI 起草|聊天记录|经验用上/.test(p)))
- s=change(s,{type:'inbox-add',items:[{source:{kind:'ai',name:'平台 AI'},kind:'memory',payload:{text:'周五不约现场'},quote:'周五不约现场',confidence:0.9},{source:{kind:'chat',name:'微信'},kind:'memory',payload:{text:'客户要 PDF'},quote:'客户要 PDF',confidence:0.9}]},d,'i1')
+ s=change(s,{type:'inbox-add',items:[{source:{kind:'ai',name:'平台 AI'},kind:'memory',payload:{text:'周五不约现场'},quote:'周五不约现场',confidence:0.9},{source:{kind:'chat',name:'聊天工具'},kind:'memory',payload:{text:'客户要 PDF'},quote:'客户要 PDF',confidence:0.9}]},d,'i1')
  for(const x of s.inbox.filter(x=>x.status==='open'))s=change(s,{type:'inbox-accept',id:x.id},d,'acc'+x.id)
  const r=inbox(s).weekRecap(s,d)
  assert.equal(r.ai,1);assert.equal(r.chat,1)

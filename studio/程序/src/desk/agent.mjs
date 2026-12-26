@@ -28,7 +28,7 @@ function historyOf(list){
   const question=mask(r.text).slice(0,1200)
   // User-supplied goals can be carried forward without exposing the results.
   const answer=r.stage==='done'&&!r.localResult&&r.model&&r.reply&&!sensitive(r.reply)?r.reply.slice(0,1200):
-   r.messageQuery?'上次的微信统计需要选择快照。':r.messageResult?'上次已按所选微信快照完成了统计。':r.open==='vault'?'已处理微信资料库组件，消息数据需由本机核实。':r.deploymentKind?'上次已执行本机部署。':r.table?'上次已制作一份表格，可用 data.previous 读取。':r.verified?'上次已写入并核实 '+r.verified+' 项。':r.stage==='clarify'||r.stage==='failed'?'上次未完成。':'上次本机操作状态 '+r.stage
+   r.messageQuery?'上次的消息统计需要选择快照。':r.messageResult?'上次已按所选聊天快照完成了统计。':r.open==='vault'?'已处理聊天资料库组件，消息数据需由本机核实。':r.deploymentKind?'上次已执行本机部署。':r.table?'上次已制作一份表格，可用 data.previous 读取。':r.verified?'上次已写入并核实 '+r.verified+' 项。':r.stage==='clarify'||r.stage==='failed'?'上次未完成。':'上次本机操作状态 '+r.stage
   if(!question.trim()||sensitive(answer))continue
   if(JSON.stringify([...history,{question,answer}]).length>5700||history.length===5)break
   history.unshift({question,answer})
@@ -121,7 +121,7 @@ function checkedPlan(v,current){
 const answerOf=output=>({observation:output,stop:false})
 const invalid=code=>answerOf({ok:false,problem:code,action:'请修正参数或改用其他可用工具。'})
 const publicOut=v=>({ok:true,kind:v.table?'table':'local',...v.table?{rows:v.table.length-1}:{},delivery:v.table?'表格可下载，使用 finish 交付。':'仅得到文字。请核对交付目标，缺少表格时应继续 compute。'})
-const hint={diagnostic:'返回的是字段或调试数据，尚未得到用户需要的结果。请改用可用数据源，或说明缺少哪份数据。',bad_query:'请检查微信统计的起止日期和分组。',invalid_stats:'微信统计未通过核对，不能作为结果。',ambiguous:'任务与项目还没有一一对应，请补齐 project',syntax:'JavaScript 语法错误',undefined_variable:'变量未定义，请仅用函数参数 data 和标准 JavaScript',bad_type:'类型不符，请检查字段和数组',missing_result:'未返回结果，请使用 return',reduce_output:'请缩小输出或改为汇总',formula:'计算未完成，请简化算法'}
+const hint={diagnostic:'返回的是字段或调试数据，尚未得到用户需要的结果。请改用可用数据源，或说明缺少哪份数据。',bad_query:'请检查消息统计的起止日期和分组。',invalid_stats:'消息统计未通过核对，不能作为结果。',ambiguous:'任务与项目还没有一一对应，请补齐 project',syntax:'JavaScript 语法错误',undefined_variable:'变量未定义，请仅用函数参数 data 和标准 JavaScript',bad_type:'类型不符，请检查字段和数组',missing_result:'未返回结果，请使用 return',reduce_output:'请缩小输出或改为汇总',formula:'计算未完成，请简化算法'}
 const stamp=(name,args)=>createHash('sha256').update(JSON.stringify([name,args])).digest('hex')
 const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 
@@ -215,7 +215,7 @@ export async function runAssistant({host,link,row,prior,store,profile,project,pr
    const state=store.get('private',day)
    const count={projects:state.projects.length,team:state.people.length,assets:state.assets.length,progress:state.tasks.filter(t=>t.project===out.projectId).length}[args.name]
    return answerOf({...publicOut(out),lookup:args.name,count,
-    ...(args.name==='vault'?{delivery:'这是微信组件安装状态，不含消息。统计消息请用 compute 返回 data.wechat.count(起始日,截止日,分组)。'}:{}),
+    ...(args.name==='vault'?{delivery:'这是聊天组件安装状态，不含消息。统计消息请用 compute 返回 data.archive.count(起始日,截止日,分组)。'}:{}),
     ...(outcome==='records'?{delivery:'还没有写入，请调用 plan 完成用户交代的全部工作。'}:{}),focusedTasks:current?state.tasks.filter(t=>t.project===current.id).length:undefined})
   }
   if(name==='compute'){
@@ -229,10 +229,10 @@ export async function runAssistant({host,link,row,prior,store,profile,project,pr
    const enabled=!!project?.info().ready
    if(typeof args.code!=='string'||!args.code.trim())return invalid('计算缺少公式')
    const value=await calculate(host.compute,queryProgram(args.code,enabled),localData(store.get('private',day),day,current?.id,preview()?.table||priorData),signal)
-   if(enabled&&value?.source==='wechat'){
+   if(enabled&&value?.source==='archive'){
     const q=makeQuery(value,args.format,ctx.zone)
     const result=await messageReport(project,ctx.session,q,ctx)
-    trace.source='wechat';trace.checked=!!result.messageResult
+    trace.source='archive';trace.checked=!!result.messageResult
     return submit(result)
    }
    const out=shape(value,args.title)

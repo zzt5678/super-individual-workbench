@@ -1,3 +1,4 @@
+import {complete} from '../provider.mjs'
 // Device-bound streaming relay. Only dialogue explicitly sent from the local app is accepted.
 import {validCall} from '../../studio/程序/src/desk/agent-wire.mjs'
 import {createPublicKey,verify,createHash} from 'node:crypto'
@@ -44,8 +45,7 @@ export async function parseStream(body,emit,allow=accepted){
  return {finished:true,partial:reason==='length'}
 }
 export async function stream(key,input,emit,signal,fetcher=fetch){
- const r=await fetcher('https://api.deepseek.com/chat/completions',{method:'POST',redirect:'error',signal,
-  headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(providerInput(input))})
+ const r=await complete(fetcher,key,providerInput(input),signal)
  if(!r.ok){await r.body?.cancel();throw Error(r.status===429?'rate':'provider')}
  return parseStream(r.body,emit,input.mode==='agent'?(name,args)=>input.agent.active.includes(name)&&validCall(name,args):accepted)
 }
@@ -120,7 +120,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const privateIP=t=>/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(t)
  const until=+expires
  check(privateIP(addr)&&privateIP(peer)&&addr!==peer&&+port>1024&&+port<65536&&until>Date.now()&&until<=Date.now()+86400000)
- const secret=readFileSync(join(process.env.CREDENTIALS_DIRECTORY,'deepseek'),'utf8').trim()
+ const secret=readFileSync(join(process.env.CREDENTIALS_DIRECTORY,'provider'),'utf8').trim()
  check(secret&&!/\s/.test(secret))
  const cert=n=>readFileSync(join(process.env.RUNTIME_DIRECTORY,n))
  const pass=passage({peer,until,provider:(i,emit,signal)=>stream(secret,i,emit,signal),log:v=>console.log(JSON.stringify(v))})

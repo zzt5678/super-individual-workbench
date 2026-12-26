@@ -1,7 +1,7 @@
 import {validContext,agentRequest} from './agent-wire.mjs'
 // Protocol for the short lived, device-bound conversation service. No remote addresses,
 // model overrides, direct model messages, filesystem parameters, or executable instructions.
-export const MODEL='deepseek-flash'
+export const MODEL='studio-chat'
 export const ID=/^[a-f0-9]{32}$/
 export const exact=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
 export const textOk=(s,max)=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(s)
@@ -27,7 +27,7 @@ const readers=['settings','today','follow','projects','environment','vault','rec
 const mutations=['todo','project']
 const tool=(name,description,properties,required=[])=>({type:'function',function:{name,description,parameters:{type:'object',properties,required,additionalProperties:false}}})
 const one=values=>({type:'string',enum:values})
-const action=tool('workbench','从工作台核对真实状态或打开功能。settings 查偏好，today 今日工作，follow 哪些要催，projects 查项目，environment 本机工具检测，vault 微信部署状态，recheck 虚构样例复验，tools 工具列表，tasks 核验表格组件，drawings 核验图纸组件，panel 打开手动设置。只有用户明确提出时才调用。',{name:one(readers)},['name'])
+const action=tool('workbench','从工作台核对真实状态或打开功能。settings 查偏好，today 今日工作，follow 哪些要催，projects 查项目，environment 本机工具检测，vault 聊天工具部署状态，recheck 虚构样例复验，tools 工具列表，tasks 核验表格组件，drawings 核验图纸组件，panel 打开手动设置。只有用户明确提出时才调用。',{name:one(readers)},['name'])
 const configure=tool('preferences','只在明确要求修改工作台设置时，提出需要变更的字段。name 是店名或单位名，industry 是行业，address 是怎么称呼本人，staff 是团队成员的统一称呼。颜色使用深色 #rrggbb。没有提到的字段不填。',{name:{type:'string'},industry:{type:'string'},address:{type:'string'},staff:{type:'string'},accent:{type:'string'},style:one(styleKeys),size:one(['标准','大号','特大']),home:one(['对话','工作台'])})
 const write=tool('record','用户要求创建待办或项目时，拟一项本机记录。日期仅可填写今天、明天、后天或用户明确给的 YYYY-MM-DD，不明确则留空。',{name:one(mutations),title:{type:'string'},due:{type:'string'}},['name','title'])
 const jobSchema={type:'object',additionalProperties:false,required:['kind','title'],properties:{
@@ -47,7 +47,7 @@ export function accepted(name,args){
 export function providerInput(q){
  if(!validInput(q))throw Error('invalid')
  if(q.mode==='agent')return agentRequest(q,MODEL)
- const condition={sample:'微信只读组件的虚构样例已通过，未证明接入真实聊天。',unknown:'没有收到微信项目状态。',failed:'微信组件尚未通过验证。'}[q.status]
+ const condition={sample:'聊天工具只读组件的虚构样例已通过，未证明接入真实聊天。',unknown:'没有收到聊天工具项目状态。',failed:'聊天组件尚未通过验证。'}[q.status]
  const collab=q.mode==='collaborate'?'这次你和老板自己的 AI 分工。写简短的执行步骤、验收标准和可交给另一位助手的具体任务，最多四点，不虚构已执行。':''
  const policy=collab+'你是实体经营者的工作台助手。用简明自然的中文，先给结果，少用术语。可以多轮讨论、起草内容或调用工具。不要假装已经查到、设置、发送、安装或执行过任何事。操作只用工具提出，由电脑实际执行并反馈，不能通过回复文字执行。不要虚构业务记录。没有真实资料时直说，必要时只问一个问题。用户只想了解、举例或要求不要修改时不执行。只能读已授权可读资料，不指导绕过保护、提取凭据或索要密钥。不得要求用户关闭安全保护。'+condition+' 回复偏好：'+q.style+'。'
  const input={model:MODEL,messages:[{role:'system',content:policy},...q.history.flatMap(h=>[{role:'user',content:h.question},{role:'assistant',content:h.answer}]),{role:'user',content:q.text}],

@@ -12,7 +12,7 @@ import {exact} from './managed-policy.mjs'
 const bindingFile=new URL('../reader-binding.local.json',import.meta.url)
 const token=()=>randomBytes(16).toString('hex')
 const ttl=5*60*1000,limit=200
-const problem=()=>fail(409,'当前查询工具不可用或版本已变，请在本机核对接入。未更改微信或已有快照')
+const problem=()=>fail(409,'当前查询工具不可用或版本已变，请在本机核对接入。未更改聊天工具或已有快照')
 const clean=s=>typeof s==='string'?s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,' ').trim().slice(0,80):''
 const date=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 export function bindReader(root,home=homedir()){
@@ -110,7 +110,7 @@ export function createReader({home,chat,reader=boundReader({home}),now=Date.now}
     typeof m.content!=='string'||m.local_type!==1)throw problem()
    const sid=String(m.server_id||'')
    const record=/^[1-9][0-9]{0,23}$/.test(sid)?['server',sid]:['local',m.local_id||'',m.time,m.sender_username||m.sender,m.content]
-   keys.push(createHash('sha256').update(JSON.stringify(['wechat-local-v1',username,record])).digest('hex'))
+   keys.push(createHash('sha256').update(JSON.stringify(['chat-archive-v1',username,record])).digest('hex'))
    return {time:m.time,sender:clean(m.sender)||'未知成员',content:m.content}
   })
   messageKeys=keys
@@ -125,7 +125,7 @@ export function createReader({home,chat,reader=boundReader({home}),now=Date.now}
   const text=JSON.stringify({messages:p.messages.map(m=>({date:m.time,from:m.sender,text:m.content}))})
   let result
   try{
-   const r=await chat.importText('private',day,{text,source:'chat',name:'微信 · '+p.label,remember:false,freshOnly:true},{route:'',messageKeys})
+   const r=await chat.importText('private',day,{text,source:'chat',name:'聊天工具 · '+p.label,remember:false,freshOnly:true},{route:'',messageKeys})
    result={fresh:r.fresh,duplicates:r.duplicates,added:r.added}
   }catch(e){
    if(e.extra?.code!=='duplicate')throw fail(409,'本机整理未完成，请检查文件格式或稍后重试')

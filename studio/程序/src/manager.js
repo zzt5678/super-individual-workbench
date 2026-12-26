@@ -493,7 +493,7 @@ function briefPanel(){
   :myMode()==='mine'&&typeof MyAI.pathsHTML==='function'?MyAI.pathsHTML('brief',d):''
  const groups=r.groups.map(g=>'<div class="briefGroup"><b>'+h(g.label)+' · '+g.items.length+'</b>'+g.items.slice(0,3).map(i=>'<button type="button" class="briefRow" data-act="'+h(i.act)+'"><span>'+h(i.title)+'</span><small>'+h(i.sub)+'</small></button>').join('')+(g.items.length>3?'<small class="briefMore">还有 '+(g.items.length-3)+(g.key==='quiet'?' 个':' 件')+'</small>':'')+'</div>').join('')
  return '<details class="dayBrief" data-key="dayBrief"'+(p.opened===d&&p.closed!==d?' open':'')+'><summary>'+ic('file-text')+'<span><b>今日简报</b><small>'+h(r.short)+'</small></span>'+ic('chevron-down')+'</summary><div class="briefBody">'+first+aiLine+(groups?'<div class="briefGroups">'+groups+'</div>':'')+
- '<div class="briefActions">'+b('复制','oBriefCopyText','subAction','copy')+b('发到微信','oBriefShare','subAction','send')+remindButton()+b('完整简报','oBriefView','subAction','chevron-right')+'</div></div></details>'
+ '<div class="briefActions">'+b('复制','oBriefCopyText','subAction','copy')+b('复制到聊天工具','oBriefShare','subAction','send')+remindButton()+b('完整简报','oBriefView','subAction','chevron-right')+'</div></div></details>'
 }
 document.addEventListener('toggle',e=>{if(e.target?.classList?.contains('dayBrief'))briefSet({closed:e.target.open?'':d,opened:e.target.open?d:''})},true)
 // 每天早上提醒: a local notification while the workbench is open in the browser. Asked once; a no is never asked again.
@@ -521,7 +521,7 @@ function remindTick(){
 setInterval(remindTick,60000)
 function remindForm(){
  openBox('每天早上提醒我',hint('工作台在浏览器里开着时（页面没关就行，可以在后台），每天到点会弹一条系统通知，告诉你今天有几件事等你。')+
-  hint('浏览器会问你是否允许。不允许也没关系，以后不会再问。手机上更稳的办法是把简报「发到微信」给自己或文件传输助手。')+
+  hint('浏览器会问你是否允许。不允许也没关系，以后不会再问。手机上更稳的办法是把简报「复制到聊天工具」给自己或文件传输助手。')+
   select('几点提醒','hour',[['8','早上 8 点'],['9','早上 9 点'],['10','上午 10 点']],String(remindPrefs().hour||9)),'oRemind','好，问一下浏览器')
 }
 // ---- One sentence, several things: confirm piece by piece (SPEC 3.7) ----
@@ -733,8 +733,8 @@ async function managerAction(kind,a,z){
   case 'oBriefCopy':return copyText($('form').querySelector('pre').textContent)
   case 'oBriefCopyText':return copyText(briefText(),actNode('oBriefCopyText'))
   case 'oBriefShare':{
-   const sent=await handOver(briefText(),actNode('oBriefShare'),'已复制。打开微信，发给「文件传输助手」或你自己，手机上就能看到。')
-   if(sent&&!(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches))notice('已复制。打开微信，发给「文件传输助手」或你自己，手机上就能看到。')
+   const sent=await handOver(briefText(),actNode('oBriefShare'),'已复制。打开聊天工具，发给「文件传输助手」或你自己，手机上就能看到。')
+   if(sent&&!(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches))notice('已复制。打开聊天工具，发给「文件传输助手」或你自己，手机上就能看到。')
    return
   }
   case 'oBriefAI':await briefFetch(true);return draw()
@@ -782,7 +782,7 @@ function aliasForm(id){
 }
 // Paste a list of names, no file format needed (BOSS-15, UX-17).
 function matesForm(){
- openBox('加同事',area('同事的名字','names','',3000)+hint('一行一个，或者用逗号、顿号隔开。可以带岗位，比如「青松鼠 主案」。从微信群成员列表里复制过来也行。')+'<p id="matesCount" class="hint" role="status"></p>','oMates','添加')
+ openBox('加同事',area('同事的名字','names','',3000)+hint('一行一个，或者用逗号、顿号隔开。可以带岗位，比如「青松鼠 主案」。从聊天群成员列表里复制过来也行。')+'<p id="matesCount" class="hint" role="status"></p>','oMates','添加')
  $('form').elements.names.placeholder='青松鼠 主案\n蓝雀、灰鲸、橙鹿'
  $('form').elements.names.focus({preventScroll:true})
 }
@@ -811,7 +811,7 @@ async function managerSubmit(key,a,v){
    let res='default'
    try{res=await Notification.requestPermission()}catch{}
    if(res==='granted'){remindSet({on:true,hour,declined:false});notice('好，工作台开着时每天 '+hour+' 点会提醒你')}
-   else{remindSet({on:false,declined:true});notice('浏览器没有允许，以后不再问。可以每天把简报发到微信')}
+   else{remindSet({on:false,declined:true});notice('浏览器没有允许，以后不再问。可以每天把简报复制到聊天工具')}
    return draw()
   }
   case 'oMates':{

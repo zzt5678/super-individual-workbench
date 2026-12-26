@@ -1,17 +1,23 @@
-// Data contract shared by the client and the time-limited issuer. No user paths or text.
+// Deployers can pin their own compatible reader before packaging.
+const reader={repository:'',directory:'',revision:'',files:{}}
+const {repository,directory,revision}=reader
+const files=Object.freeze({...reader.files})
+const configured=Boolean(repository||directory||revision||Object.keys(files).length)
+if(configured){
+ const valid=/^[A-Za-z0-9_-]+[/][A-Za-z0-9_.-]+$/.test(repository)&&!repository.includes('..')&&
+  (!directory||directory.split('/').every(x=>/^[A-Za-z0-9_-]+$/.test(x)))&&/^[0-9a-f]{40}$/.test(revision)&&
+  Object.hasOwn(files,'snapshot_reader.py')&&Object.entries(files).every(([name,sum])=>/^[a-z_]+[.]py$/.test(name)&&/^[0-9a-f]{64}$/.test(sum))
+ if(!valid)throw Error('Invalid archive reader configuration')
+}
+const path=directory?'/'+directory:''
 export const project=Object.freeze({
- id:'yichen-wechat-local-vault',title:'微信资料库 · 只读查询',
- url:'https://github.com/mcncarl/yichen-skills/tree/main/yichen-wechat-local-vault',
- revision:'891051c649013e3ea8adfdd2c4b13500f9c08e2d',
- files:{
-  'message_display.py':'48a11fe89bb41b7477145edf935ca11670978c31a99a97627faadff04e08a623',
-  'wechat_schema.py':'ec2c2a53d12caeb0064c9da00ad5fc0e00dc1ad35cc858eba77970fb00560bc9',
-  'snapshot_reader.py':'6c6842d00014244a9ebc037e407f958abfdf79e31d8224faaa424e84a146959a'
- },
+ id:'message-archive-reader',title:'聊天资料库 · 只读查询',configured,
+ url:configured?'https://github.com/'+repository+'/tree/main'+path:'',
+ revision,files,
  pythonSHA:'31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c'
 })
-export const rootURL='https://raw.githubusercontent.com/mcncarl/yichen-skills/'+project.revision+'/'+project.id+'/scripts/'
-export const model='deepseek-flash'
+export const rootURL=configured?'https://raw.githubusercontent.com/'+repository+'/'+revision+path+'/scripts/':''
+export const model='studio-chat'
 export const DAY=86400000
 export const exact=(v,fields)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===fields.length&&fields.every(k=>Object.hasOwn(v,k))
 export const payload=({device,nonce,stamp,facts})=>Buffer.from(JSON.stringify(['studio-project-v1',project.id,project.revision,device,nonce,stamp,facts]))

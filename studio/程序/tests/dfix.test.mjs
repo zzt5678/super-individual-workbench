@@ -18,7 +18,7 @@ const act=(s,c,via)=>change(s,c,d,'df'+(++n),via)
 const mine={kind:'agent',name:'Claude',ref:''}
 const propose=(s,items)=>act(s,{type:'inbox-add',by:'tok_c',items:items.map(x=>({source:mine,...x}))},'外部助手 · Claude')
 const lastOpen=(s,kind)=>s.inbox.find(x=>x.kind===kind&&x.status==='open')
-// What the boss or the AI may read: plain Chinese, never a program error.
+// What the boss or the AI may read: plain unsegmented text, never a program error.
 const human=(t,where)=>{assert(/[\u4e00-\u9fa5]/.test(String(t)),where+'：'+t);assert.doesNotMatch(String(t),/Cannot|undefined|TypeError|ReferenceError|is not a function|reading '|null/,where)}
 
 // ---------------- D1 ----------------

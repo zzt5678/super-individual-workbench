@@ -1,3 +1,5 @@
+process.env.STUDIO_CHAT_ENDPOINT='https://model.example.invalid/v1/chat/completions'
+process.env.STUDIO_CHAT_MODEL='studio-chat'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync} from 'node:crypto'
@@ -66,7 +68,7 @@ test('验收只允许两条固定试题，用户正常聊天工具按需加载�
 test('固定模型与服务器地址，返回严格限制，模拟接口不联网',async()=>{
  const out=[]
  await stream('mock',input(),u=>out.push(u),new AbortController().signal,async(url,opts)=>{
-  assert.equal(url,'https://api.deepseek.com/chat/completions')
+  assert.equal(url,'https://model.example.invalid/v1/chat/completions')
   assert.equal(opts.redirect,'error')
   const request=JSON.parse(opts.body)
   assert.equal(request.model,MODEL)

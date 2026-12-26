@@ -55,7 +55,7 @@ func (b *bridge) exchange(v any, result any) error {
 	return b.in.Decode(result)
 }
 func (*bridge) Provider() string                                          { return "studio" }
-func (*bridge) ModelID() string                                           { return "deepseek-flash" }
+func (*bridge) ModelID() string                                           { return "studio-chat" }
 func (*bridge) SupportedURLs(context.Context) map[string][]*regexp.Regexp { return nil }
 func (*bridge) DoStream(context.Context, provider.CallOptions) (*provider.StreamResult, error) {
 	return nil, errors.New("use DoGenerate")

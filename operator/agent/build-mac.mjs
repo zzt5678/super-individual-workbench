@@ -9,7 +9,7 @@ import {bundle} from '../manage.mjs'
 import {bindReader} from '../../studio/程序/src/deploy-reader.mjs'
 import {iconPNG} from '../../studio/程序/src/pwa.mjs'
 
-import {project,exact} from '../../studio/程序/src/projects/yichen/recipe.mjs'
+import {project,exact} from '../../studio/程序/src/projects/archive/recipe.mjs'
 import {X509Certificate} from 'node:crypto'
 const [out,distribution,option,...args]=process.argv.slice(2)
 const day=option==='--day'
@@ -72,7 +72,7 @@ const chunks=[['icp4',16],['icp5',32],['icp6',64],['ic07',128],['ic08',256],['ic
  return Buffer.concat([Buffer.from(type),size32(png.length+8),png])
 })
 writeFileSync(iconset,Buffer.concat([Buffer.from('icns'),size32(chunks.reduce((s,c)=>s+c.length,8)),...chunks]))
-const strings={CFBundleDisplayName:'设计所工作台',CFBundleIconFile:'Studio.icns',CFBundleName:'设计所工作台',CFBundleShortVersionString:'1.6.0',CFBundleVersion:'160',CFBundleIdentifier:identifier,CFBundleExecutable:'StudioHost',CFBundleDevelopmentRegion:'zh-Hans',CFBundlePackageType:'APPL',LSMinimumSystemVersion:'13.5'}
+const strings={CFBundleDisplayName:'设计所工作台',CFBundleIconFile:'Studio.icns',CFBundleName:'设计所工作台',CFBundleShortVersionString:'1.6.0',CFBundleVersion:'160',CFBundleIdentifier:identifier,CFBundleExecutable:'StudioHost',CFBundleDevelopmentRegion:'zh',CFBundlePackageType:'APPL',LSMinimumSystemVersion:'13.5'}
 if(desk)Object.assign(strings,{CFBundleName:'老板工作台',CFBundleDisplayName:'老板工作台',CFBundleVersion:'180.6',CFBundleShortVersionString:'1.8.0'})
 if(day)Object.assign(strings,{CFBundleName:'工作台 · 新机试用',CFBundleDisplayName:'工作台 · 新机试用',CFBundleVersion:'161',CFBundleShortVersionString:'1.6.1'})
 writeFileSync(join(contents,'Info.plist'),'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n'+Object.entries(strings).map(([k,v])=>'<key>'+k+'</key><string>'+v+'</string>').join('\n')+'\n<key>LSUIElement</key><true/><key>NSHighResolutionCapable</key><true/><key>LSMultipleInstancesProhibited</key><true/></dict></plist>\n')

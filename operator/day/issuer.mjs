@@ -1,10 +1,11 @@
+import {complete} from '../provider.mjs'
 // Temporary private deployment issuer. No shell, free-form model requests or access to the regular ledger.
 import {createServer} from 'node:https'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {DAY,acceptRoute,exact,model,payload,project,prompt,rootURL,validFacts} from '../../studio/程序/src/projects/yichen/recipe.mjs'
+import {DAY,acceptRoute,exact,model,payload,project,prompt,rootURL,validFacts} from '../../studio/程序/src/projects/archive/recipe.mjs'
 const check=(ok,code='invalid')=>{if(!ok)throw Error(code)}
 const hash=data=>createHash('sha256').update(data).digest('hex')
 async function bounded(stream,max){
@@ -12,9 +13,8 @@ async function bounded(stream,max){
  for await(const part of stream){count+=part.length;check(count<=max,'size');parts.push(part)}
  return Buffer.concat(parts)
 }
-export async function deepseek(key,facts,signal,fetcher=fetch){
- const r=await fetcher('https://api.deepseek.com/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-  body:JSON.stringify(prompt(facts)),redirect:'error',signal})
+export async function requestAdvice(key,facts,signal,fetcher=fetch){
+ const r=await complete(fetcher,key,prompt(facts),signal)
  if(!r.ok){await r.body?.cancel();throw Error('model')}
  const choice=JSON.parse(await bounded(r.body,65536)).choices?.[0]
  check(choice?.finish_reason==='stop'&&typeof choice.message?.content==='string','model')
@@ -58,7 +58,7 @@ export function dayPass({peer,provider,now=Date.now}){
 }
 // The fallback can serve only the three exact pinned, read-only project files to the one test Mac.
 export async function fetchModule(name,fetcher=fetch){
- check(Object.hasOwn(project.files,name))
+ check(Object.hasOwn(project.files,name),'integrity')
  const r=await fetcher(rootURL+name,{redirect:'error',signal:AbortSignal.timeout(18000)})
  check(r.ok,'source')
  const file=await bounded(r.body,65536)
@@ -100,11 +100,11 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const allowed=v=>/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(v)
  check(allowed(addr)&&allowed(peer)&&addr!==peer&&Number(port)>1024&&Number(port)<65536)
  const credential=name=>readFileSync(join(process.env.CREDENTIALS_DIRECTORY,name))
- const key=credential('deepseek').toString().trim()
+ const key=credential('provider').toString().trim()
  check(key&&!/\s/.test(key))
  const stamp=(stage,route)=>console.log(JSON.stringify({stage,route,model,at:Date.now(),...pass.publicStatus()}))
  const pass=dayPass({peer,provider:async(facts,signal)=>{
-  try{const route=await deepseek(key,facts,signal);stamp('completed',route);return route}
+  try{const route=await requestAdvice(key,facts,signal);stamp('completed',route);return route}
   catch(e){stamp('failed','none');throw Error('model')}
  }})
  const cert=name=>readFileSync(join(process.env.RUNTIME_DIRECTORY,name))

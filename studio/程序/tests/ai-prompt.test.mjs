@@ -116,7 +116,7 @@ test('每个用途的提示词：平台规则、记忆、经验、任务数据�
   assert.equal(p.expect,purpose==='draft'&&input.kind==='message'?'text':'json')
  }
  assert.throws(()=>A.build('nope',s,''),/用途/)
- assert.doesNotMatch(A.build('parse',s,'x',{day}).messages[0].content,/demo\/staff|wx/)
+ assert.doesNotMatch(A.build('parse',s,'x',{day}).messages[0].content,/demo\/staff|accountRef/)
 })
 test('验收数据：交代、交回内容、退回记录，找不到时说人话',()=>{
  const s=base()

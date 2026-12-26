@@ -4,10 +4,8 @@ function operateTicket(seed,root=document,preview=null){
  const by=k=>root.querySelector('#'+(k==='form'?'ticketForm':k))
  const text=(tag,value,className='')=>{const n=document.createElement(tag);n.textContent=value;n.className=className;return n}
  let card=seed,token=seed?'':location.hash.slice(1),issue=false,busy=false,finished=false
- const wechat=!preview&&ticketInWeChat(navigator.userAgent)
- const canDownload=!wechat&&'download' in document.createElement('a')
- // WeChat on Android enlarges text on its own; ask it to keep the page size.
- if(wechat){const keep=()=>{try{WeixinJSBridge.invoke('setFontSizeCallback',{fontSize:0})}catch{}};if(typeof WeixinJSBridge==='object')keep();else document.addEventListener('WeixinJSBridgeReady',keep,{once:true})}
+ const webview=!preview&&ticketInWebView(navigator.userAgent)
+ const canDownload=!webview&&'download' in document.createElement('a')
  const model={normal:{},blocked:{}}
  const fields=setupFields(by('form'))
  const error=msg=>{by('error').textContent=msg;by('error').hidden=!msg}
@@ -143,7 +141,7 @@ function operateTicket(seed,root=document,preview=null){
    by('save').onclick=()=>run('file')
    by('plain').hidden=!!seed
    by('save').hidden=!!preview||!canDownload
-   by('wechat').hidden=!wechat
+   by('webview').hidden=!webview
    by('file').onchange=noteFiles;noteFiles()
    by('plain').onclick=()=>run('copy')
    by('form').hidden=false;by('studio').hidden=false;by('loading').hidden=true
@@ -153,7 +151,7 @@ function operateTicket(seed,root=document,preview=null){
  mount()
 }
 // Pure helpers. They are also copied into the standalone page, so they must not use closures or imports.
-export function ticketInWeChat(ua=''){return /MicroMessenger|wxwork/i.test(String(ua))}
+export function ticketInWebView(ua=''){return /\b(?:WebView|EmbeddedBrowser|wv|InAppBrowser)\b/i.test(String(ua))}
 // Rules for the attachments of one reply (the server checks the same numbers, see UPLOAD in attachments.mjs):
 // up to 9 files; photos are compressed one by one; any other file at most 8 MB; all files at most 24 MB
 // (4 MB for the offline reply file). items[i] is 'keep' (small photo sent as is), 'shrink' or 'file'.
@@ -230,8 +228,8 @@ body{background:var(--wash);color:var(--ink);margin:0;font:var(--fs-base)/1.65 v
 .ticketRoot .ticketLogo{height:23px;width:26px;fill:var(--accent);stroke:none}
 .ticketRoot .ticketFirmLogo{width:auto;max-width:48px;object-fit:contain}
 .ticketRoot #number{color:var(--dim);font-family:var(--mono);letter-spacing:.03em}
-.ticketRoot .wechatNote{display:flex;gap:10px;align-items:flex-start;background:var(--warn-wash);color:var(--warn);border:1px solid var(--warn-line);border-radius:var(--r-md);padding:12px 14px;margin:0 0 14px;font-size:var(--fs-base);line-height:1.7}
-.ticketRoot .wechatNote b{display:block;font-weight:var(--w-strong)}
+.ticketRoot .webviewNote{display:flex;gap:10px;align-items:flex-start;background:var(--warn-wash);color:var(--warn);border:1px solid var(--warn-line);border-radius:var(--r-md);padding:12px 14px;margin:0 0 14px;font-size:var(--fs-base);line-height:1.7}
+.ticketRoot .webviewNote b{display:block;font-weight:var(--w-strong)}
 .ticketRoot .ticketCard,.ticketRoot .ticketContent{padding:25px 27px;background:var(--wf-paper);border-radius:var(--r-lg);margin:0 0 17px;box-shadow:var(--sh-1);border:1px solid var(--line)}
 .ticketRoot .ticketCard{position:relative;overflow:hidden;isolation:isolate;background:var(--ok-strong);color:#fffef9;border:0}
 .ticketRoot .ticketCard:before{content:"";position:absolute;z-index:-1;width:215px;height:210px;border:1px solid #fcfef71c;top:-122px;right:-83px;transform:rotate(32deg);box-shadow:0 0 0 19px #f4ebd306,0 0 0 20px #fffffa10,0 0 0 36px #ffffff05,0 0 0 37px #ffffff0f}
@@ -297,7 +295,7 @@ body{background:var(--wash);color:var(--ink);margin:0;font:var(--fs-base)/1.65 v
 export const ticketMark='<svg class="ticketLogo" aria-hidden="true" viewBox="0 0 42 38"><path d="M0 11 14 3v27L0 38zM17 8l14-8v27l-14 8zM34 3l8 4.5v26L34 29z"/></svg>'
 const positiveMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>'
 const needHelpMark='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></svg>'
-export const ticketMarkup='<div class="ticketRoot"><div class="ticketBrand"><b>'+ticketMark+'<span class="ticketLabel">交回这件活</span></b><span id="number"></span></div><p class="wechatNote" id="wechat" hidden><span><b>建议在浏览器里打开</b>微信里可能无法下载或上传。请点右上角「···」，选「在浏览器打开」。</span></p><p id="loading">正在打开工作内容…</p><div id="studio" hidden><section class="ticketCard"><div class="ticketBand"><b id="kind"></b><span id="when"></span></div><h1 id="title"></h1><p id="brief"></p><p id="correction" hidden></p></section>'+
+export const ticketMarkup='<div class="ticketRoot"><div class="ticketBrand"><b>'+ticketMark+'<span class="ticketLabel">交回这件活</span></b><span id="number"></span></div><p class="webviewNote" id="webview" hidden><span><b>建议在浏览器里打开</b>聊天工具里可能无法下载或上传。请点右上角「···」，选「在浏览器打开」。</span></p><p id="loading">正在打开工作内容…</p><div id="studio" hidden><section class="ticketCard"><div class="ticketBand"><b id="kind"></b><span id="when"></span></div><h1 id="title"></h1><p id="brief"></p><p id="correction" hidden></p></section>'+
  '<form id="ticketForm" class="ticketContent" hidden><div class="ticketSwitch" role="group" aria-label="回复方式"><button type="button" id="ready">'+positiveMark+'交结果</button><button type="button" id="problem">'+needHelpMark+'遇到困难</button></div><div id="fields"></div><label class="ticketFile">照片或文件（选填）<input type="file" id="file" multiple data-max-files="9" data-max-each="31457280" data-max-label="照片 30 MB 内，其他文件 8 MB 内" accept="image/*,.pdf,.dwg,.dxf,.blend,.fbx,.glb,.obj,.3dm,.skp,.zip,.tif,.txt"><small id="fileNote" aria-live="polite"></small></label>'+
  '<small class="ticketNote">大文件请另发，并注明文件名。请勿填写无关的个人信息。</small><p id="error" role="alert" hidden></p><div class="submitBar"><button type="submit" id="primary">交回结果</button><small id="offlineNote"></small></div><div class="ticketMore"><button type="button" id="plain">复制回复</button><button type="button" id="save">下载交回文件</button></div><div id="copyArea" hidden><p id="delivery" aria-live="polite"></p><textarea aria-label="给派活人的回复" id="message" readonly></textarea></div></form><div id="thanks" hidden tabindex="-1" role="status"></div><div class="ticketEnd">此页只显示这一项工作</div></div></div>'
 export function ticketPage(data=null){
@@ -306,7 +304,7 @@ export function ticketPage(data=null){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
  // Without scripts (some in-app previews) the employee still sees the job and a reply template to copy.
  const fallback='<noscript><div class="ticketRoot"><div class="noScript">'+(data?'<h1>'+esc(data.title)+'</h1><p>'+esc(data.body)+'</p><p>这个页面打不开填写功能。请用手机自带浏览器打开；或复制下面的文字，填好后发给派活人。</p><pre>'+esc('【回单 '+data.code+'】\n'+(data.fields||[]).map(f=>f[1]+'：').join('\n'))+'</pre>':'<p>这个页面需要在浏览器里打开才能填写。请点右上角，选「在浏览器打开」。</p>')+'</div></div></noscript>'
- const base='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e9"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><title>交回这件活</title><style>'+studioFieldCSS+replyPageCSS+'</style></head><body><main>'+fallback+ticketMarkup+'</main>'
- const helpers=[ticketInWeChat,ticketBudget,ticketShrink,ticketFirm].map(f=>f.toString()).join(';')
+ const base='<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e9"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><title>交回这件活</title><style>'+studioFieldCSS+replyPageCSS+'</style></head><body><main>'+fallback+ticketMarkup+'</main>'
+ const helpers=[ticketInWebView,ticketBudget,ticketShrink,ticketFirm].map(f=>f.toString()).join(';')
  return base+'<scr'+'ipt>const setupFields='+setupFields.toString()+';'+helpers+';('+operateTicket.toString()+')('+packet+')</scr'+'ipt></body></html>'
 }

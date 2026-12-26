@@ -27,7 +27,7 @@ export const ContextPack=(()=>{
  const uname=(s,k)=>k==='self'?'老板自己':s.people.find(v=>v.id===k)?.name||''
  const md=d=>d?Number(d.slice(5,7))+'月'+Number(d.slice(8))+'日':''
  const latest=f=>[...(f.versions||[])].sort((a,b)=>b.n-a.n)[0]
- // Bigram overlap: works for Chinese questions without a word list.
+ // Bigram overlap: works for unsegmented text questions without a word list.
  const grams=t=>{const s=String(t||'').toLowerCase().replace(/[\s，,。、；;：:！!？?「」“”"'（）()\-—…·]/g,'');const out=new Set();for(let i=0;i<s.length-1;i++)out.add(s.slice(i,i+2));return out}
  function overlap(a,b){const x=grams(a),y=grams(b);let n=0;for(const g of x)if(y.has(g))n++;return n}
  // Rows imported from old price lists, supplier and client sheets or old documents are reference facts, not the

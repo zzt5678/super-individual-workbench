@@ -22,15 +22,15 @@ test('第一次发往外部地址先问一次，同意后记下再发；不同�
  const fetch=async(url,init)=>{
   calls.push([url,init.method,init.headers,init.body&&JSON.parse(init.body)])
   if(url.endsWith('ai/consent')){consented=true;return reply(200,{consents:[]})}
-  if(!consented)return reply(409,{error:'第一次把内容发到 api.deepseek.com 之前，需要你在电脑上同意一次',code:'consent',needConsent:{host:'api.deepseek.com',model:'DeepSeek'}})
-  return reply(200,{purpose:'parse',text:'出平面',data:{route:'task',owner:'u1',due:'2026-12-23',title:'出平面'},model:'DeepSeek · deepseek-flash'})
+  if(!consented)return reply(409,{error:'第一次把内容发到 model.example.invalid 之前，需要你在电脑上同意一次',code:'consent',needConsent:{host:'model.example.invalid',model:'在线模型'}})
+  return reply(200,{purpose:'parse',text:'出平面',data:{route:'task',owner:'u1',due:'2026-12-23',title:'出平面'},model:'在线模型 · studio-chat'})
  }
  let asked=''
  const A=load({fetch,confirm:t=>{asked=t;return true}})
  const r=await A.parse('让橙鹿周三出平面')
- assert.equal(r.owner,'u1');assert.equal(r.draft,true);assert.match(asked,/api\.deepseek\.com/)
+ assert.equal(r.owner,'u1');assert.equal(r.draft,true);assert.match(asked,/model\.example\.invalid/)
  assert.deepEqual(calls.map(c=>c[0]),['/api/v1/ai/run','/api/v1/ai/consent','/api/v1/ai/run'])
- assert.deepEqual(calls[1][3],{host:'api.deepseek.com',allow:true})
+ assert.deepEqual(calls[1][3],{host:'model.example.invalid',allow:true})
  assert.equal(calls[0][2]['X-Studio-Local'],'owner-ui');assert.equal(calls[0][2]['X-Studio-Space'],'demo')
  consented=false;calls.length=0
  const B=load({fetch,confirm:()=>false})

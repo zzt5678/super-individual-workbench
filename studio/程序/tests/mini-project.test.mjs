@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {app} from '../src/server.mjs'
-import {stage} from '../src/projects/yichen/runtime.mjs'
-import {createProject} from '../src/projects/yichen/project.mjs'
-import {DAY,model} from '../src/projects/yichen/recipe.mjs'
+import {stage} from '../src/projects/archive/runtime.mjs'
+import {createProject} from '../src/projects/archive/project.mjs'
+import {DAY,model} from '../src/projects/archive/recipe.mjs'
 function temp(t){
  const folder=mkdtempSync(join(tmpdir(),'read-only-trial-'))
  t.after(()=>rmSync(folder,{force:true,recursive:true}));return folder
@@ -66,7 +66,7 @@ test('必须由本机选择快照，会话隔离，响应和验收单不保存�
  await api('forget')
  await assert.rejects(api('messages',{id,q:''}),/expired/)
  assert.equal(seen.length,2)
- const receipt=readFileSync(join(folder,'agent-state/yichen/receipt.json'),'utf8')
+ const receipt=readFileSync(join(folder,'agent-state/archive/receipt.json'),'utf8')
  assert.doesNotMatch(receipt,/private|synthetic|hidden|"tag"/)
 })
 test('主理人入口首次重定向、只用本机会话，不允许密钥、演示空间或跨站访问',async t=>{
@@ -76,13 +76,13 @@ test('主理人入口首次重定向、只用本机会话，不允许密钥、�
  t.after(()=>server.close())
  const url='http://127.0.0.1:'+server.address().port
  const res=await fetch(url+'/__enter?code='+server.studio.access.enterCode(),{redirect:'manual'})
- assert.equal(res.headers.get('location'),'/projects/wechat')
+ assert.equal(res.headers.get('location'),'/projects/archive')
  const cookie=res.headers.get('set-cookie').split(';')[0]
  const headers={cookie,'x-studio-local':'owner-ui','x-studio-space':'private'}
- const view=await fetch(url+'/projects/wechat',{headers:{cookie}})
+ const view=await fetch(url+'/projects/archive',{headers:{cookie}})
  assert.equal(view.status,200);assert.match(view.headers.get('content-security-policy'),/sha256/)
- assert.match(await view.text(),/yichen-wechat-local-vault/)
- assert.equal((await fetch(url+'/projects/wechat')).status,403)
+ assert.match(await view.text(),/message-archive-reader/)
+ assert.equal((await fetch(url+'/projects/archive')).status,403)
  const endpoint=url+'/api/v1/day-project'
  for(const hdr of [{Authorization:'Bearer '+key,'x-studio-space':'private'},{...headers,'x-studio-space':'demo'},{...headers,origin:'https://example.org'}]){
   assert.equal((await fetch(endpoint,{headers:hdr})).status,403)

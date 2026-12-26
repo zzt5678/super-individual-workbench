@@ -17,7 +17,7 @@ try{
  server.listen(0,'127.0.0.1');await once(server,'listening')
  const base='http://127.0.0.1:'+server.address().port
  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']})
- p=await browser.newPage({viewport:{width:1220,height:812},serviceWorkers:'block',locale:'zh-CN'})
+ p=await browser.newPage({viewport:{width:1220,height:812},serviceWorkers:'block',locale:'zh'})
  await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort())
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))

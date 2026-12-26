@@ -10,7 +10,7 @@ export function installedHost(){
  const agent=helper('StudioAgent'),compute=helper('StudioCompute')
  return existsSync(agent)?{agent,compute:existsSync(compute)?compute:null}:null
 }
-const env={LANG:'zh_CN.UTF-8',PATH:'/usr/bin:/bin',GOMAXPROCS:'2'}
+const env={LANG:'C.UTF-8',PATH:'/usr/bin:/bin',GOMAXPROCS:'2'}
 export const fault=message=>Object.assign(Error('agent'),{userText:message})
 
 // One isolated pipe pair per desktop turn. The upstream GenerateText in

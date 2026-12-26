@@ -214,7 +214,7 @@ const Assistant=(()=>{
    btn('测试连接','test:'+m.id)+' '+btn('删除','remove:'+m.id,'plain dangerBtn'))).join('')
  }
  function addPanel(){
-  if(!adding)return '<div class="setRow"><div><b>添加模型</b><small>常用服务都有预设地址，模型名也可以自己填。</small></div><div>'+btn('添加模型','add','mainBtn')+'</div></div>'
+  if(!adding)return '<div class="setRow"><div><b>添加模型</b><small>可选择预设接口，也可以填写兼容服务的地址和模型名。</small></div><div>'+btn('添加模型','add','mainBtn')+'</div></div>'
   const p=presetOf(adding.preset)||{},cli=String(p.kind||'').startsWith('cli-'),found=cli?pre.cli[p.kind]:''
   const list=(adding.list||p.models||[])
   return '<div class="aiAdd" data-ai-form>'+

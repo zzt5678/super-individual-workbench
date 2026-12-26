@@ -168,7 +168,7 @@ test('只在点击指定外部 AI 后才运行，使用虚构传输，不探测�
  mkdirSync(path,{recursive:true})
  writeFileSync(join(path,'codex'),'#!/bin/false\n',{mode:0o700})
  let sends=0
- const clients=personalClients({home,env:{API_KEY:'hidden',LANG:'zh_CN.UTF-8'},transport:async(m,input,opts)=>{
+ const clients=personalClients({home,env:{API_KEY:'hidden',LANG:'C.UTF-8'},transport:async(m,input,opts)=>{
   assert.equal(m.kind,'cli-codex');assert.equal(opts.env.API_KEY,undefined);assert.match(input.messages[0].content,/开业/)
   sends++;return {text:'测试文本'}
  }})

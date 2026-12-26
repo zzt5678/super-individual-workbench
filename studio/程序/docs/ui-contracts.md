@@ -74,7 +74,7 @@
 
 ## 8. 员工填写页（employee.mjs）
 
-- 识别微信 / 企业微信内置浏览器（`ticketInWeChat(ua)`），顶部提示“在浏览器打开”，并隐藏下载按钮。
+- 识别聊天工具 / 团队通讯内置浏览器（`ticketInWebView(ua)`），顶部提示“在浏览器打开”，并隐藏下载按钮。
 - 提交只在服务器回 `{received:true}` 时才显示成功；下载回单文件时只说“已开始下载”，并提示没看到就改用复制。
 - 附件：一次最多 9 个，照片和其他文件可以混选。照片逐张压缩成长边 ≤1600 的 JPEG（原图 30MB 内，1MB 以内的 JPG/PNG/WebP 原样交回），每张另做一张 ≤96KB 的小预览图；其他文件原样交回，单个 ≤8MB。在线提交合计 ≤24MB，离线回单文件合计 ≤4MB。规则在 `ticketBudget(files, mode)`（`items[i]` 为 keep / shrink / file），服务端按 `attachments.mjs` 的 `UPLOAD.reply` 再查一遍。提交格式 `attachments:[{filename, base64, thumb?}]`，旧的单个 `attachment` 照收。
 - 抬头：`/card` 回应带 `firm:{name, logo, accent}`，页面显示「所名 · 工作回单」、所里的标志和主色（`ticketFirm`）。老板端回单详情每个附件单独显示：图片列表用预览图，点开看原图，每个文件一个下载按钮。

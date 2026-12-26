@@ -10,7 +10,7 @@ import {calculate,almaRevision} from '../src/desk/alma.mjs'
 import {app} from '../src/server.mjs'
 import {uid} from '../src/desk/link.mjs'
 import {validInput} from '../src/desk/protocol.mjs'
-import {project} from '../src/projects/yichen/recipe.mjs'
+const project={title:'聊天资料库',url:'https://github.com/example/archive-adapter/tree/main/reader',revision:'e'.repeat(40)}
 import {openJournal} from '../src/desk/journal.mjs'
 const url='https://github.com/acme/sample/tree/main/tools/%E6%A0%B8%E7%AE%97',sha='a'.repeat(40),dir='b'.repeat(40),first='c'.repeat(40),child='d'.repeat(40)
 test('GitHub 任意嵌套项目按子树取文件，固定版本收藏保留路径，不下载相邻项目',async()=>{
@@ -37,7 +37,7 @@ test('拒绝遍历和混淆，集成只匹配正确仓库及目录',()=>{
  for(const path of ['../app','%2e%2e/code','%2Fetc','auth%5Ckey','../','bad%00x','bad?token=demo','%252froot','a//b'])assert.throws(()=>parseGitHub('https://github.com/example/sample/tree/main/'+path))
  assert(sameProject(project.url,project))
  assert(sameProject(project.url.replace('/main/','/'+project.revision+'/'),project))
- assert(!sameProject(project.url.replace('mcncarl','other'),project))
+ assert(!sameProject(project.url.replace('example','other'),project))
  assert(!sameProject(project.url+'/tools',project))
  assert(!sameProject(project.url.replace('/main/','/staging/'),project))
 })
@@ -78,7 +78,7 @@ scenario('主入口由实际 Alma 执行，替换 GitHub 目标，反馈决定�
  const phrase=project.url+'\n\n是这个，搞错了'
  let reuse=0
  const f=await fixture(t,(q,n)=>{
-  assert.equal(q.mode,'agent');assert(!q.text.includes('mcncarl'));assert.match(q.history[0].question,/本机完成/)
+  assert.equal(q.mode,'agent');assert(!q.text.includes('example'));assert.match(q.history[0].question,/本机完成/)
   if(n===1){assert(!q.agent.active.includes('launch'));return {tool:'inspect',args:{source:'S1',goal:'deploy'}}}
   assert(q.agent.active.includes('launch'));assert.equal(q.agent.observations[0].output.installed,true)
   assert.equal(q.agent.observations[0].args.source,'S1')
@@ -151,10 +151,10 @@ scenario('资料库状态不替代统计，发现字段探查后，纠正为会�
   if(n===1)return {tool:'lookup',args:{name:'vault',deliver:'text'}}
   if(n===2)return {tool:'compute',args:{format:'text',title:'统计',code:'return JSON.stringify({keys:Object.keys(data),vault:null})'}}
   assert(!q.agent.active.includes('finish'))
-  return {tool:'compute',args:{format:'text',title:'统计',code:'return String(data.wechat.count("2026-12-26"))'}}
+  return {tool:'compute',args:{format:'text',title:'统计',code:'return String(data.archive.count("2026-12-26"))'}}
  },{project})
  const id=uid()
- const r=await f.ask('能把微信昨天总共多少条算一下吗',id)
+ const r=await f.ask('能把聊天工具昨天总共多少条算一下吗',id)
  assert.equal(r.stage,'clarify',r.note);assert(!r.reply.includes('keys'))
  assert.equal(r.agentRun.tools[1].status,'failed')
  assert.equal(reads,0)

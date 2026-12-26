@@ -11,7 +11,8 @@ Environment=NODE_NO_WARNINGS=1
 ExecStart=/opt/studio-assist/node /opt/studio-mini-agent/operator/chat/device.mjs <HOST_TAILNET_IP> <MINI_TAILNET_IP> <PORT> <DEVICE_PUBLIC_KEY_SHA256>
 StateDirectory=studio-mini-agent
 StateDirectoryMode=0700
-LoadCredential=deepseek:/etc/studio-assist/deepseek.key
+EnvironmentFile=/etc/studio-assist/provider.env
+LoadCredential=provider:/etc/studio-assist/provider.key
 LoadCredential=identity:/etc/studio-mini-agent/server.key
 LoadCredential=public:/etc/studio-mini-agent/server.pem
 Restart=on-failure

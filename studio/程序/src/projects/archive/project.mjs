@@ -8,13 +8,14 @@ import {project,acceptRoute,exact,model} from './recipe.mjs'
 import * as tools from './runtime.mjs'
 import {fail} from '../../http.mjs'
 export const errors={
+ unconfigured:'当前版本未配置兼容的聊天资料读取组件。请使用导出的文本或表格导入。',
  closed:'本次部署授权已到期或尚未激活。已安装的本地查询仍可使用。',
  offline:'未连接部署服务。请确认专用网络可用，再重试。',clock:'电脑时间与授权服务不一致，请检查系统时间。',
- model:'DeepSeek 暂时没有返回可用方案。没有改用本机模拟。',rate:'短时间请求较多，请稍后重试。',
+ model:'在线模型暂时没有返回可用方案。没有改用本机模拟。',rate:'短时间请求较多，请稍后重试。',
  busy:'上一项操作还在进行。',device:'授权已绑定另一台设备，或本机授权文件已变化。',
  platform:'此试用包需要 Apple 芯片 Mac。',runtime:'未能准备独立运行环境，原系统未改动。',
  source:'固定版本的组件未能下载完成。请检查网络后重试。',integrity:'文件完整性未通过，已停止加载。',
- test:'合成样例未通过，未启用此版本。',stop:'DeepSeek 建议停止，未启用新版本。',
+ test:'合成样例未通过，未启用此版本。',stop:'在线模型建议停止，未启用新版本。',
  interrupted:'上次运行中断，可以继续重新部署。',cancelled:'本次部署已停止。',invalid:'请检查操作和输入。',
  picker:'未打开目录选择窗口，请重试。',snapshot:'请选择完整、已授权且不再写入的只读快照目录。请检查目录清单与数据库格式。',
  expired:'上一次选择已过期。请重新选择资料。',internal:'本次运行未完成。旧版本和原资料均保留。'
@@ -70,7 +71,7 @@ export function createProject({folder,config,advisor,impl=tools,now=Date.now,del
     ensure(r.model===model&&Number.isSafeInteger(r.number)&&r.number>0&&acceptRoute(facts,{route:r.route}),'model')
     ensure(Number.isSafeInteger(r.until)&&r.until>now(),'closed')
     state.until=r.until;state.calls=r.number
-    record(facts.proof==='passed'?'review':facts.failed==='none'?'plan':'repair',r.route,'deepseek')
+    record(facts.proof==='passed'?'review':facts.failed==='none'?'plan':'repair',r.route,'provider')
     if(r.route==='stop')throw Error('stop')
     return r.route
    }catch(e){
@@ -127,6 +128,7 @@ export function createProject({folder,config,advisor,impl=tools,now=Date.now,del
  }
  function clear(){opened=null;clearTimeout(timer)}
  function start(mode='deploy'){
+  if(impl===tools&&!project.configured)throw Error('unconfigured')
   ensure(!closed&&!job&&!using,'busy')
   ensure(['deploy','verify'].includes(mode))
   if(existing&&mode!=='verify')throw Error('closed')
@@ -158,6 +160,7 @@ export function createProject({folder,config,advisor,impl=tools,now=Date.now,del
   return job
  }
  function boot(){
+  if(impl===tools&&!project.configured){state={...state,status:'failed',error:'unconfigured'};return}
   if(!existing&&!attempted&&!active)start()
   else save()
  }

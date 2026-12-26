@@ -8,7 +8,7 @@ import {fail} from './http.mjs'
 import {today} from './domain.mjs'
 
 const stamp=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const key=id=>'deploy.wechat.'+id
+const key=id=>'deploy.archive.'+id
 function inspect(name,bytes,day){
  if(ChatParse.unreadable(name,bytes)||bytes.subarray(0,16).toString('ascii').startsWith('SQLite format 3'))return null
  const text=ChatParse.decode(bytes)
@@ -22,7 +22,7 @@ export function chatInstaller({store,watch,chat,home}){
  const list=()=>watch.list().dirs.filter(d=>d.localOnly).map(({id,path,on,pending,settling,error,skippedCount,lastScan})=>
   ({id,path,on,pending,settling,error,skippedCount,lastScan,...store.setting(key(id),{})}))
  function check(input,day=today()){
-  const raw=cleanWatchPath(input,base),path=raw||join(base,'Studio-WeChat-Exports')
+  const raw=cleanWatchPath(input,base),path=raw||join(base,'Studio-Chat-Exports')
   if(/^[/\\]{2}/.test(path))throw fail(400,'请选择这台电脑上的导出文件夹')
   if(watch.dirs().length>=WATCH_MAX)throw fail(409,'文件夹名额已满，请先在设置中移除不用的文件夹')
   let create=false
@@ -76,7 +76,7 @@ export function chatInstaller({store,watch,chat,home}){
     const parsed=inspect(f.rel,file.bytes,day)
     if(!parsed){note='格式未识别，已跳过';stats.unread++}
     else{
-     const out=await chat.importText('private',day,{text:parsed.text,source:'chat',file:f.rel.split('/').pop(),name:'微信导出',remember:false,freshOnly:true},{route:''})
+     const out=await chat.importText('private',day,{text:parsed.text,source:'chat',file:f.rel.split('/').pop(),name:'聊天导出',remember:false,freshOnly:true},{route:''})
      batch=out.batch.id;stats.fresh+=out.fresh;stats.added+=out.added;stats.duplicates+=out.duplicates
      note='本机已整理';stats.filesDone++
     }
@@ -99,7 +99,7 @@ export function chatInstaller({store,watch,chat,home}){
   const current=check(preview.create?'':preview.path,day)
   if(current.fingerprint!==preview.fingerprint)throw fail(409,'文件夹或导出内容有变化，请重新检查后再接入')
   if(current.create)mkdirSync(current.path,{mode:0o700})
-  const d=watch.add(current.path,'微信导出',{localOnly:true})
+  const d=watch.add(current.path,'聊天导出',{localOnly:true})
   if(d.error){watch.remove(d.id);throw fail(409,'读取失败，已取消接入。请检查文件夹权限')}
   try{if(running)await running;await tick(day)}catch{throw fail(409,'已接入，读取中断。可在下方重新扫描或停止接入')}
   return list().find(x=>x.id===d.id)

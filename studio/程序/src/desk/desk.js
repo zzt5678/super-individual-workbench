@@ -14,7 +14,7 @@ const iconBtn=(label,fn,name,cls='smallBtn')=>{
  return b
 }
 const link=(label,href,icon='arrow-up-right')=>{
- const n=el('a',label,'link');n.href=href.startsWith('/')&&href!=='/projects/wechat'?workspaceURL(href):href;n.append(glyph(icon));return n
+ const n=el('a',label,'link');n.href=href.startsWith('/')&&href!=='/projects/archive'?workspaceURL(href):href;n.append(glyph(icon));return n
 }
 const busy=t=>['running','confirming'].includes(t.stage)
 const url=new URL(location.href)
@@ -32,7 +32,7 @@ function workspaceURL(path){
 let data,turns=[],profile={},epoch=0,timer=0,sending=false,retry=null,composing=false
 const active=()=>turns.find(busy)
 const keys={name:'名称',industry:'行业',address:'怎么称呼你',staff:'员工称谓',accent:'主色',size:'字号',home:'启动页',style:'回复风格'}
-const paths={vault:['打开微信资料库','/projects/wechat'],team:['查看员工','/#employees'],data:['数据与备份','/?panel=data#settings'],phone:['手机访问','/?panel=phone#settings'],import:['导入资料','/?panel=import#settings'],log:['执行记录','/?panel=log#settings'],today:['查看今天','/'],projects:['打开项目','/#projects'],manual:['更多设置','/?panel=brand#settings']}
+const paths={vault:['打开聊天资料库','/projects/archive'],team:['查看员工','/#employees'],data:['数据与备份','/?panel=data#settings'],phone:['手机访问','/?panel=phone#settings'],import:['导入资料','/?panel=import#settings'],log:['执行记录','/?panel=log#settings'],today:['查看今天','/'],projects:['打开项目','/#projects'],manual:['更多设置','/?panel=brand#settings']}
 function openError(e){
  $('notices').hidden=false;$('notices').textContent=e.message||'连接中断，请在菜单栏重新打开。'
 }
@@ -51,7 +51,7 @@ async function localRequest(path,body,headers={}){
  return result
 }
 async function command(op,id='',value=''){return api('/command',{op,id,value})}
-function fmt(t){return new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}
+function fmt(t){return new Date(t).toLocaleString('zh',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}
 const focus=()=>{if(dock&&!dock.visible())return;$('text').focus({preventScroll:true});autosize()}
 function edit(text){$('text').value=text;focus()}
 async function clip(value,button){
@@ -224,7 +224,7 @@ function turnView(r){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  },'arrow-up-right','smallBtn primary'))
  if(r.messageQuery&&!demo&&r.stage==='clarify'){
-  const pick=iconBtn('选择微信快照并统计',async()=>{
+  const pick=iconBtn('选择记录副本并统计',async()=>{
    if(sending||active())return
    const current=thread
    pick.disabled=true
@@ -248,7 +248,7 @@ function turnView(r){
  if(!r.text.startsWith('本机文件 · '))actions.append(iconBtn('改一下',()=>edit(r.text),'pencil','link'))
  if(r.events?.length){
   const d=el('details');d.append(el('summary','过程'))
-  for(const v of r.events)d.append(el('div',new Date(v.at).toLocaleTimeString('zh-CN',{hour12:false})+'　'+v.label,'meta'))
+  for(const v of r.events)d.append(el('div',new Date(v.at).toLocaleTimeString('zh',{hour12:false})+'　'+v.label,'meta'))
   if(r.ended)d.append(el('div',((r.ended-r.ts)/1000).toFixed(1)+' 秒','meta'))
   actions.append(d)
  }
@@ -278,7 +278,7 @@ function setProfile(){
  $('firm').textContent=n;if(!dock)document.title=n+' · 助手'
  $('peopleName').textContent='员工'
  $('projectName').textContent=data.terms.project
- $('wechat').hidden=data.project==='unknown'
+ $('archive').hidden=data.project==='unknown'
 }
 function scene(){
  setProfile();drawList()
@@ -407,7 +407,7 @@ function tools(){
  const items=[option('检查这台电脑','核对运行环境和常用工具','activity',async()=>{close();await sendTurn('检查本机环境')}),
  option('任务清单','本机核对 CSV 的异常行','clipboard-check',()=>{close();$('upload').accept='.csv';$('upload').click()}),
  option('图纸检索','选择本机 PDF 后按图号查找','folder-kanban',()=>{close();$('upload').accept='.pdf';$('upload').click()})]
- if(data.project!=='unknown')items.push(option('微信资料库','本机选择快照，按日期统计消息','archive',()=>{close();return sendTurn('查看微信资料库部署状态')}))
+ if(data.project!=='unknown')items.push(option('聊天资料库','本机选择快照，按日期统计消息','archive',()=>{close();return sendTurn('查看聊天资料库部署状态')}))
  modal('本机工具',...items)
 }
 on('add',()=>go(uid()))
@@ -445,7 +445,7 @@ function rememberDraft(){
  else sessionStorage.removeItem(key)
 }
 window.addEventListener('pagehide',rememberDraft)
-for(const a of scope.querySelectorAll('#rail a[href^="/"]'))if(a.id!=='wechat')a.href=workspaceURL(a.getAttribute('href'))
+for(const a of scope.querySelectorAll('#rail a[href^="/"]'))if(a.id!=='archive')a.href=workspaceURL(a.getAttribute('href'))
 $('switch').append(glyph('book-open'),document.createTextNode(demo?'回到我的工作台':'打开示例参考'))
 $('switch').href='/?assistant=open&space='+(demo?'private':'demo')
 $('attach').hidden=demo

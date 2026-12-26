@@ -29,14 +29,14 @@ async function choose(view,{link,step,signal,web}){
  const labels=choices.map(({id,label})=>id+' = '+label).join('\n')
  const text='请选择本机部署方案。目标是让完整应用可用，优先能读写业务数据的服务，避免把介绍页当成应用。只做方案选择，无需调用工具或实际操作。请仅回复一个候选方案的英文代号。\n'+labels
  let reply=''
- step('DeepSeek 正在选择应用入口')
+ step('在线模型正在选择应用入口')
  try{
   const out=await link.send({id:uid(),text,history:[],mode:'setup',style:'简洁',status:'unknown',trial:0},s=>{reply+=s},AbortSignal.any([signal,AbortSignal.timeout(18000)]))
   signal.throwIfAborted()
   const selected=reply.trim().replace(/^[*'"\s\x60]+|[*'"\s\x60。.]+$/g,'').toLowerCase()
   const plan=choices.find(x=>x.id===selected)
   if(!plan||out.end?.tool||out.end?.partial||['studio','web'].includes(preferred)&&selected!==preferred)throw Error('route')
-  step('DeepSeek 选择了'+plan.label)
+  step('在线模型选择了'+plan.label)
   return {route:selected,model:MODEL,number:out.number}
  }catch{
   signal.throwIfAborted()
@@ -87,7 +87,7 @@ export async function launchSource(view,route,{provision,project,day,step,signal
    if(!r.ready||r.status!=='ready'||!r.proof?.ok)warn(r.problem||'查询检查未通过，未标记为可用。')
    step('查询与会话隔离检查通过')
    const version=view.current?'与 GitHub 指定版本一致':'远端新版本未核实，沿用本机版本'
-   return {reply:'微信资料库已就绪，'+version+'（'+view.commit.slice(0,8)+'）。\n已用示例数据验证联系人和消息查询。选择本机的明文快照后即可查自己的资料。',localResult:true,open:'vault',deploymentKind:'integration',proof:r.proof}
+   return {reply:'聊天资料库已就绪，'+version+'（'+view.commit.slice(0,8)+'）。\n已用示例数据验证联系人和消息查询。选择本机的明文快照后即可查自己的资料。',localResult:true,open:'vault',deploymentKind:'integration',proof:r.proof}
   }catch(e){
    if(e.message==='busy')warn('本机组件正在使用，未中断当前操作。')
    throw e

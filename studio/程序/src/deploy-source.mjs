@@ -61,7 +61,7 @@ export function localProject(raw,{home,dataDir}){
  const input=cleanWatchPath(raw,home)
  if(!input||!isAbsolute(input)||/^[/\\]{2}/.test(input))throw fail(400,'请选择这台电脑上一个项目的完整目录')
  const {real,why}=watchPathProblem(input,{home,dataDir})
- if(why||lstatSync(input).isSymbolicLink())throw fail(400,'请选择单独的项目目录，不能选择用户目录、微信数据、工作台数据或快捷方式')
+ if(why||lstatSync(input).isSymbolicLink())throw fail(400,'请选择单独的项目目录，不能选择用户目录、聊天数据、工作台数据或快捷方式')
  const path=relative(realpathSync.native(home),real).split(sep)
  if(path.some(p=>p.startsWith('.')&&p!=='..')||path.length===1&&/^(?:desktop|downloads|documents|library|appdata|pictures|桌面|文档|下载)$/i.test(path[0]))throw fail(400,'请选择具体项目子目录')
  if(!['studio.deploy.json','package.json','index.html','requirements.txt','pyproject.toml','main.py','app.py','docs/index.html','dist/index.html','public/index.html','build/index.html','out/index.html'].some(name=>{
@@ -267,7 +267,7 @@ export async function fromCatalog(id,opts){
  html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+src.files.get('style.css').toString().trimEnd()+'\n</style>')
  html=html.replace(/<script src="([\w-]+\.js)"><\/script>/g,(_,name)=>'<script>\n'+src.files.get(name).toString().trimEnd()+'\n</script>')
  const page=Buffer.from(html+'\n')
- if(digest(page)!=='fa2c52fa5016133f164588531a6f9a74036279eb2b97402c8d7e85a8e12166aa')throw fail(409,'离线版校验未通过')
+ if(digest(page)!=='d0ecd4a1f299b47bff0fba427759d162f426fba32bcdd9143667f0358f03d008')throw fail(409,'离线版校验未通过')
  bin.add('VoiceBridge.html',page)
  return {name:entry.name,source:'catalog',location:'bundled:voice-bridge',commit:entry.commit,voice:true,skipped:0,...bin.finish()}
 }

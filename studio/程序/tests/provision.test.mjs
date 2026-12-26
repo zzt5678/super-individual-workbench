@@ -89,13 +89,13 @@ test('安装目录不存在时原子建立，Node 入口只检查语法，项目
  assert.equal(x.job.stage,'done',x.job.result)
  assert.equal(x.apps[0].stage,'prepared');assert(!existsSync(trap))
 })
-test('本机微信导出页只用本地规则、首次读取和追加去重、待处理不可领、暂停和撤回均保留消息与原件',async t=>{
+test('本机聊天记录导出页只用本地规则、首次读取和追加去重、待处理不可领、暂停和撤回均保留消息与原件',async t=>{
  const {p,home,store,watch,queue}=fixture(t)
  const value=join(home,'导出'),file=join(value,'a.txt')
- const lines=readFileSync(new URL('./fixtures/chat/wechat-pc.txt',import.meta.url))
+ const lines=readFileSync(new URL('./fixtures/chat/archive-pc.txt',import.meta.url))
  files(value,{'a.txt':lines,'b.db':'not readable','c.log':'hidden'})
  utimesSync(file,new Date(0),new Date(0))
- const q=await p.check({source:'wechat',value},day)
+ const q=await p.check({source:'archive',value},day)
  assert.equal(q.count,1);assert.equal(q.sample,3);assert.equal(q.skipped,2)
  const result=await run(p,q)
  assert.equal(result.job.stage,'done',result.job.result)
@@ -124,12 +124,12 @@ test('本机微信导出页只用本地规则、首次读取和追加去重、�
 })
 test('文件夹被替换、整机目录或聊天软件数据库目录不会被读取',async t=>{
  const {p,home}=fixture(t)
- for(const v of ['WeChat Files','Desktop','com.tencent.xinWeChat']){
+ for(const v of ['ChatApp Files','Desktop','com.example.chat']){
   const value=join(home,v)
   mkdirSync(value)
-  await assert.rejects(p.check({source:'wechat',value}))
+  await assert.rejects(p.check({source:'archive',value}))
  }
- const result=await run(p,await p.check({source:'wechat',value:''}))
+ const result=await run(p,await p.check({source:'archive',value:''}))
  const f=result.folders[0]
  assert(lstatSync(f.path).isDirectory())
  renameSync(f.path,f.path+'-old');mkdirSync(f.path)
@@ -160,7 +160,7 @@ test('真实签名与模拟模型：部署卡仅扣一次，结构化故障发�
  for(const s of [home,a.name,'bridge.js','模拟本机诊断',card.code,a.token,x.job.id])assert(!JSON.stringify(seen).includes(s))
  assert(!p.summary().hosted)
 })
-test('微信个人接口和部署接口仅限本机主理人私有空间，普通远程工作站不注册',async t=>{
+test('聊天工具个人接口和部署接口仅限本机主理人私有空间，普通远程工作站不注册',async t=>{
  const {server}=fixture(t)
  for(const [method,path] of [['GET','/api/v1/provision'],['POST','/api/v1/provision/reader/search'],['POST','/api/v1/provision/start']]){
   const {route}=server.studio.routes.match(method,path)

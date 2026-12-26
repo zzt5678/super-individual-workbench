@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh" data-module="message-archive-reader">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>微信资料库 · 设计所工作台</title>
+<title>聊天资料库 · 设计所工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f7f6f1;--paper:#fffefa;--ink:#252923;--muted:#626960;--rule:#e1e1d8;--rust:#9c452a;--green:#38674c;--pale:#eef3e9}
 *{box-sizing:border-box}
@@ -79,7 +79,7 @@ summary{color:var(--muted);font-size:14px;cursor:pointer}
 <header><nav><a class="brand" href="/"><svg viewBox="0 0 42 38" fill="currentColor" aria-hidden="true"><path d="M0 11 14 3v27L0 38zm17-3 14-8v27l-14 8zm17-5 8 4v26l-8-4z"/></svg>设计所工作台</a><a href="/">返回工作台 ↗</a></nav></header>
 <main>
 <p class="kicker">本机助手　/　内置项目</p>
-<h1>微信资料库</h1>
+<h1>聊天资料库</h1>
 <p class="sub">在这台 Mac 上查询已授权的本地资料。聊天内容留在本机。</p>
 <div class="layout">
 <section class="panel" aria-labelledby="progress">
@@ -94,7 +94,7 @@ summary{color:var(--muted);font-size:14px;cursor:pointer}
 </div>
 <div class="license">
 <div class="pair"><span>本次部署授权</span><b id="expiry">等待首次激活</b></div>
-<div class="pair"><span>DeepSeek 调用</span><b id="calls">核对中</b></div>
+<div class="pair"><span>在线模型调用</span><b id="calls">核对中</b></div>
 <details><summary>本次执行记录</summary><div id="events"></div></details>
 </div>
 </section>
@@ -105,7 +105,7 @@ summary{color:var(--muted);font-size:14px;cursor:pointer}
 <div id="load" hidden>
 <div id="empty">
 <button id="pick" class="primary">选择已授权的快照目录</button>
-<p class="note">选择含 snapshot-manifest.json 的静态资料目录。这里不接入正在运行的微信。</p>
+<p class="note">选择含 snapshot-manifest.json 的静态资料目录。这里不接入正在运行的聊天工具。</p>
 </div>
 <div id="search" hidden>
 <div class="pair"><span id="checked"></span><button id="forget">清除选择</button></div>
@@ -118,19 +118,19 @@ summary{color:var(--muted);font-size:14px;cursor:pointer}
 <p role="alert" class="warn" hidden id="queryError"></p>
 </section>
 <section id="privacy">
-<h3>这次 DeepSeek 做什么？</h3>
+<h3>这次在线模型做什么？</h3>
 <p>根据系统和工具状态选择安装方案，处理失败并复核样例。它看不到目录、联系人和聊天记录。</p>
 <p>授权从首次激活起持续 24 小时。到期停止模型调用，本机查询可以继续使用。</p>
 </section>
 </div>
 </div>
-<div class="legend"><span>仅限个人试用 · 只读组件　<a rel="noopener noreferrer" target="_blank" href="https://github.com/mcncarl/yichen-skills/tree/main/yichen-wechat-local-vault">查看项目来源 ↗</a></span><span id="revision"></span></div>
+<div class="legend"><span>仅限个人试用 · 只读组件　由部署方配置数据源</span><span id="revision"></span></div>
 </main>
 <script>
 'use strict'
 const $=id=>document.getElementById(id)
-const clock=v=>new Date(v).toLocaleTimeString('zh-CN',{hour12:false})
-const format=v=>new Date(v).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+const clock=v=>new Date(v).toLocaleTimeString('zh',{hour12:false})
+const format=v=>new Date(v).toLocaleString('zh',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const opText={deploy:'新建独立目录',verify:'本机复验',text:'现有 Python 缺少所需组件',full:'本机有完整 Python',absent:'需要独立的 Python',github:'固定版本 · GitHub',relay:'固定版本 · 专用下载通道',three:'3 个文件均匹配',local:'使用本机 Python',portable:'使用独立 Python',extend:'检查异常快照和只读限制',finish:'基础检查通过',stop:'暂停本次部署',local_github:'本机 Python，直连 GitHub',local_relay:'本机 Python，专用下载通道',portable_github:'独立 Python，直连 GitHub',portable_relay:'独立 Python，专用下载通道',runtime:'本机运行环境异常',source:'直连未完成',both:'环境和网络均需调整',offline:'等待服务恢复',model:'等待模型重试',busy:'正在排队',rate:'等待冷却'}
 const stages={start:'开始',inspect:'检测环境',plan:'选择方案',download:'获取组件',checked:'校验版本',runtime:'准备环境',sample:'验证虚构会话',base:'基础验收通过',extended:'扩展验收通过',committed:'已启用',review:'复核结果',repair:'调整方案',fault:'遇到问题',retry:'自动重试'}
 let current=null,wait=0,record='',title='',hide=0,epoch=0,pending=false
@@ -157,10 +157,10 @@ function draw(s){
  text('progress',review?'本机复验':'部署进度')
  const list=review?[['本机复验',!!find('extended'),'核对只读组件、合成会话与异常输入']]:[
   ['检查这台 Mac',!!find('inspect'),value('inspect')||'检查系统、芯片和 Python'],
-  ['DeepSeek 选择方案',!!plan,plan||'仅发送系统和工具状态'],
+  ['在线模型选择方案',!!plan,plan||'仅发送系统和工具状态'],
   ['下载并核对组件',!!find('checked'),find('checked')?'三个只读文件与固定版本一致':value('download')||'核对项目版本和文件校验值'],
   ['运行本机样例',!!find('base'),find('base')?'联系人、消息和关键词检查通过':value('runtime')||'使用虚构资料，测试跨会话隔离'],
-  ['DeepSeek 复核',!!find('committed'),find('extended')?'只读限制和异常快照检查通过':value('review')||'根据验收结果决定是否追加检查']
+  ['在线模型复核',!!find('committed'),find('extended')?'只读限制和异常快照检查通过':value('review')||'根据验收结果决定是否追加检查']
  ]
  let waiting=true
  $('steps').replaceChildren(...list.map(([label,passed,note],i)=>{
@@ -186,7 +186,7 @@ function draw(s){
   const link=document.querySelector('nav a:last-child')
   link.href='/?assistant=open'
   link.textContent='返回原对话'
-  document.title='微信资料库 · 老板工作台'
+  document.title='聊天资料库 · 老板工作台'
   const brand=document.querySelector('nav .brand')
   brand.lastChild.nodeValue='老板工作台'
   document.querySelector('.license').hidden=true
@@ -198,14 +198,14 @@ function draw(s){
   document.querySelector('#privacy p').textContent='查询不调用模型，样例复验也不计费。'
   document.querySelector('#privacy p:last-child').textContent='对话助手只知道样例是否通过，不能查看资料内容。'
  }
- text('revision','项目版本 '+s.project.revision.slice(0,10))
+ text('revision','项目版本 '+(s.project.revision.slice(0,10)||'未配置'))
  if($('search').hidden){
   text('title',ready&&!running?'选择你的资料':done?'等待重新部署':'准备查询环境')
   text('note',ready&&!running?(ok?'样例验证已完成，当前未选择个人资料。':'使用先前已验证的版本。'):done?'请查看部署记录，尚未打开任何个人资料。':'工作台正在准备只读查询组件，完成后可选择本地快照。')
  }
  $('events').replaceChildren(...s.events.map(e=>{
   const line=element('div','','event')
-  line.append(element('time',clock(e.at)),element('span',(e.by==='deepseek'?'DeepSeek · ':'')+stages[e.stage]+(opText[e.choice]?' · '+opText[e.choice]:'')))
+  line.append(element('time',clock(e.at)),element('span',(e.by==='provider'?'在线模型 · ':'')+stages[e.stage]+(opText[e.choice]?' · '+opText[e.choice]:'')))
   return line
  }))
  clearTimeout(wait)

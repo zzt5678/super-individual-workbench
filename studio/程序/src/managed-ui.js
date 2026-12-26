@@ -27,7 +27,7 @@ const ManagedUI=(()=>{
   const os={mac:'macOS',windows:'Windows',linux:'Linux',other:'其他系统'}[f.os]
   const tools=Object.entries(refs).map(([id,t])=>'<li><div><a href="'+h(t.url)+'" target="_blank" rel="noreferrer noopener" title="打开 '+h(t.name)+' 开源主页">'+h(t.name)+'</a><small>'+h(t.guide)+'</small></div><span class="'+(f.tools[id]?'msOK':'msMiss')+'">'+ic(f.tools[id]?'circle-check':'circle-alert')+(f.tools[id]?'已找到':'未找到')+'</span></li>').join('')
   const issues=x.issue?'<p class="setInfo warnText" role="alert">'+h(x.issue)+'</p>':''
-  const labels={demo:'示例方案',local:'本地方案',deepseek:'DeepSeek 建议',saved:'已保存的 DeepSeek 建议'}
+  const labels={demo:'示例方案',local:'本地方案',provider:'在线模型建议',saved:'已保存的在线模型建议'}
   const plan='<div class="msPlan"><strong>'+h(labels[x.source])+' · '+h(profiles[f.profile])+'</strong><p class="msPath">'+h(x.root)+'</p>'+
    '<ol>'+p.actions.map(a=>'<li>'+h(a)+'</li>').join('')+'</ol>'+
    '<p class="hint">新文件 · '+h(p.files.join('、'))+'</p>'+
@@ -45,10 +45,10 @@ const ManagedUI=(()=>{
    '<p>先检查工具，再核对将要创建的文件。检查不联网，不会安装软件或改动已有项目。</p>'+
    '<div class="msField"><label>这台电脑主要用来做什么<select id="msProfile"'+(busy?' disabled':'')+'>'+options+'</select></label>'+btn(scan?'重新检查':'检查这台电脑','check','plain','clipboard-check')+'</div>'+
    (scan?planHTML(scan):'')+
-   (host?'<div class="msBlock"><h3>一次性部署</h3>'+hint('授权服务 '+host+'。只接受发行方的卡密，不要填 API 密钥。激活只绑定本机，不扣次数。')+card('setup')+'</div>':state.dayProject?setNote('本机的微信资料库已配置 24 小时部署授权，日常自动任务未开通。')+'<a class="plain" href="/projects/wechat">查看授权与执行记录</a>':setNote('本地版可以直接准备工作区。要用部署卡和自动任务卡，请使用发行方配置好授权地址的安装包。'))+
-   (scan&&!scan.issue?'<div class="tools">'+btn('创建工作区','apply','mainBtn','folder-open')+(host&&valid(c)&&scan.source==='local'?btn('让 DeepSeek 规划 · 1 次','plan','plain','sparkles'):'')+'</div>':'')+
+   (host?'<div class="msBlock"><h3>一次性部署</h3>'+hint('授权服务 '+host+'。只接受发行方的卡密，不要填 API 密钥。激活只绑定本机，不扣次数。')+card('setup')+'</div>':state.dayProject?setNote('本机的聊天资料库已配置 24 小时部署授权，日常自动任务未开通。')+'<a class="plain" href="/projects/archive">查看授权与执行记录</a>':setNote('本地版可以直接准备工作区。要用部署卡和自动任务卡，请使用发行方配置好授权地址的安装包。'))+
+   (scan&&!scan.issue?'<div class="tools">'+btn('创建工作区','apply','mainBtn','folder-open')+(host&&valid(c)&&scan.source==='local'?btn('让在线模型规划 · 1 次','plan','plain','sparkles'):'')+'</div>':'')+
    (done?'<div class="msDone">'+ic('circle-check')+'<span>已创建 '+h(done.root)+'，共 '+done.dirs.length+' 个目录、'+done.files.length+' 个文件。</span></div>':'')+
-   (host?'<div class="msBlock"><h3>每日待办排序 · '+(state.enabled?'已开启':'已关闭')+'</h3>'+hint('与部署卡和自备模型分开。工作台服务运行时，有待办时每天最多调用一次 DeepSeek，按 UTC 零点重置。只建议先后顺序，不更改任务。'+dailyCopy)+card('daily')+
+   (host?'<div class="msBlock"><h3>每日待办排序 · '+(state.enabled?'已开启':'已关闭')+'</h3>'+hint('与部署卡和自备模型分开。工作台服务运行时，有待办时每天最多调用一次在线模型，按 UTC 零点重置。只建议先后顺序，不更改任务。'+dailyCopy)+card('daily')+
    (state.daily?setNote(state.daily.period+' · '+state.daily.note+(state.daily.order?.length?' · '+state.daily.order.map(k=>groups[k]).join(' → '):'')):'')+
    (state.enabled?btn('暂停自动任务','pause','plain'):valid(state.cards.daily)?btn('开启每日排序','enable','plain'):'')+'</div>':'')+
    '<div id="msFeedback" tabindex="-1" role="'+(error?'alert':'status')+'" class="'+(error?'warnText':'')+'">'+h(busy||error||note)+'</div></div>'
@@ -75,7 +75,7 @@ const ManagedUI=(()=>{
   if(op==='plan'){
    const {os,arch,profile:scene,tools}=scan.facts
    const facts=os+' / '+arch+' · '+profiles[scene]+'\n'+Object.keys(tools).map(t=>refs[t].name+(tools[t]?' 有':' 无')).join('、')
-   if(!await askSure('使用 1 次部署额度？\n下列信息经 '+host+' 发给 DeepSeek。\n'+facts+'\n不含路径、文件内容或聊天。发起调用后即计次，超时不自动重试。生成后还需你确认才会写入。',{ok:'生成方案'}))return
+   if(!await askSure('使用 1 次部署额度？\n下列信息经 '+host+' 发给在线模型。\n'+facts+'\n不含路径、文件内容或聊天。发起调用后即计次，超时不自动重试。生成后还需你确认才会写入。',{ok:'生成方案'}))return
    body={token:scan.token};message='方案已生成。确认清单后再创建。'
   }
   if(op==='apply'){
@@ -83,7 +83,7 @@ const ManagedUI=(()=>{
    body={token:scan.token};message='工作区已准备好。'
   }
   if(op==='enable'||op==='pause'){
-   if(op==='enable'&&!await askSure('开启每日待办排序？\n'+dailyCopy+'\n经 '+host+' 交给 DeepSeek。现在有待办会立即计 1 次，每个 UTC 日最多一次。失败后暂停。',{ok:'开启'}))return
+   if(op==='enable'&&!await askSure('开启每日待办排序？\n'+dailyCopy+'\n经 '+host+' 交给在线模型。现在有待办会立即计 1 次，每个 UTC 日最多一次。失败后暂停。',{ok:'开启'}))return
    path='daily';body={on:op==='enable'};message=body.on?'已核对今日待办。':'已暂停后续调用，在途请求可能已计次。'
   }
   busy=op==='plan'?'正在生成方案…':'正在处理…';error='';note='';Settings.refresh('managed')
@@ -104,7 +104,7 @@ const ManagedUI=(()=>{
   }
   const a=state?.daily
   const order=a?.period===new Date().toISOString().slice(0,10)?a.order?.filter(k=>counts[k]>0):null
-  return order?.length?'<div class="msLine">'+ic('sparkles')+'<span>DeepSeek 建议先后顺序　'+h(order.map(k=>groups[k]).join(' → '))+'</span>'+btn('管理授权','go','link')+'</div>':''
+  return order?.length?'<div class="msLine">'+ic('sparkles')+'<span>在线模型建议先后顺序　'+h(order.map(k=>groups[k]).join(' → '))+'</span>'+btn('管理授权','go','link')+'</div>':''
  }
  document.addEventListener('change',e=>{if(e.target.id==='msProfile'){profile=e.target.value;scan=null;note='';error='';Settings.refresh('managed')}})
  Settings.register({id:'managed',order:15,title:'部署与授权',render:section,load,onAct:raw=>raw==='go'?Settings.open('managed'):act(raw)})

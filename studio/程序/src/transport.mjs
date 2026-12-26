@@ -118,7 +118,7 @@ export function request(m,{system='',messages=[],images=[],maxTokens},key=''){
  throw aiError('request','不支持的接入类型')
 }
 // Ollama keeps only a small context unless asked (often 4k on an ordinary Mac) and silently drops the
-// start of a longer prompt. Estimate one token per character (Chinese is close to that), leave room
+// start of a longer prompt. Estimate one token per character (unsegmented text is close to that), leave room
 // for the answer and round up to 8k / 16k / 32k.
 export const OLLAMA_CONTEXTS=[8192,16384,32768]
 export function ollamaContext(system,messages){

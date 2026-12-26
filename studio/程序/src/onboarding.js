@@ -85,11 +85,11 @@ const Onboarding=(()=>{
   if(i===1){
    const have=s.people.filter(x=>!x.left)
    return '<label class="obField">同事的名字<textarea id="obNames" maxlength="3000" rows="4" placeholder="青松鼠 主案&#10;蓝雀、灰鲸、橙鹿"></textarea></label>'+
-   hint('一行一个，或者用逗号、顿号隔开，可以带岗位。从微信群成员列表里复制过来也行。')+'<p id="obNamesCount" class="hint" role="status">'+(have.length?'已经有 '+have.length+' 位：'+h(have.slice(0,6).map(x=>x.name).join('、'))+(have.length>6?'…':''):'')+'</p>'+
+   hint('一行一个，或者用逗号、顿号隔开，可以带岗位。从聊天群成员列表里复制过来也行。')+'<p id="obNamesCount" class="hint" role="status">'+(have.length?'已经有 '+have.length+' 位：'+h(have.slice(0,6).map(x=>x.name).join('、'))+(have.length>6?'…':''):'')+'</p>'+
    say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+(have.length?b('下一步','obNext','plain','arrow-right'):'')+b('添加','obMates','mainBtn','user-plus')+'</div>'
   }
   if(i===2){
-   if(step.id==='chat')return hint('把最近一两周和同事、客户的微信聊天复制出来，或者选一份往年的项目清单、员工名单。只有你自己放进来的才会被读到，工作台不会去读你手机或电脑上的聊天软件。')+
+   if(step.id==='chat')return hint('把最近一两周和同事、客户的聊天工具聊天复制出来，或者选一份往年的项目清单、员工名单。只有你自己放进来的才会被读到，工作台不会去读你手机或电脑上的聊天软件。')+
     // 所内服务版: an export tool may drop the chats into a folder every day (SPEC3 1); then it is read by itself.
     (c.ai!=='offline'?hint('如果有导出工具每天把聊天记录放进电脑上的一个文件夹，点「接上文件夹」，以后工作台每天自己去读新增的内容。'):'')+
     say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+b('放好了，下一步','obNext','plain','arrow-right')+(c.ai!=='offline'?b('接上文件夹','obWatch','plain','folder-open'):'')+b('放进聊天记录','obChat','mainBtn','clipboard-list')+'</div>'

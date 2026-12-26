@@ -13,7 +13,8 @@ Environment=STUDIO_OPERATOR_PORT=4781
 Environment=STUDIO_DAILY_CAP=50
 Environment=STUDIO_MINUTE_CAP=6
 Environment=STUDIO_CONCURRENCY=2
-LoadCredential=deepseek:/etc/studio-assist/deepseek.key
+EnvironmentFile=/etc/studio-assist/provider.env
+LoadCredential=provider:/etc/studio-assist/provider.key
 StateDirectory=studio-assist
 StateDirectoryMode=0700
 UMask=0077

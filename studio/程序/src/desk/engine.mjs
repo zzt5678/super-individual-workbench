@@ -181,7 +181,7 @@ export function engine({store,journal,brandInput,gateway,agent,provision,project
     check(validMode(job.value),'expired')
     if(job.value==='own')for(const task of inflight.values())if(task.row.model)task.ctrl.abort()
     journal.set('mode',job.value)
-    r.localResult=true;r.reply=({own:'已切换到我的 AI。不会调用内置模型。',builtin:'已选择内置助手。后续对话可发给 DeepSeek。',duo:'已选择分工协作。内置助手拆任务，你看过后再交接。'})[job.value]
+    r.localResult=true;r.reply=({own:'已切换到我的 AI。不会调用内置模型。',builtin:'已选择内置助手。后续对话可发给在线模型。',duo:'已选择分工协作。内置助手拆任务，你看过后再交接。'})[job.value]
     return
    }
    if(job){await perform(r,job,true,ctx);return}
@@ -193,7 +193,7 @@ export function engine({store,journal,brandInput,gateway,agent,provision,project
    if(query!==text)step('将建档请求与本机待办分开核对')
    const input={id,text:query,mode:m==='duo'?'collaborate':intent?'work':tab==='settings'?'settings':matchTab(text),style:profile.read().style,history:query===text?journal.history(thread,id):[],status:status(),trial:0}
    r.model=MODEL
-   step(single?'正在处理':m==='duo'?'内置助手拆分任务':'DeepSeek 正在回答')
+   step(single?'正在处理':m==='duo'?'内置助手拆分任务':'在线模型正在回答')
    let draft=''
    const out=await link.send(input,t=>{if(!signal.aborted){if(single)draft+=t;else r.reply+=t}},signal)
    signal.throwIfAborted()

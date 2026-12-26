@@ -1,9 +1,9 @@
 # 发行方部署与发卡
 
-工作台可以离线检查本机、准备工作区。只有需要由发行方支付 DeepSeek 调用费时才需要下面的服务。服务端与客户机使用不同的安装目录和凭据。
+工作台可以离线检查本机、准备工作区。只有需要由发行方支付在线模型调用费时才需要下面的服务。服务端与客户机使用不同的安装目录和凭据。
 
 ```text
-客户浏览器 → 本机工作台 → HTTPS /v1/assist → 发行方服务 → DeepSeek
+客户浏览器 → 本机工作台 → HTTPS /v1/assist → 发行方服务 → 在线模型
                    │                      │
            设备签名、操作预览        绑定、额度、固定任务、结果校验
                    ↓                      ↓
@@ -25,16 +25,17 @@
 
 ## 1. 服务端
 
-建议放在发行方管理的 Linux 主机上，与网站、通用模型接口和其他账户分开。使用单独的域名、专用的 DeepSeek 凭证、非特权用户和独立的 SQLite 账本。安装 Node.js 24，核实其路径和 `node:sqlite` 可用。只需部署以下代码，保持相对目录不变。
+建议放在发行方管理的 Linux 主机上，与网站、通用模型接口和其他账户分开。使用单独的域名、专用的在线模型凭证、非特权用户和独立的 SQLite 账本。安装 Node.js 24，核实其路径和 `node:sqlite` 可用。只需部署以下代码，保持相对目录不变。
 
 ```text
 /opt/studio-assist/
   operator/manage.mjs
+  operator/provider.mjs
   operator/relay.mjs
   studio/程序/src/managed-policy.mjs
 ```
 
-1. 由管理员建立无交互登录的 `studio-assist` 用户和同名组。代码由管理员维护，服务账户只读。主密钥交给密钥管理器或写入仅 root 可读的 `/etc/studio-assist/deepseek.key`。勿写进仓库、命令行参数、前端环境变量、客户的「内置 AI」或聊天。
+1. 由管理员建立无交互登录的 `studio-assist` 用户和同名组。代码由管理员维护，服务账户只读。主密钥交给密钥管理器或写入仅 root 可读的 `/etc/studio-assist/provider.key`。勿写进仓库、命令行参数、前端环境变量、客户的「内置 AI」或聊天。
 2. 核对 [systemd 示例](studio-assist.service) 中的 Node 路径、用户、端口和上限。示例使用 [LoadCredential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) 将密钥文件交给服务。服务只绑定 `127.0.0.1:4781`。账本位于 `/var/lib/studio-assist/cards.sqlite`。服务账户应独占该目录，备份时使用 SQLite 一致性快照并妥善加密。
 3. 安装单元前用 `systemd-analyze verify` 核对目标机器。服务启动后用 `systemctl status studio-assist` 和 `ss -lnt` 核对监听范围。直连外部必须经 HTTPS。参考 [Nginx 示例](nginx.conf.example) 只转发一个路径，替换域名和证书后先 `nginx -t`。现有隧道需在可信入口完成限流，避免把代理地址误当成所有客户的 IP。禁止记录请求体、授权头、卡密或上游原始响应。不要开启缓存、网关重试或通用 API 路由。
 4. 在发行方服务目录运行以下不计费检查。空签名预期返回 400，通用模型接口预期返回 404。再用一张专门的测试卡验收正式链路，确认一次调用后余额和日志正确，最后停卡。正式联调会使用模型账户余额。
@@ -44,7 +45,7 @@ curl -i -H 'Content-Type: application/json' -d '{}' https://assist.example.com/v
 curl -i -H 'Content-Type: application/json' -d '{}' https://assist.example.com/v1/chat/completions
 ```
 
-服务端使用 [DeepSeek Chat API](https://api-docs.deepseek.com/) 和 [JSON 输出](https://api-docs.deepseek.com/guides/json_mode)。默认固定模型 `deepseek-flash`，关闭思考、非流式、最多 320 个输出 token，30 秒超时，不跟随重定向。模型返回的额外字段和不认识的步骤会被拒绝。服务端只下发验证通过的枚举，客户端再次检查。部署前按账户可用情况确认模型标识。
+服务端使用运维人员配置的兼容接口。部署及排序任务要求模型支持 JSON 输出。服务端校验计划，拒绝未知步骤和多余字段。
 
 ## 2. 发卡和停卡
 
@@ -92,12 +93,16 @@ node operator/manage.mjs pack ../studio-client https://assist.example.com
 
 ## 5. 扩展工具与验收
 
-1.5 项目部署的接入、打包和验证见[项目接入说明](项目接入.md)。旧客户端继续使用 run，1.5 客户端仅对宣告 deploy 能力的服务启用新链路。服务端必须同步更新 relay.mjs 和 managed-policy.mjs。客户端本地版可独立使用，开发完成不代表线上服务已升级。
+1.5 项目部署的接入、打包和验证见[项目接入说明](项目接入.md)。旧客户端继续使用 run，1.5 客户端仅对宣告 deploy 能力的服务启用新链路。服务端必须同步更新 provider.mjs、relay.mjs 和 managed-policy.mjs。客户端本地版可独立使用，开发完成不代表线上服务已升级。
 
 项目部署使用同一张 setup 卡的 once 记录。deploy_steps 记录每轮请求摘要和选定动作，首轮在 jobs 计费，其余轮次仍分别计入每分钟和每日上限。同一设备对同一轮相同内容重新签名可以取回已完成结果。同一签名的直接重放被拒绝。用户中止或上游超时不会自动重扣或自动退款。停用、过期、不同任务、非连续轮次或超时后停止。原始安装日志、项目文件、用户路径、聊天记录均不发往服务。
 
 [工具目录](../studio/程序/src/managed-policy.mjs) 维护开源主页、人工核对的用途说明和操作 ID。链接供人查阅，模型收到的是目录里的说明。工作台不会抓取网页执行其中的命令。新增项目时，把固定检查和文件模板放进 [workspace.mjs](../studio/程序/src/workspace.mjs)，同步修改服务端允许的输入、前端预览、测试和分发清单。只在新目录写入，不允许模型提供路径、下载或脚本。参考 [OWASP 对外部内容的处理建议](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)。
 
-本机可运行 `node --test --test-concurrency=1 operator/tests/*.test.mjs`。使用临时目录和模拟模型，覆盖发卡、签名、重放、并发、额度、超时、撤销、客户端恢复和打包。线上域名、真实 DeepSeek 返回及账单、Windows 启动器需要分别验收。
+本机可运行 `node --test --test-concurrency=1 operator/tests/*.test.mjs`。使用临时目录和模拟模型，覆盖发卡、签名、重放、并发、额度、超时、撤销、客户端恢复和打包。线上域名、真实在线模型返回及账单、Windows 启动器需要分别验收。
 
 回退时关闭该独立路由和服务，保留账本，恢复之前的代码与配置。已有工作区和用户业务数据独立保留，客户可继续用本机功能。
+
+## 托管模型配置
+
+在服务主机创建仅运维人员可改的 /etc/studio-assist/provider.env。填写 STUDIO_CHAT_ENDPOINT（完整 HTTPS 对话接口地址）和 STUDIO_CHAT_MODEL（实际模型 ID）。模型须支持 Chat Completions、工具调用和流式返回。密钥由服务管理器通过 provider 凭据提供，勿提交到仓库。直接运行管理端时也可以设置 STUDIO_MODEL_KEY_FILE。客户端只使用 studio-chat 作为协议代号。

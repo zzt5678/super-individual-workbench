@@ -2,9 +2,9 @@
 
 const el = id => document.getElementById(id);
 const modes = {
-  app: "控制端麦克风 → Mac 应用。Mac 只需 BlackHole 2ch，目标应用的麦克风选它。开启 UU 的远端声音，控制端建议戴耳机。",
-  talk: "两台电脑使用各自的麦克风和耳机或扬声器。Mac 旁需要有麦克风；对讲时关闭 UU 的远端声音以免听到两次。",
-  duplex: "Mac 安装 BlackHole 2ch 和 16ch。目标应用输入选 2ch，输出选 16ch。关闭 UU 的远端声音，两路音频都由语音桥传送。"
+  app: "控制端麦克风 → Mac 应用。Mac 只需 BlackHole 2ch，目标应用的麦克风选它。开启 远程桌面 的远端声音，控制端建议戴耳机。",
+  talk: "两台电脑使用各自的麦克风和耳机或扬声器。Mac 旁需要有麦克风；对讲时关闭 远程桌面 的远端声音以免听到两次。",
+  duplex: "Mac 安装 BlackHole 2ch 和 16ch。目标应用输入选 2ch，输出选 16ch。关闭 远程桌面 的远端声音，两路音频都由语音桥传送。"
 };
 const remote = el("remote");
 let session = null;
@@ -33,7 +33,7 @@ function render() {
   const s = session;
   el("settings").disabled = !!s || probing;
   el("hostSettings").hidden = !host();
-  el("routeHelp").textContent = host() ? modes[mode()] : "在本机使用耳机和麦克风。先通过 UU 打开被控 Mac 上的语音桥，生成邀请，再粘贴到这里。";
+  el("routeHelp").textContent = host() ? modes[mode()] : "在本机使用耳机和麦克风。先通过 远程桌面 打开被控 Mac 上的语音桥，生成邀请，再粘贴到这里。";
   el("driverHelp").hidden = !host() || mode() === "talk";
   el("inputRow").hidden = host() && mode() !== "talk";
   el("outputRow").hidden = host() && mode() !== "talk";
@@ -49,8 +49,8 @@ function render() {
   el("outgoingBox").hidden = !el("outgoing").value || s?.stage === "live";
   el("outgoingLabel").textContent = host() ? "复制邀请码到控制端" : "复制应答码回被控 Mac";
   el("pairHelp").textContent = s?.stage === "live" ? "语音通道已建立。保持两端页面打开。" :
-    host() ? "生成邀请，用 UU 剪贴板复制到控制端。将控制端的应答码粘贴回来，点击接通。" :
-    "粘贴邀请码并生成应答，再用 UU 剪贴板把应答码传回 Mac。";
+    host() ? "生成邀请，用 远程桌面 剪贴板复制到控制端。将控制端的应答码粘贴回来，点击接通。" :
+    "粘贴邀请码并生成应答，再用 远程桌面 剪贴板把应答码传回 Mac。";
   el("end").hidden = !s;
   el("mute").hidden = !s?.track;
   el("mute").textContent = s?.track?.enabled ? "静音发送" : "恢复发送";

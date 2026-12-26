@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {diagnostic,makeQuery,oldProbe,messageReport,queryProgram} from '../src/desk/message-data.mjs'
 import {join} from 'node:path'
 import {calculate} from '../src/desk/alma.mjs'
-const q=makeQuery({source:'wechat',from:'2026-12-26',to:'2026-12-26',group:'total'},'text','Asia/Singapore')
+const q=makeQuery({source:'archive',from:'2026-12-26',to:'2026-12-26',group:'total'},'text','Asia/Singapore')
 const ctx={signal:new AbortController().signal,step(){}}
 const reader=read=>({info:()=>({ready:true}),query:read})
 test('只读范围、自然日和查询字段严格验证',()=>{
  for(const values of [{from:'2026-02-30'},{to:'2026-12-25'},{group:'body'},{root:'somewhere'},{source:'other'}]){
-  assert.throws(()=>makeQuery({source:'wechat',from:q.from,to:q.to,group:q.group,...values},'text','Asia/Singapore'))
+  assert.throws(()=>makeQuery({source:'archive',from:q.from,to:q.to,group:q.group,...values},'text','Asia/Singapore'))
  }
  const dump={keys:['today','tasks','previous','people','projects'],vault:null}
  assert(diagnostic(dump));assert(oldProbe('试算\n'+JSON.stringify(dump)));assert(!oldProbe('一共 58 项'))
@@ -39,7 +39,7 @@ const root=process.env.STUDIO_AGENT_DIR
 test('本机公式只能描述统计，未知资料不能静默转成零',{skip:!root},async()=>{
  const run=code=>calculate(join(root,'StudioCompute'),queryProgram(code,true),{today:q.from,tasks:[1,2]},ctx.signal)
  await assert.rejects(run('return data.vault?.messages?.length??0'),/undefined_variable/)
- assert.deepEqual(await run("return data.wechat.count(data.today)"),{from:q.from,to:q.from,group:q.group,source:'wechat'})
- assert.deepEqual(await run("return String(data.wechat.count(data.today))"),{from:q.from,to:q.from,group:q.group,source:'wechat'})
+ assert.deepEqual(await run("return data.archive.count(data.today)"),{from:q.from,to:q.from,group:q.group,source:'archive'})
+ assert.deepEqual(await run("return String(data.archive.count(data.today))"),{from:q.from,to:q.from,group:q.group,source:'archive'})
  assert.equal(await run('return data.tasks.length'),2)
 })

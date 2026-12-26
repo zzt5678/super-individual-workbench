@@ -4,7 +4,7 @@ set -eu
 umask 077
 case "$1" in 100.*) ;; *) exit 2;; esac
 test -n "$RUNTIME_DIRECTORY"
-test -s "$CREDENTIALS_DIRECTORY/deepseek"
+test -s "$CREDENTIALS_DIRECTORY/provider"
 /usr/bin/openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -x509 -sha256 -days 2 \
  -subj /CN=Studio-local-onboarding -addext "subjectAltName=IP:$1" \
  -keyout "$RUNTIME_DIRECTORY/tls-key" -out "$RUNTIME_DIRECTORY/tls-cert" 2>/dev/null

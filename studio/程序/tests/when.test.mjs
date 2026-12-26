@@ -102,7 +102,7 @@ test('一句话识别：称呼、别名、最长匹配、标题不带人名和�
 })
 test('同姓称呼有歧义时提示选人，项目名里的人名不算被提到',()=>{
  const t=structuredClone(s)
- t.people.push({id:'u9',name:'蓝狐',nick:'',role:'助理',groups:[],wx:'',added:d})
+ t.people.push({id:'u9',name:'蓝狐',nick:'',role:'助理',groups:[],accountRef:'',added:d})
  const r=O.infer(t,'小蓝明天交图',d)
  assert.equal(r.owner,'');assert.match(r.issue,/小蓝.*蓝雀.*蓝狐|小蓝.*蓝狐.*蓝雀/)
  t.projects.unshift({...t.projects[0],id:'pz',name:'橙鹿自宅',closed:''})

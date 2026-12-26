@@ -1,3 +1,4 @@
+import {complete} from './provider.mjs'
 // Operator host only. This is deliberately not a general model API.
 import {createHash,createPublicKey,randomBytes,verify} from 'node:crypto'
 import {createServer} from 'node:http'
@@ -46,22 +47,20 @@ export function revoke(db,id){
 export function promptFor(kind,facts){
  assert(validFacts(kind,facts),400,'input')
  if(kind==='deploy'||kind==='repair'){
-  return {model:'deepseek-flash',thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:64,temperature:0,stream:false,messages:kind==='deploy'?deployPrompt(facts):repairPrompt(facts)}
+  return {model:'studio-chat',thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:64,temperature:0,stream:false,messages:kind==='deploy'?deployPrompt(facts):repairPrompt(facts)}
  }
  const instruction=kind==='setup'
   ?'你是本机部署规划员。根据系统、用途和工具检测，用下面审核过的开源项目说明选择适合的配置。只返回 JSON 对象 {"actions":["folders",...],"tools":[...]}。actions 以 folders 开头，只能从给定操作中选择，不重复。tools 是建议补齐的缺失工具 ID，已检测到的不要列。禁止输出命令、链接、解释或其他字段。'
   :'你是设计所的排程助手。根据各类积压数量和紧急程度优先处理阻塞和等验收的事项。只输出 JSON 对象 {"order":[...]}，把所有非零分组的英文 ID 各列一次，按优先级排序，不含其他字段。'
  const context=kind==='setup'?{references:TOOLS,profiles:PROFILES,actions:ACTIONS,baseline:suggestions(facts)}:{groups:GROUPS}
- return {model:'deepseek-flash',thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:320,temperature:0,stream:false,messages:[
+ return {model:'studio-chat',thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:320,temperature:0,stream:false,messages:[
   {role:'system',content:instruction+'\n'+JSON.stringify(context)},
   {role:'user',content:JSON.stringify(facts)}
  ]}
 }
-export async function deepseek(secret,kind,facts,{fetcher=fetch,signal}={}){
+export async function requestAdvice(secret,kind,facts,{fetcher=fetch,signal}={}){
  if(!secret)throw Error('missing operator key')
- const response=await fetcher('https://api.deepseek.com/chat/completions',{method:'POST',redirect:'error',
-  headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(promptFor(kind,facts)),
-  signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)})
+ const response=await complete(fetcher,secret,promptFor(kind,facts),signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000))
  if(!response.ok){await response.body?.cancel();throw Error('provider')}
  const chunks=[];let len=0
  for await(const part of response.body){if((len+=part.length)>65536)throw Error('size');chunks.push(part)}

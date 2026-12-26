@@ -140,7 +140,7 @@ test('AIS-3 / PRO-1 / PRO-2 命令行：Codex 关掉执行命令和联网，图�
  assert.deepEqual(cliArgs('cli-codex',{dir:'/t',out:'/t/a.txt'}).slice(-2),['--','-'])
  const c=cliArgs('cli-claude',{model:'sonnet'})
  assert(c.includes('--safe-mode')&&c[c.indexOf('--tools')+1]==='')
- const env={PATH:'/bin',HOME:'/h',LANG:'zh_CN.UTF-8',LC_ALL:'C',CODEX_HOME:'/c',HTTPS_PROXY:'http://p:1',https_proxy:'http://p:1',TMPDIR:'/tmp',
+ const env={PATH:'/bin',HOME:'/h',LANG:'C.UTF-8',LC_ALL:'C',CODEX_HOME:'/c',HTTPS_PROXY:'http://p:1',https_proxy:'http://p:1',TMPDIR:'/tmp',
   STUDIO_KEY:'s',STUDIO_DATA:'/d',OPENAI_API_KEY:'k',ANTHROPIC_API_KEY:'k',GITHUB_TOKEN:'t',AWS_SECRET_ACCESS_KEY:'x',DB_PASSWORD:'p',RANDOM:'r',Path:'C:\\w',SystemRoot:'C:\\Windows',APPDATA:'C:\\a'}
  const kept=cliEnv(env)
  assert.deepEqual(Object.keys(kept).sort(),['APPDATA','CODEX_HOME','HOME','HTTPS_PROXY','LANG','LC_ALL','PATH','Path','SystemRoot','TMPDIR','https_proxy'].sort())
@@ -192,7 +192,7 @@ test('PRO-3 Ollama：按内容长短要上下文，8k / 16k / 32k',()=>{
   [0,10,8192],[3000,3000,8192],[3000,4000,16384],[2000,12000,16384],[4000,12000,32768],[50000,50000,32768]
  ]
  for(const [a,b,want] of rows)assert.equal(ollamaContext('x'.repeat(a),[{role:'user',content:'y'.repeat(b)}]),want,a+'+'+b)
- const r=request({kind:'ollama',baseUrl:'http://127.0.0.1:11434',model:'qwen'},{system:'规则',messages:[{role:'user',content:'z'.repeat(9000)}]})
+ const r=request({kind:'ollama',baseUrl:'http://127.0.0.1:11434',model:'local-model'},{system:'规则',messages:[{role:'user',content:'z'.repeat(9000)}]})
  assert.equal(r.body.options.num_ctx,16384)
  const o=request({kind:'openai',baseUrl:'https://api.example.com/v1',model:'m'},{messages:[{role:'user',content:'x'}]})
  assert(!('options' in o.body))

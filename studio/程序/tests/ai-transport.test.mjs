@@ -42,10 +42,10 @@ test('Anthropic：x-api-key、版本头、system 字段、图片块在文字前'
  assert.deepEqual(r.body.messages[2].content[1],{type:'text',text:'第二句'})
 })
 test('Ollama：images 字段；不能看图的模型明确降级并告知',async t=>{
- const f=await fake(t,(r,res)=>json(res,200,{model:'qwen',message:{content:'本机回答'},done:true}))
- const out=await send({kind:'ollama',baseUrl:f.base,model:'qwen',vision:true},input)
+ const f=await fake(t,(r,res)=>json(res,200,{model:'local-model',message:{content:'本机回答'},done:true}))
+ const out=await send({kind:'ollama',baseUrl:f.base,model:'local-model',vision:true},input)
  assert.equal(out.text,'本机回答');assert.deepEqual(f.seen[0].body.messages.at(-1).images,[PNG]);assert.equal(f.seen[0].url,'/api/chat')
- const plain=await send({kind:'ollama',baseUrl:f.base,model:'qwen'},input)
+ const plain=await send({kind:'ollama',baseUrl:f.base,model:'local-model'},input)
  assert.equal(plain.notice,'这个模型看不了图，这次只发了文字');assert.equal(plain.images,0)
  assert.equal(f.seen[1].body.messages.at(-1).images,undefined);assert.match(f.seen[1].body.messages[0].content,/不得声称看过图片/)
 })
@@ -93,19 +93,19 @@ test('失败分类：密钥、额度、模型不存在、太忙（重试一次�
  assert.equal(f.seen.filter(r=>r.url.startsWith('/key')).length,1)
 })
 test('地址规则：外网必须 https，局域网与本机可用 http，同意门槛只看是否出本机',()=>{
- const ok=['https://api.deepseek.com','http://127.0.0.1:11434','http://192.168.1.20:11434','http://localhost:8080/v1']
+ const ok=['https://model.example.invalid','http://127.0.0.1:11434','http://192.168.1.20:11434','http://localhost:8080/v1']
  for(const u of ok)assert.doesNotThrow(()=>endpoint(u,'/x'),u)
  for(const u of ['http://api.example.com','https://u:p@api.example.com','ftp://x','not a url','https://a.com/#x'])assert.throws(()=>endpoint(u,'/x'),/地址/,u)
- const rows=[[{kind:'openai',baseUrl:'https://api.deepseek.com'},'api.deepseek.com',true],[{kind:'ollama',baseUrl:'http://127.0.0.1:11434'},'127.0.0.1',false],[{kind:'openai',baseUrl:'http://192.168.1.2:1'},'192.168.1.2',true],[{kind:'cli-claude'},'anthropic.com',true],[{kind:'cli-codex'},'openai.com',true]]
+ const rows=[[{kind:'openai',baseUrl:'https://model.example.invalid'},'model.example.invalid',true],[{kind:'ollama',baseUrl:'http://127.0.0.1:11434'},'127.0.0.1',false],[{kind:'openai',baseUrl:'http://192.168.1.2:1'},'192.168.1.2',true],[{kind:'cli-claude'},'anthropic.com',true],[{kind:'cli-codex'},'openai.com',true]]
  for(const [m,host,need] of rows){assert.equal(hostOf(m),host);assert.equal(needsConsent(m),need)}
  const h=request({kind:'openai',baseUrl:'https://a.com',model:'m',headers:{'Bad Header':'x','X-Ok':'1','X-Evil':'a\r\nb'}},{messages:[]}).headers
  assert.equal(h['Bad Header'],undefined);assert.equal(h['X-Evil'],undefined);assert.equal(h['X-Ok'],'1')
 })
 test('获取模型列表：OpenAI、Ollama、Anthropic 三种格式',async t=>{
- const f=await fake(t,(r,res)=>r.url.startsWith('/api/tags')?json(res,200,{models:[{name:'qwen:7b'}]}):r.url.startsWith('/v1/models')?json(res,200,{data:[{id:'claude-haiku-5-5'}]}):json(res,200,{data:[{id:'a'},{id:'b'},{id:'a'}]}))
+ const f=await fake(t,(r,res)=>r.url.startsWith('/api/tags')?json(res,200,{models:[{name:'local-model:7b'}]}):r.url.startsWith('/v1/models')?json(res,200,{data:[{id:'claude-haiku-5-5'}]}):json(res,200,{data:[{id:'a'},{id:'b'},{id:'a'}]}))
  assert.deepEqual(await listModels({kind:'openai',baseUrl:f.base},{key:'k',path:'/models?sub_type=chat'}),['a','b'])
  assert.equal(f.seen[0].url,'/models?sub_type=chat');assert.equal(f.seen[0].headers.authorization,'Bearer k')
- assert.deepEqual(await listModels({kind:'ollama',baseUrl:f.base}),['qwen:7b'])
+ assert.deepEqual(await listModels({kind:'ollama',baseUrl:f.base}),['local-model:7b'])
  assert.deepEqual(await listModels({kind:'anthropic',baseUrl:f.base},{key:'sk'}),['claude-haiku-5-5'])
  assert.equal(f.seen[2].headers['x-api-key'],'sk')
 })

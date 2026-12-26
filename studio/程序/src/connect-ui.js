@@ -34,7 +34,7 @@ const ConnectUI=(()=>{
    ['Claude 桌面版','点屏幕顶部菜单栏的 Claude →「设置…」→「开发者」→「编辑配置」，把下面的内容合并进 claude_desktop_config.json（已有 mcpServers 时只加里面这一项），保存后完全退出 Claude 再打开。',desktop],
    ['Codex CLI','在终端里运行下面这一行，然后重新打开 Codex，输入 /mcp 能看到「studio-workbench」就连好了。',codex(q)]
   ]
-  return [...rows,['其他 AI 工具','只适用于装在这台电脑上、能导入接口说明（OpenAPI）的工具：导入下面这个地址，认证方式选 Bearer，填上面的接入码（取说明时也要带上）。云端的 ChatGPT、豆包这类连不到这台电脑，请用下面的「复制给 AI」。',url.replace(/\/mcp$/,'/api/v1/openapi.json')]]
+  return [...rows,['其他 AI 工具','只适用于装在这台电脑上、能导入接口说明（OpenAPI）的工具：导入下面这个地址，认证方式选 Bearer，填上面的接入码（取说明时也要带上）。云端的 ChatGPT这类连不到这台电脑，请用下面的「复制给 AI」。',url.replace(/\/mcp$/,'/api/v1/openapi.json')]]
  }
  const copyBtn=(text,label='复制')=>'<button type="button" class="plain" data-gw="copy" data-text="'+esc(text)+'">'+esc(label)+'</button>'
  function freshBlock(){
@@ -81,7 +81,7 @@ const ConnectUI=(()=>{
    '<div class="tools"><button type="button" class="mainBtn" data-gw="skills">装到我的 AI 里</button></div></div>'
  }
  function packBlock(){
-  return '<div class="setSection"><h3>不用设置也能用</h3><p>把今天的情况整理成一段文字，贴给任何聊天 AI（豆包、Kimi、ChatGPT 都行）。标为不外发的资料不会带上。</p>'+
+  return '<div class="setSection"><h3>不用设置也能用</h3><p>把今天的情况整理成一段文字，贴给任何聊天 AI（其他模型、ChatGPT 都行）。标为不外发的资料不会带上。</p>'+
    '<div class="setRow"><div><b>今天的背景</b><small>所里的规矩、今天要处理的事和相关做法</small></div><button type="button" class="plain" data-gw="pack">复制给 AI</button></div>'+
    '<div class="setRow"><div><b>整库经验包</b><small>每条做法一份说明，可以装进支持「技能」的 AI 助手</small></div><button type="button" class="plain" data-gw="export">下载经验包</button></div></div>'
  }

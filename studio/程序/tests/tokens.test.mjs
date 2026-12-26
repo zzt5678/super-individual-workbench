@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {studioFieldCSS,tokenContrast,accentShades,accentReadable} from '../src/form-core.mjs'
-import {replyPageCSS,ticketInWeChat,ticketBudget} from '../src/employee.mjs'
+import {replyPageCSS,ticketInWebView,ticketBudget} from '../src/employee.mjs'
 
 const dir=new URL('../src/',import.meta.url)
 const cssFiles=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.css')).map(f=>[f,readFileSync(new URL(f,dir),'utf8')]))
@@ -111,16 +111,16 @@ test('电话端：输入框 16px、触控目标 44px、底部弹层带关闭状�
  assert.match(kit,/^\.dlgActions\{display:flex/m)
 })
 
-test('员工页：识别微信内置浏览器',()=>{
+test('员工页：识别应用内浏览器',()=>{
  const cases=[
-  ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.47(0x18002f2c) NetType/WIFI Language/zh_CN',true],
-  ['Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/116 Mobile Safari/537.36 XWEB/1160065 MMWEBSDK/20231202 MicroMessenger/8.0.47.2560(0x28002F30)',true],
-  ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36 wxwork/4.1.20',true],
+  ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 WebView/8.0.47(0x18002f2c) NetType/WIFI Language/zh',true],
+  ['Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/116 Mobile Safari/537.36 WebView/8.0.47.2560(0x28002F30)',true],
+  ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36 EmbeddedBrowser/4.1.20',true],
   ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',false],
   ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',false],
   ['',false],[undefined,false]
  ]
- for(const [ua,want]of cases)assert.equal(ticketInWeChat(ua),want,String(ua).slice(-30))
+ for(const [ua,want]of cases)assert.equal(ticketInWebView(ua),want,String(ua).slice(-30))
 })
 
 test('员工页：多个附件逐个处理，照片逐张压缩，单个与总量上限明确',()=>{

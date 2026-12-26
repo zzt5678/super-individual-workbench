@@ -149,7 +149,7 @@ int main(int argc,const char *argv[]){
             [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
             NSOpenPanel *panel=[NSOpenPanel openPanel];
             panel.title=@"选择已授权的只读资料目录";
-            panel.message=@"选择含 snapshot-manifest.json 的静态快照。不会访问微信应用或账号。";
+            panel.message=@"选择含 snapshot-manifest.json 的静态快照。不会访问聊天工具应用或账号。";
             panel.canChooseDirectories=YES;panel.canChooseFiles=NO;panel.allowsMultipleSelection=NO;
             panel.canCreateDirectories=NO;
             [app activateIgnoringOtherApps:YES];

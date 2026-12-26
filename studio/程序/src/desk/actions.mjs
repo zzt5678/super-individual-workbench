@@ -12,7 +12,7 @@ export function parseLocal(raw,context={}){
  const text=raw.trim().replace(/[。！!]+$/,'')
  const user=text.replace(/^(?:请你|请|帮忙|麻烦你|麻烦|给我|帮我|替我|你先|我想|先|现在|\s)+/,'')
  if(/^(?:(?:把|切换到|切到|改成|还是|只用|以后|使用|用|只使用|切换成)\s*)*(?:我自己的|自己订阅的|个人|我的|自己买的)\s*(?:ai|模型)(?:来处理|接管|服务)?$|^(?:不要|关闭|停用|不用|停止|别)(?:再)?(?:调用|使用)?内置(?:ai|助手|模型|服务)$/i.test(user))return {name:'mode',value:'own'}
- if(/^(?:切换到|切到|换成|改用|启用|打开|用|选择)(?:内置助手|内置模型|内置\s*AI|DeepSeek)$/i.test(user))return {name:'mode',value:'builtin'}
+ if(/^(?:切换到|切到|换成|改用|启用|打开|用|选择)(?:内置助手|内置模型|内置\s*AI|在线模型)$/i.test(user))return {name:'mode',value:'builtin'}
  if(/^(?:切换到|切到|换成|改用|启用|打开|用|选择|两个AI)?(?:分工协作|一起协作|协作模式|一起干活|分工合作)$/.test(user))return {name:'mode',value:'duo'}
  if(/(?:怎么|如何|帮我|把|请)?(?:我自己的|我的|我订阅的|自备的|自己的)?\s*AI.*接进来|连接我的\s*AI|接入自己的\s*AI/i.test(user))return {name:'panel',panel:'connect'}
  if(/^(?:打开|查看|找|看看)(备份|手机访问|连接|高级|AI|助手|聊天导入|日志|本机工具)(?:设置)?$/i.test(user)){
@@ -28,13 +28,13 @@ export function parseLocal(raw,context={}){
  if(/^(?:看看|查看|打开|看下|查下|列出|查询|统计|看一下)?(?:我的|我们)?(?:公司|店里|工作台|团队)?(?:的|已|都|积累了|沉淀了|沉淀的|有哪些|有多少)*(?:公司资产|资产|资料库|经验库|交付记录|可用的经验|资料和经验)(?:有哪些|有多少|有什么|呢|清单|概览|情况)?[?？]?$/.test(user))return {name:'assets'}
  if(/^(?:看看|查看|列出|统计|看一下)?(?:今天|今日)(?:已|都|一共|已经)?(?:办完|做完|完成)(?:了|的)?(?:哪些工作|几件事|哪些事|什么|多少件|哪些|的事|的工作|工作|事项|任务)?[?？]?$/.test(user))return {name:'finished'}
  if(/^(?:今天|今日|我)?(?:还有|还要|有|该|要)?(?:哪些事(要[办做]|要处理)?|要办什么|做什么|要做什么|的待办|的任务|待办(?:清单)?|待办事项|要跟进什么|工作简报|简报|要处理什么|看看今天|有哪些待办|先做什么|有哪些未完成的事)[?？]?$/.test(user)||/^(?:列出|查看|看下|看看|查一下|查查)(?:今天|我的|今日)?(?:的)?(?:任务|安排|待办|待办清单|工作事项|事情)$/.test(user))return {name:'today'}
- if(/^(?:今天|现在|有哪些|看看|查一下)?(?:我)?(?:该催谁|谁该催|谁没交|谁还没交|谁还没回复|还有谁没交|催办清单|给我催办草稿|催办草稿|哪些人没交|谁的任务逾期了|哪些任务逾期了|哪些任务已经逾期|谁需要跟进)[?？]?$/.test(user)||/^(?:给|帮)?(?:已)?逾期[^。]{0,35}(?:写|拟)[^。]{0,20}(?:草稿|催办微信|微信草稿)/.test(user))return {name:'follow'}
+ if(/^(?:今天|现在|有哪些|看看|查一下)?(?:我)?(?:该催谁|谁该催|谁没交|谁还没交|谁还没回复|还有谁没交|催办清单|给我催办草稿|催办草稿|哪些人没交|谁的任务逾期了|哪些任务逾期了|哪些任务已经逾期|谁需要跟进)[?？]?$/.test(user)||/^(?:给|帮)?(?:已)?逾期[^。]{0,35}(?:写|拟)[^。]{0,20}(?:草稿|催办聊天工具|聊天工具草稿)/.test(user))return {name:'follow'}
  if(/^(?:查看|看看|列出|打开|显示|有|我们有|我有)?(?:所有|目前|现在|正在进行的|当前|哪些)?(?:业务|项目列表|项目|订单|工单|我的项目)[?？]?$/.test(user))return {name:'projects'}
  if(/^(?:检查|看下|查看|检测|自检|诊断|查一下|检查下|检查一下)?(?:一下|本机|这台|我的|电脑|开发|电脑的|运行|Mac|的)*(?:电脑环境|开发环境|环境|电脑|本机运行环境|Mac 环境|环境和工具)[?？]?$/i.test(user))return {name:'environment'}
  if(/^(?:查|查看|检查|看看|已安装的|列出|有哪些|我们有|我有)?(?:本机|内置|可用|已经安装的|已启用的)?(?:工具状态|工具|功能列表|本机能力|内置工具)[?？]?$/.test(user))return {name:'tools'}
  const github=gitTask(user,context.previousText)
  if(github)return github
- if(/微信|yichen-wechat-local-vault/i.test(text)&&!/(文案|发给|拟|起草|写|公众号|营销|聊天回复)/.test(text)){
+ if(/聊天工具|message-archive-reader/i.test(text)&&!/(文案|发给|拟|起草|写|公共账号|营销|聊天回复)/.test(text)){
   return {name:!noWrite(text)&&/复验|重新检查|再验一次|运行样例|重新验证|自检/.test(user)?'recheck':'vault'}
  }
  if(/^(?:把|检查|安装|打开|启用|部署|验证|启动|测试|试试|停用|关闭|暂停|停止|一下|本机|的|我想用|再|并| )*(图纸检索|图纸搜索|任务清单检查|表格检查|任务表检查|清单检查|CSV 检查)(?:工具|功能|服务|组件|开起来|关掉)?$/i.test(user)){
@@ -98,12 +98,12 @@ export function createActions({store,profile,agent,provision,project,home,link,s
    return local(r.keys.length?(name==='undo'?'已撤销。':'已设置。')+'\n'+describe(details):'已经是这个设置了。',{undo:r.undo||'',changed:details})
   }
   if(name==='panel')return local(job.panel==='provision'?'可以在这里查看支持的项目类型和安装条件。':job.panel==='connect'?'可以用工作台接口接单，也能复制任务、粘贴答复。':'已找到对应的手动设置。',{open:job.panel||'manual'})
-  if(name==='tools')return local(agent.use().summary().map(a=>a.name+' · '+stateWords[a.status]).join('\n')+'\n微信资料只读查询 · '+(project?.info().ready?'样例通过':'未接入'),{open:'agent'})
+  if(name==='tools')return local(agent.use().summary().map(a=>a.name+' · '+stateWords[a.status]).join('\n')+'\n聊天工具资料只读查询 · '+(project?.info().ready?'样例通过':'未接入'),{open:'agent'})
   if(name==='environment'){
    const {facts}=checkTools({home,profile:'data'})
    const labels={node:'工作台运行时',git:'Git',python:'系统 Python',code:'VS Code',rg:'文本检索工具',jq:'JSON 工具'}
    const rows=Object.entries(facts.tools)
-   return local(['这台 Mac · '+facts.arch,'可用 · '+rows.filter(i=>i[1]).map(i=>labels[i[0]]).join('、'),rows.some(i=>!i[1])?'未检测到 · '+rows.filter(i=>!i[1]).map(i=>labels[i[0]]).join('、'):'',project?.info().ready?'微信查询已有独立运行环境。':''].filter(Boolean).join('\n'))
+   return local(['这台 Mac · '+facts.arch,'可用 · '+rows.filter(i=>i[1]).map(i=>labels[i[0]]).join('、'),rows.some(i=>!i[1])?'未检测到 · '+rows.filter(i=>!i[1]).map(i=>labels[i[0]]).join('、'):'',project?.info().ready?'聊天查询已有独立运行环境。':''].filter(Boolean).join('\n'))
   }
   if(name==='vault'||name==='recheck'){
    if(!project)return local('这里没有已验证的资料库组件。可在本机助手中查看可用工具。',{open:'agent'})
@@ -115,7 +115,7 @@ export function createActions({store,profile,agent,provision,project,home,link,s
     finally{signal.removeEventListener('abort',abort)}
    }
    const ok=project.info().ready
-   return local((ok?'本机只读组件已通过虚构样例验证。':'只读组件尚未通过验收。')+'当前只能查询你主动选择的兼容快照，不能直接读取微信里的聊天。对话助手没有读取你的聊天记录。',{open:'vault'})
+   return local((ok?'本机只读组件已通过虚构样例验证。':'只读组件尚未通过验收。')+'当前只能查询你主动选择的兼容快照，不能直接读取聊天工具里的聊天。对话助手没有读取你的聊天记录。',{open:'vault'})
   }
   if(['tasks','drawings','look','pause'].includes(name)){
    const a=agent.use(),kind=name==='look'?'drawings':name==='pause'?job.id:name

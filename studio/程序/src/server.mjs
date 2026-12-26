@@ -35,7 +35,7 @@ import {registerManaged} from './managed.mjs'
 import {registerProvision} from './provision.mjs'
 import {registerAgent} from './agent-api.mjs'
 import {registerDesk,connectDesk} from './desk/entry.mjs'
-import {registerDayProject} from './projects/yichen/project.mjs'
+import {registerDayProject} from './projects/archive/project.mjs'
 export const VERSION='1.6'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const maxBlob=UPLOAD.maxBytes
@@ -64,7 +64,7 @@ export function buildId(dir=root){
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function plainPage(title,body,script=''){
- return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#faf9f6;color:#222;margin:0}main{max-width:420px;margin:12vh auto;padding:0 24px}h1{font-size:22px;font-weight:600}label{display:block;margin:18px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:1px solid #bbb;border-radius:8px}button{margin-top:20px;width:100%;padding:12px;font-size:17px;border:0;border-radius:8px;background:#2f3b33;color:#fff}#msg{min-height:1.6em;color:#8a3b12}</style></head><body><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(script?'<script>'+script+'</script>':'')+'</body></html>'
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#faf9f6;color:#222;margin:0}main{max-width:420px;margin:12vh auto;padding:0 24px}h1{font-size:22px;font-weight:600}label{display:block;margin:18px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:1px solid #bbb;border-radius:8px}button{margin-top:20px;width:100%;padding:12px;font-size:17px;border:0;border-radius:8px;background:#2f3b33;color:#fff}#msg{min-height:1.6em;color:#8a3b12}</style></head><body><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(script?'<script>'+script+'</script>':'')+'</body></html>'
 }
 const pairScript="document.getElementById('f').onsubmit=async e=>{e.preventDefault();const v=new FormData(e.target),m=document.getElementById('msg');m.textContent='正在连接…';try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v.get('code'),name:v.get('name')})}),j=await r.json();if(r.ok){m.textContent='连好了，正在打开工作台…';location.replace('/')}else m.textContent=j.error}catch{m.textContent='连不上电脑，请确认手机和电脑连的是同一个网络'}}"
 const pairBody='<p>在电脑上打开工作台的设置，到「手机访问」点「生成数字」，把显示的 8 位数字填在下面。连好以后这台手机就不用再填了。</p><form id="f"><label for="c">配对码</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required><label for="n">这台手机叫什么（可不填）</label><input id="n" name="name" maxlength="40" placeholder="比如：老板的手机"><button>连接</button><p id="msg" role="status"></p></form>'
@@ -395,7 +395,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
       const token=navOk&&access.redeemEnter(url.searchParams.get('code'))
       if(!token)return html(403,plainPage('这个打开链接已经用过了','<p>为了安全，每次打开用的链接只能用一次。请双击「打开设计所工作台」重新进入。</p>'))
       res.setHeader('Set-Cookie',cookie(sessionCookie,token,{maxAge:SESSION_DAYS*86400}))
-      res.writeHead(303,{Location:desk?(desk.profile.read().home==='对话'?'/?assistant=open':'/'):dayProject?'/projects/wechat':'/'});return res.end()
+      res.writeHead(303,{Location:desk?(desk.profile.read().home==='对话'?'/?assistant=open':'/'):dayProject?'/projects/archive':'/'});return res.end()
      }
     }
     if(path==='/pair'&&localSeat){
@@ -418,9 +418,9 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
      res.setHeader('Content-Security-Policy',windows?pageCSP(scriptHashes(body)):data.csp)
      return html(200,body)
     }
-    if(dayProject&&method==='GET'&&path==='/projects/wechat'){
+    if(dayProject&&method==='GET'&&path==='/projects/archive'){
      if(via!=='loop'||!navOk||identify(req,via)?.kind!=='session')return send(403,{error:'请从本机桌面工作台进入'})
-     const original=readFileSync(join(root,'src/projects/yichen/landing.html'),'utf8')
+     const original=readFileSync(join(root,'src/projects/archive/landing.html'),'utf8')
      const body=windows?attachWindow(original):original
      res.setHeader('Content-Security-Policy',pageCSP(scriptHashes(body)))
      return html(200,body)

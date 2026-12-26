@@ -10,7 +10,7 @@ $Data = if ($env:STUDIO_DATA) { $env:STUDIO_DATA } else { Join-Path $env:APPDATA
 $Version = 'v24.24.0'
 # SHA-256 from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt (checked 2026-12-20).
 $Sha = @{ 'win-x64' = '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'; 'win-arm64' = 'e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f' }
-$Mirrors = @('https://nodejs.org/dist', 'https://cdn.npmmirror.com/binaries/node', 'https://mirrors.cloud.tencent.com/nodejs-release')
+$Mirrors = @('https://nodejs.org/dist')
 
 function Test-Node([string]$Path) {
   if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }

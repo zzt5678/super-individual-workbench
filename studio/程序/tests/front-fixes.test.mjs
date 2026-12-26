@@ -20,7 +20,7 @@ function inbox(state,extra={}){
 }
 const person=(s,name)=>s.people.find(p=>p.name===name).id
 
-test('CVA-1 总入口：微信电脑版短聊天和 [时间] 名字: 内容 认成聊天；一条消息和普通多行交代仍是交代工作',()=>{
+test('CVA-1 总入口：桌面聊天工具短聊天和 [时间] 名字: 内容 认成聊天；一条消息和普通多行交代仍是交代工作',()=>{
  const ui=inbox(demoData(d))
  for(const [text,kind] of [
   ['蓝雀 10:01\n吊顶下周三前改好\n灰鲸 10:03\n客户说餐桌要换成圆的','chat'],

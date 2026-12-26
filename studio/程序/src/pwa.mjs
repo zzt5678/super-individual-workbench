@@ -30,7 +30,7 @@ export const hexRGB=hex=>/^#[0-9a-f]{6}$/i.test(hex||'')?[1,3,5].map(i=>parseInt
 // name: the firm name when the owner set one (served pages only; the offline page stays generic).
 export function manifest({name='',publicDemo=false,icons=null,start='/'}={}){
  const title=name?name+' · 工作台':publicDemo?'设计所工作台 · 互动演示':'设计所工作台'
- return {name:title,short_name:name?name.slice(0,12):'工作台',display:'standalone',start_url:start,scope:'/',background_color:'#fbfaf7',theme_color:'#fbfaf7',lang:'zh-CN',
+ return {name:title,short_name:name?name.slice(0,12):'工作台',display:'standalone',start_url:start,scope:'/',background_color:'#fbfaf7',theme_color:'#fbfaf7',lang:'zh',
   icons:icons||[{src:'/icon-180.png',sizes:'180x180',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'}]}
 }
 // Every inline <script>…</script> body of a page (scripts with a src attribute are skipped).

@@ -45,13 +45,13 @@ export function provisioner({store,watch,chat,ai,managed,home=homedir(),options=
  }
  async function check(v,day=today(),context={}){
   ensureFree();discard()
-  if(!exact(v,['source','value'])||!['wechat','catalog','local','github','saved'].includes(v.source)||typeof v.value!=='string'||v.value.length>1000)throw fail(400,'请先选择本机任务或项目')
+  if(!exact(v,['source','value'])||!['archive','catalog','local','github','saved'].includes(v.source)||typeof v.value!=='string'||v.value.length>1000)throw fail(400,'请先选择本机任务或项目')
   busy=true;controller=new AbortController()
   try{
    if(v.source==='saved')v=library.get(v.value)
-   if(v.source==='wechat'){
+   if(v.source==='archive'){
     const preview=chats.check(v.value,day),{fingerprint,...data}=preview
-    return remember({preview},{kind:'wechat',name:'微信导出文件夹',...data})
+    return remember({preview},{kind:'archive',name:'聊天导出文件夹',...data})
    }
    const signal=context.signal?AbortSignal.any([controller.signal,context.signal]):controller.signal
    const reuse=(name,commit)=>{
@@ -103,7 +103,7 @@ export function provisioner({store,watch,chat,ai,managed,home=homedir(),options=
     if(round)log('按检查结果改用其他可行方案')
     if(p.existing&&p.existing.route!==choice)throw fail(409,'已安装的版本使用另一种启动方式，保留了原数据目录')
    }else{
-    log((mode==='hosted'?'DeepSeek':p.model.name)+(round?' 正在选择修复动作':' 正在选择部署动作'))
+    log((mode==='hosted'?'在线模型':p.model.name)+(round?' 正在选择修复动作':' 正在选择部署动作'))
     choice=mode==='hosted'?await managed.decide(id,facts):await ai.deploy(facts,p.model.stamp,day,signal)
    }
    signal.throwIfAborted()

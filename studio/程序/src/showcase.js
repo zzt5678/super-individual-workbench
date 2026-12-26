@@ -22,7 +22,7 @@ function showcaseTour(){
    actions:[{label:'试一句',run:()=>captureOne('','','','灰鲸明天把光影庭院的餐厅图给我')}]},
   {before:toHome,find:()=>find('.focusList .ownerItem.olive','.focusList .ownerItem'),title:'交回与验收',text:'员工交回来的东西排在最上面。看一眼，点「验收通过」就记进项目和他的记录；点错了可以撤回。'},
   {before:toHome,find:()=>find('.focusList .ownerItem.olive [data-act^="oReturn:"]','.focusList .ownerItem.olive','.focusList .ownerItem'),title:'退回，就是在攒经验',text:'不满意就退回，写一句哪里要改。改好验收后，「上次为什么改」会自动记成一条经验，下次派类似的活会提醒。'},
-  {when:chat,before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把微信里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',
+  {when:chat,before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把聊天工具里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',
    actions:[{label:'试一段示例聊天',run:()=>ChatImport.open(showcaseChat)}]},
   {when:()=>!!find('.inboxCard'),before:toHome,find:()=>find('.inboxCard'),title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议都排在这里。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
   {when:()=>!find('.inboxCard'),before:toHome,title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议，会在首页顶上出现一张「有几条待你确认」的卡片。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},

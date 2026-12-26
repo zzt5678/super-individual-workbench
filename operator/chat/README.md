@@ -51,8 +51,8 @@ node operator/agent/build-mac.mjs "$OUT/老板工作台.app" "$NODE_DIST" --chat
 
 --chat-linked 仅供已经装好 1.6.1 的专用测试机复用固定运行时。Launcher 在启动前复核文件长度和散列。客户包不得写入模型密钥或服务端私钥。服务端凭据由独立进程读取，客户端只有公开连接信息。长期接口按证书有效期维护，agentVersion 为 1。客户端在本机保留设备私钥。旧验收通道按原期限结束。两类通道均不提供多租户访问。
 
-构建 180.5 需要 Go 1.26 或更新版本和 macOS 命令行开发工具。STUDIO_GO 可指定 Go 二进制路径。Alma 依赖已固定在 operator/agent/alma/upstream，Go 构建不联网。
+构建 180.6 需要 Go 1.26 或更新版本和 macOS 命令行开发工具。STUDIO_GO 可指定 Go 二进制路径。Alma 依赖已固定在 operator/agent/alma/upstream，Go 构建不联网。
 
 ## 技术参考
 
-借鉴 [Alma 的工具选择](https://alma.now/docs/features/tools)、[设置更新](https://github.com/yetone/alma/blob/dfb77dd524bfcd25822ca55ab3db1e7a46baddca/server-go/internal/settings/mutate.go)和[重复请求处理](https://github.com/yetone/alma/blob/dfb77dd524bfcd25822ca55ab3db1e7a46baddca/server-go/internal/idempotent/idempotent.go)，以及 [DeepSeek Harness 的执行循环](https://github.com/deepseek-ai/deepseek-harness/blob/22f5e5ba5fe4990824a6d5101e75d752763d9ac0/packages/core/agent-loop/src/agent.ts)与[执行前检查点](https://github.com/deepseek-ai/deepseek-harness/blob/22f5e5ba5fe4990824a6d5101e75d752763d9ac0/packages/session/session-checkpoint-policy/README.md)。按工作台原有模块实现，没有引入两套应用或新常驻服务。
+借鉴 [Alma 的工具选择](https://alma.now/docs/features/tools)、[设置更新](https://github.com/yetone/alma/blob/dfb77dd524bfcd25822ca55ab3db1e7a46baddca/server-go/internal/settings/mutate.go)和[重复请求处理](https://github.com/yetone/alma/blob/dfb77dd524bfcd25822ca55ab3db1e7a46baddca/server-go/internal/idempotent/idempotent.go)。保留工具回执和执行前检查点，按工作台原有模块实现，没有引入两套应用或新常驻服务。

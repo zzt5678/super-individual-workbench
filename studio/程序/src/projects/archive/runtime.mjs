@@ -59,6 +59,7 @@ export async function download(name,signal){
  return Buffer.concat(parts)
 }
 export async function stage(files,dir,signal){
+ if(!project.configured)invalid()
  const mods=directory(dir,'modules')
  for(const [name,expected] of Object.entries(project.files)){
   if(signal.aborted)abort()
@@ -84,6 +85,7 @@ export async function prepare(dir,route,native,signal,tar=archive){
  return python
 }
 function checkModules(dir){
+ if(!project.configured)invalid()
  const base=join(dir,'modules')
  const found=readdirSync(base)
  if(found.length!==Object.keys(project.files).length||found.some(n=>!Object.hasOwn(project.files,n)))invalid()
@@ -127,7 +129,7 @@ export function save(folder,name,data){
  renameSync(pending,join(folder,name))
 }
 export function workspace(folder){
- const root=directory(directory(realpathSync.native(folder),'agent-state'),'yichen')
+ const root=directory(directory(realpathSync.native(folder),'agent-state'),'archive')
  const runDir=id=>join(root,id)
  const fresh=()=>{
   const id=randomBytes(12).toString('hex')
