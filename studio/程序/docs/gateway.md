@@ -2,7 +2,9 @@
 
 老板自己订阅的 AI（界面叫「我的 AI」：Claude Code、Claude 桌面版、Codex CLI，或任何支持 MCP / 函数调用的工具）可以经这里来查所里的事、用所里的技能干专业活、领「待处理」里的活。外部 AI **只能看、只能提议**：写工具 `propose` 走 `inbox-add`，东西进「待确认」，老板点确认后才执行对应命令（SPEC 3.1、3.4）；`finish_job` 交回的整理结果同样进待确认，验收意见和简报只是「AI 起草」的衍生内容（`ai-note`），不改业务数据。
 
-没有内置 AI（作者提供的模型）时工作台照样完整运转：日常的整理、简报、验收意见由「我的 AI」经第 10 节的「待处理」来做，或者老板复制粘贴（SPEC2 3.1、3.2）。
+**例外是「可以直接办事」这一级**：它和内置助手用同一套工具，直接写入并留下可撤回的回执，见 [brain.md](brain.md) 第 10 节。下文说的只能看、只能提议，指的是其余几级。
+
+没有开通内置助手时工作台照样完整运转：日常的整理、简报、验收意见由「我的 AI」经第 10 节的「待处理」来做，两样都没有就只按规则。
 
 ## 1. 文件
 
@@ -178,7 +180,7 @@ node src/mcp-stdio.mjs [--url http://127.0.0.1:4179/mcp] [--token-file 文件]
 
 - 令牌：环境变量 `STUDIO_TOKEN`，或 `--token-file` / `STUDIO_TOKEN_FILE` 指向的文件第一行。地址：`--url` 或 `STUDIO_URL`，默认 `http://127.0.0.1:4179/mcp`；只接受本机 http 或 https 地址。
 - 它不打开数据库，只做转发：现行版请求按 `_meta` 补 `MCP-Protocol-Version`、`Mcp-Method`、`Mcp-Name`；旧版在 `initialize` 后把协商出的版本放进头部。通知不转发（服务端本来就是 202）。
-- 工作台没启动（连不上）：每个请求回 `-32000`，说明以「连不上 <地址>：设计所工作台没有启动，或者不在这个地址。」开头，接着让老板先双击「打开设计所工作台」再重试，换了端口时把 `STUDIO_URL` 环境变量（或 `--url`）改成「设置 → 连接我的 AI」里给的地址；同时写一行到 stderr（连续连不上只写一次）。令牌不对：`-32001`「工作台不认这个令牌…」。没有令牌：`-32001`「没有令牌：请在工作台「设置 → 连接我的 AI」里新建连接…」。stdout 只输出 JSON-RPC。
+- 工作台没启动（连不上）：每个请求回 `-32000`，说明以「连不上 <地址>：老板工作台没有启动，或者不在这个地址。」开头，接着让老板先双击「打开老板工作台」再重试，换了端口时把 `STUDIO_URL` 环境变量（或 `--url`）改成「设置 → 接入我自己的 AI」里给的地址；同时写一行到 stderr（连续连不上只写一次）。令牌不对：`-32001`「工作台不认这个令牌…」。没有令牌：`-32001`「没有令牌：请在工作台「设置 → 接入我自己的 AI」里新建连接…」。stdout 只输出 JSON-RPC。
 - 取消与退出：收到 `notifications/cancelled` 时中止对应的请求，不再输出它的结果；stdin 结束后，在途请求最多再等 2 秒，之后中止并退出。
 - 批量请求：按 2025-03-26（以及不带版本头的旧请求、2024-11-05）接收 JSON-RPC 批量，逐条处理后回一个数组，全是通知时 HTTP 回 202；2025-06-18 及以后的版本照旧回 400 -32600。批量里不能有 initialize。
 - 分页：tools/list、prompts/list、resources/templates/list 都只有一页，带 cursor 一律回 -32602；resources/list 只认本服务给出的 nextCursor，别的回 -32602。
@@ -197,9 +199,9 @@ node src/mcp-stdio.mjs [--url http://127.0.0.1:4179/mcp] [--token-file 文件]
 
 ## 7. 访问令牌与审计
 
-- 按助手创建：名称（30 字内、不重名）、范围（`read` 只能看 / `propose` 可以提建议 / `process` 可以替我整理）、两个开关（`vision` 可看图、`files` 可取文件，默认都关）、可选限定项目、空间（创建时界面所在的空间）。最多 20 个。建 `process` 连接时界面要明确告知：这个 AI 会读到导入的聊天原文。
+- 按助手创建：名称（30 字内、不重名）、范围（`read` 只能看 / `propose` 可以提建议 / `process` 可以替我整理 / `direct` 可以直接办事，不能限定项目）、两个开关（`vision` 可看图、`files` 可取文件，默认都关）、可选限定项目、空间（创建时界面所在的空间）。最多 20 个。建 `process` 连接时界面要明确告知：这个 AI 会读到导入的聊天原文。
 - 原文 `swt_` + 32 字节随机数，只在创建的响应里出现一次；表 `gateway_tokens` 只存 SHA-256。列表接口不回传原文。
-- 令牌身份经 `access.resolver()` 接入（ops-api.md 第 3 节的预留点）：`{kind:'token', label:'助手:<名>', scopes}`，`scopes` 是 `['read']`、`['read','propose']` 或 `['read','propose','process']`，开关打开时再加 `vision`、`files`。令牌永远没有 `business` / `admin`，所以碰不到 `/api/v1/state`、`/api/v1/change`、运维和设置接口，也不能管理令牌（测试覆盖）。
+- 令牌身份经 `access.resolver()` 接入（ops-api.md 第 3 节的预留点）：`{kind:'token', label:'助手:<名>', scopes}`，`scopes` 是 `['read']`、`['read','propose']`、`['read','propose','process']` 或 `['read','propose','process','direct']`，开关打开时再加 `vision`、`files`。令牌永远没有 `business` / `admin`，所以碰不到 `/api/v1/state`、`/api/v1/change`、运维和设置接口，也不能管理令牌（测试覆盖）。
 - 停用、恢复、删除即时生效（每次请求都查库）。
 - 限流（内存）：每个令牌每分钟 60 次、每天 5000 次，超出 429 并给 `Retry-After`。
 - 审计表 `gateway_audit`（meta，恢复备份时保留，不进快照）：时间、令牌、名称、工具（资源记为 `resource`，提示词记为 `prompt:<名>`，图片下载记为 `attachment`）、参数摘要（每项 40 字内，`propose` 只记条数和种类，不记内容）、结果字数、成功与否、耗时、看过的图片 id（`files`）。保留 90 天、最多 2 万行。
@@ -210,7 +212,7 @@ node src/mcp-stdio.mjs [--url http://127.0.0.1:4179/mcp] [--token-file 文件]
 | 方法 路径 | 请求 | 响应 |
 |---|---|---|
 | GET /api/v1/gateway/tokens | — | `{items:[{id,name,scope,vision,files,projects,space,createdAt,lastUsedAt,disabled,calls}], recent:[…30 条审计], setup:{url,node,nodeWarn,platform,launcher}}` |
-| POST /api/v1/gateway/tokens | 需 `X-Studio-Space`；`{name, scope?:'read'\|'propose'\|'process', projects?, vision?:true/false, files?:true/false}` | 201 `{token, item, items, recent, setup}`；400「给这个助手起个名字…」「已经有一个叫…」「最多连接 20 个助手…」「限定的项目不存在」 |
+| POST /api/v1/gateway/tokens | 需 `X-Studio-Space`；`{name, scope?:'read'\|'propose'\|'process'\|'direct', projects?, vision?:true/false, files?:true/false}` | 201 `{token, item, items, recent, setup}`；400「给这个助手起个名字…」「已经有一个叫…」「最多连接 20 个助手…」「限定的项目不存在」 |
 | POST /api/v1/gateway/tokens/:id/flags | `{scope?, vision?, files?}`（只写要改的） | 同 GET；400「权限只能是…」「开关只能开或关」「没有要改的」 |
 | POST /api/v1/gateway/tokens/:id/disable · enable · remove | — | 同 GET；400「找不到这个连接」 |
 | GET /api/v1/gateway/audit?token=&limit=&before= | — | `{items:[{seq,at,token,name,tool,args,size,ok,ms}]}` |
@@ -219,7 +221,7 @@ node src/mcp-stdio.mjs [--url http://127.0.0.1:4179/mcp] [--token-file 文件]
 
 ## 8. 三种客户端的接入步骤
 
-界面「设置 → 连接我的 AI」新建连接后会显示接入码和下面三段可直接复制的内容（路径、地址、接入码已填好）。格式按本机 CLI 的 `--help`（claude 2.1.353、codex-cli 0.169.1）和 modelcontextprotocol.io 的 Claude 桌面版说明核对，**没有做真实配置**。
+界面「设置 → 接入我自己的 AI」新建连接后会显示接入码和下面三段可直接复制的内容（路径、地址、接入码已填好）。格式按本机 CLI 的 `--help`（claude 2.1.353、codex-cli 0.169.1）和 modelcontextprotocol.io 的 Claude 桌面版说明核对，**没有做真实配置**。
 
 **Claude Code**（直接连 HTTP 端点）：
 
@@ -245,12 +247,12 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 
 **其他工具**：导入 `http://127.0.0.1:4179/api/v1/openapi.json`，认证选 Bearer。只有这台电脑上的程序能访问。
 
-工作台关掉时，三种客户端都会看到「工作台没有启动」的提示。
+工作台关掉时，Claude 桌面版和 Codex CLI 会看到「老板工作台没有启动」的提示（stdio 启动器给的）。Claude Code 直接连地址，工作台关着就没有程序回答它，看到的是它自己的连接失败提示；打开工作台后重新连一次。
 
 ## 9. 与其他模块的约定
 
 - **ContextPack（全局名，名字固定）**：`ContextPack.build(state, day, {scope:'today'|'project'|'review'|'work', id, limit?, projects?, outDir?, files?})` 返回一段可直接贴给任何聊天 AI 的文字：规矩、长期记忆、今天的事 / 该项目 / 该件交回的背景、相关做法，有长度控制，不含不外发资料。`review` 的 `id` 写 `task:<id>`、`work:<id>` 或裸 id。首页的「复制给 AI」按钮调用它。`ContextPack.exportPack(state, day)` 返回 `[[路径, 文本]]`，可直接交给 `archive()` 打包：全局 `Practice.exportPack` 存在时用它（接受 `[[路径,内容]]` 或 `{files:[{path|name, text|content}]}`），否则每条做法一份 `SKILL.md` + 核对方法 + 核对脚本，再加 `README.md` 和 `studio-rules.md`。
-- **Settings（别人提供）**：`connect-ui.js` 在 `Settings.register` 存在时注册 `{id:'connect', title:'连接我的 AI', label, icon:'sparkles', order:60, render():html字符串, mount(el)}`；`render` 返回 `<div id="gwConnect">`，之后自己读数据重绘这个元素，事件用文档级委托（`[data-gw]`），不依赖设置模块的事件机制。`Settings` 不存在、或在打包顺序里排在后面都不会报错（先试一次，下一拍再试一次）。
+- **Settings（别人提供）**：`connect-ui.js` 在 `Settings.register` 存在时注册 `{id:'connect', title:'连接我的 AI', order:30, render():html字符串}`；`render` 返回 `<div id="gwConnect">`，之后自己读数据重绘这个元素，事件用文档级委托（`[data-gw]`），不依赖设置模块的事件机制。`Settings` 不存在、或在打包顺序里排在后面都不会报错（先试一次，下一拍再试一次）。
 - **SkillHints（别人提供，可选）**：`match_skills` 在 `globalThis.SkillHints.match(state, question, {purpose, project, day})` 存在且返回数组（或 `{items}`）时用它的结果，只保留这个令牌看得见的条目；出错或不存在时用内置匹配。服务端也可以经 `registerGateway(routes,{…,hints})` 显式传入同样接口的对象（server.mjs 目前没有传）。
 - **server.mjs 的改动**：除注册行与 import 外，身份识别有两处：受控工作站模式（非本机版）也调用 `access.resolvers`（原来只在本机版调用，令牌在工作站模式下完全进不来）；本机版的「页面专用头 + 同源」检查对 `kind:'token'` 放行（Bearer 令牌不是浏览器自动带的凭据，不存在跨站伪造问题，Origin 校验仍在前面）。
 
@@ -260,13 +262,13 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 |---|---|---|
 | `inboxCheck(state,item,day) → {ok,what,problems}`（domain.mjs） | h-domain | `proposalCheck` 对 `propose` 和 `finish_job`（extract）的每条调用；有 problems 的不入账 |
 | 命令 `inbox-add {items, by}`、`inbox-withdraw {ids, by}` | h-domain | `by` 是令牌名；`withdraw_proposal` 只撤 `by` 相同、还 open 的 |
-| 命令 `ai-note {kind:'brief'\|'review', key, text, first?, suggest?, reason?, by, at}` → `state.aiNotes` | h-domain | `finish_job` 的 review / brief（`by` 为连接名，复制粘贴那条路为「我的 AI（复制粘贴）」），内置 AI 的简报和验收助手（`ai.mjs`，`by` 为 `内置 AI · <模型名>`）也写这里；`at` 是交回的时刻。页面 `/api/v1/state` 读得到 |
-| `AIPrompt.material(kind, state, input, {day, SkillHints})` + `AIPrompt.job(kind, material)` | h-domain | `take_job` 的正文就是它（和内置 AI、页面「复制给 AI」同一份），后面只加一句怎么用 `finish_job` 交回。页面「复制给 AI」经 `/api/v1/queue/take` 领同一件活时，不写活的编号、限时和 `finish_job`，结尾改成「回答只写上面格式的那一段，老板会把它整段贴回工作台」（聊天 AI 没有这个工具） |
+| 命令 `ai-note {kind:'brief'\|'review', key, text, first?, suggest?, reason?, by, at}` → `state.aiNotes` | h-domain | `finish_job` 的 review / brief（`by` 为连接名），助手的简报和验收意见（`ai.mjs`，`by` 为 `助手`）也写这里；`at` 是交回的时刻。页面 `/api/v1/state` 读得到 |
+| `AIPrompt.material(kind, state, input, {day, SkillHints})` + `AIPrompt.job(kind, material)` | h-domain | `take_job` 的正文就是它，后面只加一句怎么用 `finish_job` 交回 |
 | `AIPrompt.parseBack(kind, text)`、`AIPrompt.looseJSON(text, 'array')` | h-domain | 交回的 `result` 是文字时：review / brief 用 `parseBack`（解析不了时 400 写明缺什么），extract 用 `looseJSON` 取出原始列表再逐条检查；对象照 `resultOf()` 统一成每种活要的形状 |
 | `Practice.skillFiles(state, id)` → `[{path, bytes, text}\|{path, bytes, fileId}]` | h-skills | `get_skill` 的 `files` 和 `get_skill_file`；网关再核一遍路径（只认 `scripts/`、`references/`、`assets/` 下一层，`..` 不认）；原件用 `fileId` 从本空间附件表读 |
 | `skillIndex(state, {project})`（skill-hints.mjs） | h-domain | `get_work_pack` / `get_context_pack scope:'work'` 的技能目录，`catalog` 是它的 `total` |
 | `result` 提议确认时的文件：`inbox-accept` 的 `patch.blobs=[{id:'blob_…', name}]` | h-gateway 写入、h-domain 读取 | 见第 11 节 |
-| 批次状态 `waiting`（等我的 AI）、`POST /api/v1/chat/batches/:id/mine`、导入请求 `ai:{on, mine}` | h-gateway | 页面导入第三步：「交给我的 AI」「复制给 AI」发 `mine:true`，「只按规则」发 `mine:false`，内置 AI 发 `on:true`；不写 `mine` 时，老板明确设成 `mine` 才排队 |
+| 批次状态 `waiting`（等我的 AI）、`POST /api/v1/chat/batches/:id/mine`、导入请求 `ai:{on, mine}` | h-gateway | 页面导入第三步：「交给我的 AI」发 `mine:true`，「只按规则」发 `mine:false`，交给助手发 `on:true` |
 
 ## 10. 待处理（SPEC2 3.2）
 
@@ -274,15 +276,15 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 
 | id | 什么时候出现 | 领走时给什么 | 交回 `result` |
 |---|---|---|---|
-| `brief:<今天>` | AI 方式是 `mine`、今天有要看的事、还没有今天的简报 | `AIPrompt.job('brief')`：首页待办、该催的、规矩 + 输出格式 | `{text, first?}`，`first` 必须是今天列表里的编号，否则不采用并在 `warn` 里说明 |
-| `review:<task:id\|work:id>` | AI 方式是 `mine`、等验收、这一版交回还没有验收意见（按交回内容的签名判断，退回重交后会再出现） | `AIPrompt.job('review')`：要求、交回内容、历次退回原因、相关经验、规矩 + 输出格式 | `{notes, suggest?:'pass'\|'return', reason?}`，建议退回必须有 reason |
+| `brief:<今天>` | 接上了能领活的 AI、今天有要看的事、还没有今天的简报 | `AIPrompt.job('brief')`：首页待办、该催的、规矩 + 输出格式 | `{text, first?}`，`first` 必须是今天列表里的编号，否则不采用并在 `warn` 里说明 |
+| `review:<task:id\|work:id>` | 接上了能领活的 AI、等验收、这一版交回还没有验收意见（按交回内容的签名判断，退回重交后会再出现） | `AIPrompt.job('review')`：要求、交回内容、历次退回原因、相关经验、规矩 + 输出格式 | `{notes, suggest?:'pass'\|'return', reason?}`，建议退回必须有 reason |
 | `extract:<批次>#<块>` | 导入时选了「交给我的 AI」（批次状态 `waiting`），这一块还没整理 | `AIPrompt.job('extract')`：这一块的原文（数据块）、在岗同事和进行中的项目、所里的规矩、输出格式 | `{items:[提议…]}`；规则在这一块找到的提议和 AI 的合并去重（`ChatParse.merge`），AI 写的来源记成「<批次> · <连接名> 整理」，`via` 为 `我的 AI · <连接名>`，把握程度封顶 0.7（不进一键确认）；AI 没碰的规则结果照常以「聊天导入」进来 |
 | `file:<文件名>` | 正式空间（`private`）的 `<数据目录>/收件夹/` 里有能导入的文件 | 先在服务端解析入库（按内容判断是聊天、表格还是文档），文件移到 `收件夹/已导入/`（同名加编号，不覆盖），再给它的第一块（表格只走规则，直接说明放进待确认几条） | 不用交回，接着交它的块 |
 
 - 列出：`queue.list(space, day, {projects})` → `{jobs, counts:{brief,review,extract,file,total}, more, mode, lastRun:{at,by}, inbox:{folder, skipped}}`。限定项目的连接只看到本项目的验收意见（聊天原文和收件夹跨项目，不给）。
-- 领取：表 `queue_leases(space,id,by,until)`，15 分钟（`LEASE_MS`）。别人拿着没过期时领或交都回 409「「Claude」正在处理这件活，大约 N 分钟后…」；过期后谁都能领。没领直接交也可以（复制粘贴那条路），只要没人拿着。
+- 领取：表 `queue_leases(space,id,by,until)`，15 分钟（`LEASE_MS`）。别人拿着没过期时领或交都回 409「「Claude」正在处理这件活，大约 N 分钟后…」；过期后谁都能领。没领直接交也可以，只要没人拿着。
 - 交回：表 `queue_done(space,id,sig,at,by,result)` 记下每件交回的结果，同一 id（验收意见还要同一签名）再交直接返回上次的结果并标 `duplicate:true`，不重复入账；60 天后清理。
-- 收件夹：`txt/csv/html/htm/json/md`，单个 30 MB 内；隐藏文件、带路径符号的名字、链接、文件夹、别的类型都不收，在 `skipped` 里说明原因。没有后台监视进程：取待处理、打开导入页（`GET /api/v1/inbox-folder`）时扫描。不读、不解密任何聊天软件的本地数据库（`.db` 等列为跳过；`ChatParse.unreadable` 再挡一次）。
+- 收件夹：`txt/csv/html/htm/json/md`，单个 30 MB 内；隐藏文件、带路径符号的名字、链接、文件夹、别的类型都不收，在 `skipped` 里说明原因。取待处理时扫描，服务开着时每 10 分钟也看一次；助手开通了就由它直接读进来整理，不用等谁来领。不读、不解密任何聊天软件的本地数据库（`.db` 等列为跳过；`ChatParse.unreadable` 再挡一次）。
 - 范围：`process`（界面「可以替我整理」，高于 `propose`）。只有它能看到 `get_queue`、`take_job`、`finish_job`。
 - MCP 提示词 `daily_routine`（标题「处理工作台」）：get_queue → take_job → 干活 → finish_job，直到空，最后几句话告诉老板有哪些待他确认；连接没有 `process` 时，提示词改为告诉老板去改连接。服务端 `instructions` 也写明这条路（`INSTRUCTIONS`）。
 
@@ -291,8 +293,6 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 | 方法 路径 | 请求 | 响应 |
 |---|---|---|
 | GET /api/v1/queue?limit= | — | `queue.list` 的结果 + `hasProcessToken`（这个空间有没有没停用的「可以替我整理」连接） |
-| POST /api/v1/queue/take | `{id}` | 同 `take_job`，领的人记作「我的 AI（复制粘贴）」；`file:` 活按当前 AI 方式导入（builtin 交给内置 AI，off 只走规则） |
-| POST /api/v1/queue/finish | `{id, result}`（`result` 可以是 AI 回答的原文，带代码块围栏和前后废话也行） | 同 `finish_job`；解析不了时 400 写明缺什么 |
 | GET /api/v1/inbox-folder | — | `{folder, files, skipped, space, only:'private'}` |
 
 ## 11. 干专业活：材料包、技能文件、资料文件、成果目录（SPEC2 3.4）
@@ -310,7 +310,7 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 | 不外发 | 每个 read / propose 工具、资源、提示词逐个检查三份不外发样例；`get_asset_file` 对不外发、作废、范围外、没有文件的资料都拒绝；REST 下载同规则 |
 | 成果目录逃不出去 | `../`、绝对路径、`..`、隐藏文件、不收的类型、不存在、链接到目录外、同名文件夹、空文件、整个成果目录被换成链接、内容和类型不一致、超过 9 个 |
 | 收件夹文件名 | 隐藏、`../`、`/`、`\`、`:`、`.db`、`.xlsx`、没后缀、超长；扫描时链接、空文件、超过 30 MB、别的类型列为跳过；移到已导入不覆盖 |
-| 租约 | 别的连接领或交 409；租约过期后能领；复制粘贴那条路同样受租约约束；交两次不重复入账 |
+| 租约 | 别的连接领或交 409；租约过期后能领；交两次不重复入账 |
 | 撤回 | 只能撤自己连接的、open 的；别人的、已确认、已放弃、不存在的逐条说明 |
 
 ## 12. 第五轮盲测后的改动（让没看过文档的 AI 只凭工具描述和返回办对）
@@ -319,7 +319,7 @@ codex mcp add studio-workbench --env 'STUDIO_TOKEN=swt_…' -- '/…/node' '/…
 
 | 摩擦 | 现在的行为 |
 |---|---|
-| 交回聊天整理后规则又塞进一批噪音（A-F1） | `take_job` 把这一块的规则候选放进材料（「规则先找到的候选，由你取舍」）；`finish_job` 只收 AI 写进 `items` 的，没收的候选不进待确认，返回里写「你没收的 N 条不会放进待确认」。内置 AI 那条路不变 |
+| 交回聊天整理后规则又塞进一批噪音（A-F1） | `take_job` 把这一块的规则候选放进材料（「规则先找到的候选，由你取舍」）；`finish_job` 只收 AI 写进 `items` 的，没收的候选不进待确认，返回里写「你没收的 N 条不会放进待确认」。助手那条路不变 |
 | 验收意见建议退回，还要另调 propose（A-F2） | review 活交回时写了 `suggest`，服务端顺手放一条 `review` 提议（退回用 `reason`），id 在 `added` 里；同样要老板确认 |
 | `list_work` 用名字筛人静默返回空（A-F3） | `list_work`、`list_assets`、`match_skills` 的 owner / project 写名字或 id 都认，认不出就报错并列出现有的人或项目 |
 | propose 不去重（A-F4） | `inboxCheck` 另比「确认后会执行的那条命令」：和待确认里 open 的同种提议一样的、项目里已经记过的决定或客户要求、长期记忆里已有的、已有同一件没办完的事，都进 `rejected` 并写明（带已有的 id） |

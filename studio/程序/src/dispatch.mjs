@@ -1,5 +1,6 @@
 // The boss chooses the recipient and shareable request. A receipt can never publish a skill.
 import {Owner} from './owner.mjs'
+import {Company} from './company.mjs'
 export const Dispatch=(()=>{
  const day=(x,n)=>new Date(Date.parse(x+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
  const ok=(v,msg)=>{if(!v)throw Error(msg)}
@@ -84,7 +85,7 @@ export const Dispatch=(()=>{
   const canonical=t.title===t.description||!!t.said&&t.said===t.description||t.title.endsWith('…')&&t.description.startsWith(t.title.slice(0,-1))
   const prefix=req.includes(proj)&&canonical?'':'「'+proj+'」'
   if(canonical)req=cleanRequest(s,t,req)
-  const head=name+'，'+(prefix?prefix+'这个项目，':'')+(canonical?(req.startsWith('请')||req.startsWith('麻烦')?'':'麻烦你')+req:'麻烦你'+subject)
+  const head=name+'，'+(prefix?prefix+'这边，':'')+(canonical?(req.startsWith('请')||req.startsWith('麻烦')?'':'麻烦你')+req:'麻烦你'+subject)
   const detail=canonical||cleanLine(t.title)===req?'':'\n'+toYou(s,t,req)+'。'
   const date=deadline&&!(canonical&&clash(t,req))?(t.due<d?(t.sent?'原定'+deadline+'，请告诉我现在进展和预计完成时间。':'原定'+deadline+'，已经晚了，请看看最快什么时候能交，告诉我一声。'):t.due===d?'请今天把结果发我。':'请最晚'+deadline+'把结果发我。'):'做完把结果发我。'
   return head+'。'+detail+'\n'+date+'有困难及时跟我说。'
@@ -146,7 +147,7 @@ export const Dispatch=(()=>{
   const problem=data.blocked===true,answers={},loose=data.plain===true
   for(const [k,l,,optional]of fields(kind,problem)){
    ok(loose||optional||typeof data.answers?.[k]==='string'&&data.answers[k].trim(),'请填写「'+l+'」')
-   answers[k]=str(data.answers?.[k]||'',loose&&k==='result'?4000:1200,true)
+   answers[k]=str(data.answers?.[k]||'',20000,true)
   }
   ok(Object.values(answers).some(Boolean),'请贴上对方的回复内容')
   return loose?{blocked:problem,plain:true,answers}:{blocked:problem,answers}
@@ -156,7 +157,7 @@ export const Dispatch=(()=>{
  function plain(x,text,d,owner=false){
   ok(owner?x?.status==='waiting':canReceive(x,d),owner?'这件事已经交回或撤回，请打开核对':'该工作已经交回或过期，请重新核对')
   ok(owner||isPlain(text),'请保留编号以便核对')
-  return {blocked:false,plain:true,answers:{result:str(text,4000)}}
+  return {blocked:false,plain:true,answers:{result:str(text,20000)}}
  }
  // Half-width brackets, missing spaces, lower case and list numbers are common in chat replies.
  function normalize(text){
@@ -221,7 +222,7 @@ export const Dispatch=(()=>{
   ok(Object.hasOwn(specs,kind),'请选择工作类型')
   const due=str(c.due||day(d,1),10)
   ok(/^\d{4}-\d{2}-\d{2}$/.test(due)&&Number.isFinite(Date.parse(due))&&day(due,0)===due&&due>=d&&due<=day(d,365),'请核对截止日期，范围为今天起一年内')
-  const x={id,owner,project,kind,sent:t?.sent||'',sentTime:t?.sent?t.sentTime||'':'',nudges:t?.sent?(t.nudges||[]).slice(0,20):[],...(t?.said?{said:t.said}:c.said?{said:str(c.said,1500)}:{}),source:src?.key||'',task:t?.id||'',caseId:src?.caseId||'',version:src?.version||'',sourceAsset:src?.asset||'',title:str(c.title,120),body:str(c.body,1500),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due,7)}
+  const x={id,owner,project,kind,sent:t?.sent||'',sentTime:t?.sent?t.sentTime||'':'',nudges:t?.sent?(t.nudges||[]).slice(0,20):[],...(t?.said?{said:t.said}:c.said?{said:str(c.said,20000)}:{}),source:src?.key||'',task:t?.id||'',caseId:src?.caseId||'',version:src?.version||'',sourceAsset:src?.asset||'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due,7)}
   if(c.jot){const jot=get(s.office?.jots||[],c.jot);ok(!jot.closed,'这条随手记已处理');jot.closed=d;jot.dispatch=x.id}
   stamp(x,d,'已准备填写页')
   r.work.unshift(x)
@@ -239,7 +240,7 @@ export const Dispatch=(()=>{
   ok(isDay(on)&&on<=d&&on>=day(d,-3650),'请核对对方答应的日子')
   const due=c.due===undefined||c.due===''?day(d,1):c.due
   ok(isDay(due)&&due>=day(d,-3650)&&due<=day(d,365),'请核对约定的日期')
-  const x={id,owner,project,kind:'task',sent:on,sentTime:'',nudges:[],wait:{on,...(who?{who}:{})},source:'',task:'',caseId:'',version:'',sourceAsset:'',title:str(c.title,120),body:str(c.body,1500),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due>d?due:d,7)}
+  const x={id,owner,project,kind:'task',sent:on,sentTime:'',nudges:[],wait:{on,...(who?{who}:{})},source:'',task:'',caseId:'',version:'',sourceAsset:'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due>d?due:d,7)}
   stamp(x,d,'记下等对方')
   state(s).work.unshift(x)
   return x
@@ -247,7 +248,7 @@ export const Dispatch=(()=>{
  function record(s,c,d,id,x,via='老板登记',direct=false){
   if(direct)ok(x.status==='waiting'&&(person(s,x.owner)||outside(x)),'这件事已经交回、撤回或换了负责人，请刷新')
   else ok(canReceive(x,d)&&c.code===code(x)&&person(s,x.owner),'这件活已交回、已过期或换了负责人。可以选「直接记下」')
-  const r=direct?response(x.kind,{plain:true,blocked:c.blocked===true,answers:{result:str(c.text,4000)}}):response(x.kind,c)
+  const r=direct?response(x.kind,{plain:true,blocked:c.blocked===true,answers:{result:str(c.text,20000)}}):response(x.kind,c)
   if(direct)r.direct=true
   r.on=d;r.via=via;r.id=id;r.owner=x.owner
   // Several attachments: files:[{id,name,thumb?}] (thumb is a small preview picture made on the staff page).
@@ -289,12 +290,12 @@ export const Dispatch=(()=>{
   if(project&&(list.length||x.kind==='asset')){
    // One library entry per attachment; x.asset is the first one, x.assets all of them.
    const made=(list.length?list:[{id:'',name:''}]).map((f,i)=>{
-    const name=f.name||'',kind=/\.(?:obj|blend|glb|fbx|skp|3dm)$/i.test(name)?'模型':/\.(?:dxf|dwg|pdf)$/i.test(name)?'设计图':/\.(?:png|webp|jpe?g)$/i.test(name)?'效果图':x.kind==='asset'?'风格笔记':'材料'
+    const name=f.name||'',kind=/\.(?:obj|blend|glb|fbx|skp|3dm)$/i.test(name)?'模型':/\.(?:dxf|dwg|pdf)$/i.test(name)?'设计图':/\.(?:png|webp|jpe?g)$/i.test(name)?'效果图':x.kind==='asset'&&Company.designFirm(s)?'风格笔记':'材料'
     const title=(list.length>1?(r.answers.name||x.title).slice(0,80)+' · '+(i+1):r.answers.name||name||x.title).slice(0,100)
-    return {id:'receipt_'+id+(i?'_'+i:''),project:x.project,art:project.art,kind,colors:[],room:'员工交付',title,ver:'交回-'+code(x).slice(3),body:full.slice(0,1800),avoid:'复用前核对当前项目的尺寸和条件。',rights:'内部复用',path:'',file:f.id,filename:name,...(f.thumb?{preview:f.thumb,previewType:'image/jpeg'}:{}),created:d,prev:'',dispatch:x.id}
+    return {id:'receipt_'+id+(i?'_'+i:''),project:x.project,art:project.art,kind,colors:[],room:'员工交付',title,ver:'交回-'+code(x).slice(3),body:full.slice(0,1800),avoid:'再次使用前，先核对尺寸、数量和条件是否一样。',rights:'内部复用',path:'',file:f.id,filename:name,...(f.thumb?{preview:f.thumb,previewType:'image/jpeg'}:{}),created:d,prev:'',dispatch:x.id}
    })
    s.assets.unshift(...made);x.asset=made[0].id;if(made.length>1)x.assets=made.map(a=>a.id)
-   kept.push(made.length>1?made.length+' 个交付文件已存进设计库，所内可以复用':'交付文件已存进设计库，所内可以复用')
+   kept.push(made.length>1?made.length+' 个交付文件已存进资料库，以后可以复用':'交付文件已存进资料库，以后可以复用')
   }
   if(x.task){
    const t=get(s.tasks,x.task)
@@ -313,7 +314,7 @@ export const Dispatch=(()=>{
   x.status='done';x.finished=d;stamp(x,d,'老板已验收')
   return kept.join('；')
  }
- function apply(s,c,d,id,via){
+ function apply(s,c,d,id,via,agreed=false){
   const db=state(s)
   let msg='',item=null,settled=''
   if(c.type==='d-note'){
@@ -335,9 +336,9 @@ export const Dispatch=(()=>{
    ok(live(item),'这项工作已经结束')
    if(c.type==='d-reply'){
     record(s,c,d,id,item,via);msg=item.status==='blocked'?'已记下困难':'已收回，等待验收'
-    if(c.acceptNow===true&&(!via||via==='老板登记')){settled=accept(s,item,d,id);msg='交回的活已经验收，已保留处理结果'}
+    if(c.acceptNow===true&&(agreed||!via||via==='老板登记')){settled=accept(s,item,d,id);msg='交回的活已经验收，已保留处理结果'}
    }else if(c.type==='d-record'){
-    ok(!via||via==='老板登记','只有老板本人可以直接记下')
+    ok(agreed||!via||via==='老板登记','只有老板本人可以直接记下')
     record(s,c,d,id,item,via,true);msg=item.status==='blocked'?'已记下困难':'已记下对方的回复，等你验收'
     if(c.acceptNow===true){settled=accept(s,item,d,id);msg='已记下并验收'}
    }else if(c.type==='d-mark-sent'){
@@ -375,7 +376,7 @@ export const Dispatch=(()=>{
     const parts=[]
     if(c.due!==undefined){ok(typeof c.due==='string'&&/^\d{4}-\d\d-\d\d$/.test(c.due)&&day(c.due,0)===c.due,'请核对日期');if(c.due!==item.due){parts.push('约定日期改为'+Number(c.due.slice(5,7))+'月'+Number(c.due.slice(8))+'日');item.due=c.due;const until=day(c.due>d?c.due:d,7);if(until>item.expires)item.expires=until}}
     if(c.title!==undefined){const v=str(c.title,120);if(v!==item.title){parts.push('标题改为「'+v+'」');item.title=v}}
-    if(c.body!==undefined){const v=str(c.body,1500);if(v!==item.body){parts.push('要求已改');item.body=v}}
+    if(c.body!==undefined){const v=str(c.body,20000);if(v!==item.body){parts.push('要求已改');item.body=v}}
     ok(parts.length,'日期、标题和要求都没有变')
     stamp(item,d,'改了安排',parts.join('，'));msg=parts.join('，')+(item.sent?'，记得告诉对方':'')
    }else if(c.type==='d-renew'){
@@ -433,7 +434,9 @@ export const Dispatch=(()=>{
   const order=z=>z.status==='blocked'?0:z.status==='review'?1:z.due&&z.due<d?2:z.status==='ready'?3:4
   const open=mixed.filter(x=>!x.finished).sort((a,b)=>order(a)-order(b)||(a.due||'9999').localeCompare(b.due||'9999'))
   const recent=mixed.filter(x=>x.finished&&x.finished>=day(d,-29)&&x.finished<=d).sort((a,b)=>b.finished.localeCompare(a.finished))
-  const dated=recent.filter(x=>x.due),onTime=dated.filter(x=>x.finished<=x.due)
+  // On time is the day it was handed in: how long the boss took to look at it is not the employee's doing.
+  const handed=x=>(x.t?x.t.logs?.find(l=>(l.action==='submit'||l.action==='employee'&&l.state==='待验收')&&!l.undone&&l.owner===x.owner)?.on:x.submission?.on)||x.finished
+  const dated=recent.filter(x=>x.due),onTime=dated.filter(x=>handed(x)<=x.due)
   const urgent=open.filter(x=>x.status==='blocked'||x.due&&x.due<d)
   return {open,recent,dated,onTime,urgent,assigned:mixed.filter(x=>x.assigned===d),review:open.filter(x=>x.status==='review'),ready:open.filter(x=>x.status==='ready'||x.status==='waiting'),all:mixed}
  }
@@ -491,7 +494,7 @@ export const Dispatch=(()=>{
    // A task said in one sentence and already 进行中 with no message on record: nothing to send, nothing to chase.
    const silent=!r.work&&!unsent&&!sent&&x?.state!=='待接单'
    const poke=!!sent&&!unsent&&quiet>=2
-   const started=wait?'对方答应 '+(days?days+' 天了':'是今天'):'发出 '+days+' 天'
+   const started=wait?'对方答应 '+(days?days+' 天了':'是今天'):days?'发出 '+days+' 天':'今天发出，'
    const note=resend?'退回修改，还没告诉对方':unsent?'还没发出去':silent?r.status:started+(quiet>=2?(wait?'，':'没回，')+'该催了':quiet<days?(wait?'，':'没回，')+(quiet?quiet+' 天前':'今天')+'催过':wait?'':'还没回')
    return {...r,sent,days,quiet,nudged,nudges:nudges.length,late,wait,resend,unsent,silent,poke,note}
   }).sort((a,b)=>Number(b.late)-Number(a.late)||b.days-a.days||(a.due||'9999').localeCompare(b.due||'9999'))

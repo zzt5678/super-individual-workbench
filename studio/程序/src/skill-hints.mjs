@@ -10,9 +10,13 @@ export const SkillHints=(()=>{
  // Earlier return reasons are hints too: "this kind of work was sent back before because…".
  function returns(s,text,project,skip=''){
   const out=[],kept=new Set((s.practice?.lessons||[]).filter(l=>l.status!=='停用').map(l=>l.source?.ref).filter(Boolean))
-  for(const x of Owner.lessons(s)){
+  // Work handed out without a project has no task of its own; its last return reason counts just the same.
+  // A round's `correct` was written about the round before it; advice after 受阻 is not a return.
+  const lastBack=w=>{const r=[w,...(w.history||[])];return r.find((x,i)=>x.correct&&r[i+1]&&!r[i+1].submission?.blocked)?.correct||''}
+  const errands=(s.dispatch?.work||[]).filter(w=>w.status==='done'&&!w.task).map(w=>({id:w.id,title:w.title,project:w.project||'',reason:lastBack(w)})).filter(w=>w.reason)
+  for(const x of [...Owner.lessons(s),...errands]){
    // JRN-9: once the boss wrote this return down as a lesson, the lesson speaks for it (matched by findLessons).
-   if(x.id===skip||kept.has('task:'+x.id))continue
+   if(x.id===skip||kept.has('task:'+x.id)||kept.has('work:'+x.id))continue
    const e={ref:'return:'+x.id,title:x.title,when:'',do:[x.reason],dont:[],checklist:[x.reason],example:'',tags:[],exclude:[],project:x.project,ptype:'',use:{}}
    const z=Practice.similar(text,e,{project})
    if(z.score>=Practice.THRESHOLD)out.push({id:e.ref,title:'上次这类活被退回过',why:'「'+cap(x.title,20)+'」'+(projectName(s,x.project)?'（'+projectName(s,x.project)+'）':'')+'退回过',checklist:[cap(generic(s,x.reason),200)],score:z.score-0.05})

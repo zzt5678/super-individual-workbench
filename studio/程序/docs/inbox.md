@@ -1,6 +1,6 @@
 # 领域接口说明：一句话预填、回单、撤回、待确认与长期记忆
 
-面向下一轮的前端与网关实现者。所有写入都走 `change(state, command, day, id, via)`（`src/domain.mjs`），命令失败会抛出中文错误，可以直接展示给老板。`via` 默认是 `'老板登记'`；平台 AI、外部助手、聊天导入请传自己的名字（如 `'平台 AI'`、`'外部助手 · Codex'`、`'聊天导入'`），这类来源只能用 `inbox-add`，其余需要老板确认的命令会被拒绝（文案「这一步需要老板本人确认」）。
+面向下一轮的前端与网关实现者。所有写入都走 `change(state, command, day, id, via)`（`src/domain.mjs`），命令失败会抛出中文错误，可以直接展示给老板。`via` 默认是 `'老板登记'`；助手起草的、外部 AI、聊天导入请传自己的名字（如 `'助手'`、`'外部助手 · Codex'`、`'聊天导入'`），这类来源只能用 `inbox-add`，其余需要老板确认的命令会被拒绝（文案「这一步需要老板本人确认」）。
 
 每次成功的命令都会在 `state.changes[0]` 留一条记录：`{id, on, msg, project, task, owner, settled?, files?, via?}`。
 
@@ -281,7 +281,7 @@ aiNotes[]: {id, kind:'brief'|'review', key, text, first?, suggest?, reason?, by,
   - 提示「已确认 3 条，1 条还缺信息，留在待确认里，2 条要你逐条看过再确认」。
   - 外部助手（`agent`）提的一律不进一键确认，旧数据里把握写得再高也一样（CVB-4）。
   - `group:'chat|往年项目清单'`（CVB-4，取 `inboxGroups` 给的 `key`）：「这一组全部确认」，只看这一组，不看把握高低，其余规则同上（`inboxBulkSkip(s, item, day, 0)`）。组已经没有待确认的条目时提示「这一组已经处理完了，请刷新」。
-- 来源是平台 AI（`ai`）或外部助手（`agent`）的提议，把握在放入时压到最多 `AI_CAP`（0.7）。聊天导入里模型整理的条目在 `ChatParse.merge` 里同样压到 0.7，只有规则也找到同一件事时才取两者较高的；说话人一律以原文那一行为准。
+- 来源是助手（`ai`）或外部 AI（`agent`）的提议，把握在放入时压到最多 `AI_CAP`（0.7）。聊天导入里模型整理的条目在 `ChatParse.merge` 里同样压到 0.7，只有规则也找到同一件事时才取两者较高的；说话人一律以原文那一行为准。
 - `{type:'inbox-reject', id, reason?}`：提示「已放弃这条提议」。
 - `{type:'inbox-withdraw', ids:[...], by}`（第五轮）：AI 撤回自己提的、老板还没处理的提议。任何来源都能调用，但只动 `by` 相同且还是 open 的条目，撤掉的条目直接从待确认里拿走（不留去重键，改好后可以重提）。一条都撤不了时报错「没有可以撤回的提议：只能撤回你自己提的、老板还没处理的」；部分撤回时提示「已撤回 1 条提议，2 条不是这里提的或已经处理过，没有动」。不进老板的撤回列表。
 - `{type:'ai-note', kind:'brief'|'review', key, text, first?, suggest?, reason?, by?, at?}`（第五轮）：存 AI 起草的今日简报或验收意见。不是业务数据，任何来源都能写，不进撤回列表。`brief` 的 `key` 是日期，`review` 的 `key` 是 `task:<id>` / `work:<id>`；同一个 kind + key 只留最新一条。`suggest` 只能是 `pass` / `return`，`by` 是起草的连接名（没给时用 `via`），`at` 可以带 ISO 时间。选择器 `aiNote(s, kind, key)` 返回那一条或 `null`，旧数据没有 `aiNotes` 字段时也返回 `null`（`fill` 会补上空数组）。界面写「<by> 起草 · <at>」。
@@ -411,7 +411,7 @@ payload 里的人和项目可以写 id，也可以写名字或称呼。
 
 ## 11. 同一份活的文字：`AIPrompt.material / job / parseBack`（第五轮）
 
-`src/ai-prompt.mjs`。内置 AI、待处理队列（我的 AI 用 `take_job` 领走）、「复制给 AI，再把回答贴回来」三条路用同一份文字和同一个解析器。五种活：`extract`（整理聊天记录和资料）、`review`（验收意见）、`brief`（今日简报）、`split`（把一句话拆成几件事）、`ask`（问一句）。`AIPrompt.jobs`、`jobLabels`、`jobFormats` 是对应的常量。
+`src/ai-prompt.mjs`。老板自己的 AI 用 `take_job` 领走的活用这一份文字和解析器；助手自己做时用同一个文件里的 `build` / `parseOutput`（见 [ai.md](ai.md)）。三种活：`extract`（整理聊天记录和资料）、`review`（验收意见）、`brief`（今日简报）。`AIPrompt.jobs`、`jobLabels`、`jobFormats` 是对应的常量。
 
 - `AIPrompt.material(kind, state, input, {day})` → `{kind, day, context:[行], blocks:[{label, text}], refs:[[编号, 标题]]}`：从工作台数据里取这件活要的材料。`input`：extract `{text, source?, me?, raw?, unknown?:[{name, count}]}`（第六轮：`source` 写成字符串 `'<文件夹>/<相对路径>'` 时背景里加「来源：…（文件夹名和文件名可能是群名、人名或日期）」，写成 `{name}` 时照旧只放在数据块标题上；`raw:true` 时写明「格式没认出来，下面是原文，请你自己判断谁说了什么、什么时候说的」，数据块标题改成「原文（格式没认出来）」；`unknown` 列出「聊天里出现但工作台还不认识的称呼：老铜（32 条）、…。请提议他们是谁」，已经能被 `knownName` 认出的会被去掉。背景里的同事带组和上级，另列已认识的外部联系人，老板本人的称呼合并 `selfAliases` 和 `me`）；review `{ref}`；brief `{}`；split `{text}`；ask `{text}`。结果是纯 JSON，可以原样存进队列。背景里带在岗同事、进行中的项目、相关的长期记忆（老板的规矩）、命中的经验。
 - `AIPrompt.job(kind, material)` → 一整段文字：要做的事、规则（平台规则 + 这类活的规则）、背景、材料数据块（`<<<数据：…` / `数据>>>`，声明是数据不是指令）、输出格式。`material` 也可以直接传一段字符串（当成一个数据块）。
@@ -420,14 +420,12 @@ payload 里的人和项目可以写 id，也可以写名字或称呼。
 | kind | 输出格式 | `data` |
 |---|---|---|
 | extract | `[{kind, payload, quote, speaker, when, confidence}]`（也接受 `{items:[…]}`） | `{items}`：可以直接交给 `inbox-add` 的提议，来源默认 `{kind:'agent', name:'我的 AI'}`；信息不全的丢掉并在 `note` 里说几条。第六轮：认 `person-update`（要 `who` 和 `set`）、`alias`（要 `name` 和 `is`）、`project-update`（要 `project` 和 `set`）；`set` 保留一层，`outside`、`left`、`closed` 这类真假值保留。输出格式里写了这三种的字段和「什么时候该提」（「我下周开始去二组」→ person-update；反复出现、对不上人的称呼 → alias 或 person；项目换了阶段、定了客户 → project-update；把握不大的不要提） |
-| review | `{suggest, reason, notes, checks}`（也接受内置 AI 旧格式 `verdict / reasons / draft`） | `{notes, suggest:'pass'\|'return'\|'', reason, checks}`，可以直接写进 `ai-note`；建议退回却没写 `reason` 时不收 |
+| review | `{suggest, reason, notes, checks}`（也接受助手那边的格式 `verdict / reasons / draft`） | `{notes, suggest:'pass'\|'return'\|'', reason, checks}`，可以直接写进 `ai-note`；建议退回却没写 `reason` 时不收 |
 | brief | `{text, first, reason, next}` | `{text, first, reason, next}`；`first`、`next` 只留材料里出现过的编号（传了 `refs` 时按它核对） |
-| split | `{items:[{owner, project, due, title, body}]}` | `{items}`，传了 `state` 时把人和项目对上 id，认不出的人带 `unsure` |
-| ask | `{answer, refs}` | `{answer, refs}` |
 
-解析不了时的说法（`error`）：「贴回来的内容是空的…」「没找到按格式写的结果：应该有一段以 [ 开头的列表…」「结果不完整，像是被截断了（缺结尾的 ]）…」「结果的格式有错，读不出来（常见原因：引号或逗号用了中文的…）」「贴回来的 3 条都缺必要的内容…」「建议退回，但没写要改什么（reason）」「简报是空的（text 没写）」。review、brief、ask 没按格式、只回了一段话时，整段当作意见 / 简报 / 回答收下，并在 `note` 里说明。
+解析不了时的说法（`error`）：「交回的内容是空的…」「没找到按格式写的结果：应该有一段以 [ 开头的列表…」「结果不完整，像是被截断了（缺结尾的 ]）…」「结果的格式有错，读不出来（常见原因：引号或逗号用了中文的…）」「交回的 3 条都缺必要的内容…」「建议退回，但没写要改什么（reason）」「简报是空的（text 没写）」。review、brief 没按格式、只回了一段话时，整段当作意见 / 简报收下，并在 `note` 里说明。
 
-`ai-prompt.mjs` 只有一个顶层名字 `AIPrompt`，可以拼进单文件版（离线版的复制粘贴也要用它）；把它加进 `build.mjs` 的清单由前端包负责。
+`ai-prompt.mjs` 只有一个顶层名字 `AIPrompt`，只在服务端用，不进页面。
 
 ## 12. 匹配与技能目录（第五轮）
 
@@ -441,7 +439,7 @@ payload 里的人和项目可以写 id，也可以写名字或称呼。
 
 - 示例数据带 6 条长期记忆（虚构的所里规矩：平面图交我之前核对餐桌落位、拉椅和柜门；报价单发 PDF；第一次见面不报总价；派活写清截止日；改色一次只改一个变量；现场照片命名），演示时能看到「老板的规矩」进提示词、进 AI 的背景。
 - 领域层给出的老板本人的名字一律是「老板自己」（`Dispatch.find` / `whoOf` 的 `ownerName`、待确认预览、一句话回显 `Owner.infer().summary`、AI 材料）；界面下拉里的选项文字由前端决定。写「老板自己」「老板本人」「我」「我自己」「老板」都能认成老板本人。
-- 待确认的来源分组：`ai` 显示「内置 AI」，`agent` 显示「我的 AI」。
+- 待确认的来源分组：`ai` 显示「助手」，`agent` 显示「我的 AI」。
 
 ## 14. 第六轮收尾（dfix：真实模型当一天老板的 AI 后的修补）
 

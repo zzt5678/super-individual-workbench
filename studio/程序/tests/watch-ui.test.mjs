@@ -7,7 +7,6 @@ import vm from 'node:vm'
 import {demoData} from '../src/domain.mjs'
 import {Dispatch} from '../src/dispatch.mjs'
 import {Owner} from '../src/owner.mjs'
-import {AIPrompt} from '../src/ai-prompt.mjs'
 import {build} from '../build.mjs'
 const d='2026-12-20'
 const src=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8')
@@ -35,9 +34,9 @@ test('有设置模块时注册「聊天记录文件夹」一节，没有时不�
  assert.doesNotThrow(()=>load({Settings:{register(){throw Error('boom')}}}))
 })
 
-test('离线单文件版、演示版、示例数据里不给设置，只说明需要所内服务版',async()=>{
+test('离线单文件版、演示版、示例数据里不给设置，只说明要在公司的电脑上装好才能用',async()=>{
  const c=load()
- for(const [ctx,re] of [[{offline:true},/需要所内服务版/],[{showcase:true},/演示页.*需要所内服务版/],[{...online,space:'demo'},/示例数据里不读/]]){
+ for(const [ctx,re] of [[{offline:true},/要在公司的电脑上装好工作台/],[{showcase:true},/演示页.*要在公司的电脑上装好工作台/],[{...online,space:'demo'},/示例数据里不读/]]){
   const html=c.WatchUI.render(ctx)
   assert.match(text(html),re)
   assert(!html.includes('setWatchPath'),'没有填路径的框')
@@ -79,13 +78,13 @@ test('列表：上次读的时间、发现几个、几个在等整理、几个�
  assert(!fh.includes('setWatchPath'));assert.match(fh,/最多加 5 个文件夹/)
 })
 
-test('每天谁来读：跟着 AI 方式说',()=>{
+test('每天谁来读：助手开通了是助手，没开通时是接入的 AI，都没有就按规则',()=>{
  const c=load()
  assert.match(c.WatchUI.whoReads('mine'),/处理工作台/)
- assert.match(c.WatchUI.whoReads('builtin'),/内置 AI 自动整理/)
- assert.match(c.WatchUI.whoReads('off'),/只按规则/)
+ assert.match(c.WatchUI.whoReads('builtin'),/助手自动整理/)
+ assert.match(c.WatchUI.whoReads('off'),/先按规则/)
  const m=load({MyAI:{mode:()=>'builtin'}})
- assert.match(m.WatchUI.render(online),/内置 AI 自动整理|正在读取/)
+ assert.match(m.WatchUI.render(online),/助手自动整理|正在读取/)
 })
 
 test('贴路径 → 检查（只检查不保存）→ 加上；被拒绝时显示服务端的人话原因',async()=>{
@@ -153,16 +152,16 @@ test('现在读一次、暂停和继续、移除要点两次；按钮都带着�
 })
 
 // ---------- 待处理清单写来源路径 ----------
-test('待处理清单：聊天记录文件夹的活写出来源路径，首页计数算上它们',async()=>{
+test('待处理清单：聊天记录文件夹的活写出来源路径，件数算上它们',async()=>{
  const evil='<b>x</b>'
  const q={jobs:[{id:'watch:7',kind:'file',title:'读「每日聊天/2026-12/项目群.txt」里的新内容',source:'每日聊天/2026-12/项目群'+evil+'.txt',size:20480},{id:'brief:2026-12-20',kind:'brief',title:'写今天的简报'}],counts:{total:2},hasProcessToken:true}
- const ctx={h,ic:()=>'',s:demoData(d),d,served:true,showcase:false,AIPrompt,Dispatch,Owner,console,setTimeout,
-  Assistant:{mode:()=>'mine',available:()=>false},api:async()=>q,
+ const ctx={h,ic:()=>'',s:demoData(d),d,served:true,showcase:false,Dispatch,Owner,console,setTimeout,
+  api:async()=>q,
   localStorage:{getItem:()=>null,setItem(){}},document:{addEventListener(){},getElementById:()=>null,querySelector:()=>null}}
  vm.createContext(ctx)
  vm.runInContext(src('my-ai.js')+'\n;globalThis.MyAI=MyAI',ctx)
  await ctx.MyAI.queue(true)
- assert.match(ctx.MyAI.homeLine(),/有 2 件事在等你的 AI/)
+ assert.equal(ctx.MyAI.count(),2);assert.equal(ctx.MyAI.connected(),true)
  const list=ctx.MyAI.listHTML()
  assert.match(list,/来源：每日聊天\/2026-12\/项目群&lt;b&gt;x&lt;\/b&gt;\.txt/)
  assert(!list.includes(evil))

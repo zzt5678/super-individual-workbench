@@ -83,7 +83,17 @@ export function auditState(s,blobs){
   }
  }
  for(const x of cases.values())if(x.handled)ok(orders.get(x.handled)?.caseId===x.id,'反馈缺少对应回单')
- return {schema:s.schema,skillsEdition:r?.edition||0,orders:orders.size,rev:s.rev,projects:projects.size,people:people.size,assets:assets.size,files:blobs.size,jobs:jobs.size,runs,cases:cases.size,skills:skills.size,versions,exams:exams.size}
+ // Company records (absent in snapshots from before 1.9). An event or an entry may outlive its project or colleague, not its ledger.
+ const co=s.company
+ if(co){
+  ok(co.schema===1,'不支持的公司资料版本')
+  ok(co.phases===undefined||Array.isArray(co.phases)&&co.phases.every(x=>typeof x==='string'&&x),'阶段的写法不对')
+  const ledgers=mapById(co.ledgers),entries=mapById(co.entries)
+  for(const k of ['events','agents','packs'])mapById(co[k])
+  for(const l of ledgers.values())ok(Array.isArray(l.fields)&&new Set(l.fields.map(f=>f.key)).size===l.fields.length,'台账的列有重复')
+  for(const e of entries.values())ok(ledgers.has(e.ledger)&&e.values&&typeof e.values==='object','台账记录找不到所属台账')
+ }
+ return {schema:s.schema,skillsEdition:r?.edition||0,orders:orders.size,rev:s.rev,projects:projects.size,people:people.size,assets:assets.size,files:blobs.size,jobs:jobs.size,runs,cases:cases.size,skills:skills.size,versions,exams:exams.size,events:co?.events.length||0,ledgers:co?.ledgers.length||0,entries:co?.entries.length||0}
 }
 export function auditDatabase(db){
  ok(db.prepare('PRAGMA quick_check').get().quick_check==='ok','数据库一致性检查失败')

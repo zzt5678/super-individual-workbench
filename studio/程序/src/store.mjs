@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {chmodSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {demoData,emptyState,today,isDate,ensure,change} from './domain.mjs'
+import {demoData,emptyState,today,isDate,ensure,change,fill} from './domain.mjs'
 import {Dispatch} from './dispatch.mjs'
 import {Practice} from './practice.mjs'
 export const SPACES=['demo','private']
@@ -82,8 +82,9 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
   // Never rebase an edited ledger, imported records or a private workspace.
   if(k==='demo'&&rev===0){
    const original=value.tasks?.[0]?.assigned
-   if(original!==on&&isDate(original)&&data===JSON.stringify(demoData(original)))return demoData(on)
+   if(original!==on&&isDate(original)&&[demoData(original),{...demoData(original),company:undefined}].some(v=>data===JSON.stringify(v)))return demoData(on)   // the second form is the demo of 1.8
   }
+  fill(value)
   return Dispatch.init(Practice.init(value,on,k==='demo'),on,k==='demo')
  }
  let busy=''
@@ -129,13 +130,13 @@ export function openStore(folder,{now=()=>Date.now(),log=null,limits=COMPACT}={}
  // Two exceptions: a save already done under the same cid is not done again (duplicate:true), and a whole-
  // record edit (EDITS) made from an old copy is refused when someone edited the same record after that copy,
  // so the older form cannot silently overwrite the newer one (DAT-5).
- function apply(space,c,{rev,on=today(),actor='owner',via='',label,prepare,cid=''}={}){
+ function apply(space,c,{rev,on=today(),actor='owner',via='',label,prepare,cid='',steps,agreed=false}={}){
   cid=validCid(cid)
   const current=get(space,on),stale=Number.isInteger(rev)&&rev!==current.rev
   if(cid&&db.prepare('SELECT 1 FROM journal WHERE space=? AND cid=?').get(space,cid))return {state:current,replayed:true,duplicate:true,base:current}
   if(stale&&rev<current.rev&&editedSince(space,c,rev)){const e=Error('另一台设备刚改过这一条');e.conflict=true;throw e}
   let next
-  try{prepare?.(current);next=change(current,c,on,'i'+randomUUID(),label)}
+  try{prepare?.(current);next=change(current,c,on,'i'+randomUUID(),label,steps,agreed)}
   catch(e){if(stale)e.conflict=true;throw e}
   // A decided proposal is logged with what it was (「给蓝雀派活：灯具清单…（来自设计组群）」), not just its id.
   const about=typeof c?.type==='string'&&c.type.startsWith('inbox-')&&typeof next.changes?.[0]?.about==='string'?next.changes[0].about.slice(0,300):''

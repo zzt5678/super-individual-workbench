@@ -249,7 +249,7 @@ test('往年资料：表格自动认表头，生成项目、同事、客户、�
  const cases=[
   ['table-projects.tsv','project','项目清单',[['project',{id:'p3',brief:'客户：丙先生；面积：320；风格：当代东方；状态：已交付'}],['project',{name:'样板茶舍',brief:'客户：乙女士；面积：88；风格：东方留白；状态：进行中'}]]],
   ['table-people.csv','people','同事名单',[['person',{id:'u2',aliases:['鹿鹿']}],['person',{name:'金燕',role:'助理设计',aliases:['小金']}]]],
-  ['table-prices.tsv','price','报价与材料价格',[['memory',null],['memory',null]]],
+  ['table-prices.tsv','price','报价与价格',[['memory',null],['memory',null]]],
   ['table-suppliers.csv','supplier','供应商',[['memory',null],['memory',null]]],
   ['table-lessons.tsv','lesson','经验做法',[['lesson',{problem:'餐厅立面漏标插座',fix:'交图前对照插座清单核一遍',project:'光影庭院'}],['lesson',{problem:'吊顶灯槽尺寸不够',fix:'灯槽净宽不小于 150mm',project:'原木公寓'}]]]
  ]
@@ -297,7 +297,7 @@ test('模型结果合并：同一件事以模型为准、保留规则的原话�
  const w=out.find(x=>x.kind==='waiting')
  assert.equal(w.payload.body,'周四上午发软装方案','以模型为准')
  assert.equal(w.quote,'好的，我周四上午发你','保留规则原话')
- assert.equal(w.key,rules[0].key);assert.equal(w.source.ref,'chat:cb_m#4');assert.equal(w.source.kind,'chat');assert.match(w.source.name,/AI 整理/)
+ assert.equal(w.key,rules[0].key);assert.equal(w.source.ref,'chat:cb_m#4');assert.equal(w.source.kind,'chat');assert.match(w.source.name,/助手整理/)
  assert.equal(w.confidence,0.9)
  const dec=out.find(x=>x.kind==='decision');assert.equal(dec.source.ref,'chat:cb_m#6','按原话找回消息位置')
  const t=out.find(x=>x.kind==='task');assert.equal(t.source.ref,'chat:cb_m#4','找不到原话时挂在这一批开头');assert.match(t.key,/^chat:cb_m:ai:/)

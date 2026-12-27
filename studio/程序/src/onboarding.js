@@ -1,19 +1,17 @@
-// 上手引导（BOSS-7、FLY-12）。两件事：
-// 1. 真实空间第一次打开、还是空库时，首页换成一条四步的路（所名 → 同事 → 聊天记录或第一件事 → AI），每步可跳过，
-//    走完后首页给一张「接下来试试」卡，三件都做过就消失。设置里的「上手引导」可以重新打开。
+// 上手引导。两件事：
+// 1. 真实空间第一次打开、还是空库时，首页换成一张卡：公司叫什么、做哪一行、怎么称呼你。填完直接到助手那里，
+//    没激活的话先在那里填激活码（assistant.js 的同一张卡），第一句话已经写好在输入框里。设置里的「上手引导」可以重新打开。
+//    之后首页最下面给一张「接下来试试」卡，三件都做过就消失。
 // 2. Onboarding.tour(steps)：用页面上真实的元素做高亮导览（演示页的 60 秒导览在 showcase.js 里定义步骤）。
 // 全局名：Onboarding.start()、Onboarding.shouldShow(state)、Onboarding.home(fallback)、Onboarding.act(kind,a,z,el)、
-// Onboarding.afterBoot()、Onboarding.tour(steps,opts)。别人本轮才提供的 ChatImport、Assistant 都先判断存在再用。
+// Onboarding.afterBoot()、Onboarding.tour(steps,opts)。
 const Onboarding=(()=>{
  const KEY='studio.onboard.v1'
  let memory=null
- const blank=()=>({started:false,step:0,done:[],finished:false,skipped:false,nextHidden:false})
+ const blank=()=>({started:false,finished:false,skipped:false,nextHidden:false})
  function clean(v){
   const o=blank()
-  if(!v||typeof v!=='object')return o
-  o.started=v.started===true;o.finished=v.finished===true;o.skipped=v.skipped===true;o.nextHidden=v.nextHidden===true
-  o.step=Number.isInteger(v.step)&&v.step>=0&&v.step<4?v.step:0
-  o.done=Array.isArray(v.done)?[...new Set(v.done.filter(x=>Number.isInteger(x)&&x>=0&&x<4))]:[]
+  if(v&&typeof v==='object')for(const k of Object.keys(o))o[k]=v[k]===true
   return o
  }
  // The demo page and browsers without storage keep the progress in memory only.
@@ -29,11 +27,13 @@ const Onboarding=(()=>{
  }
  // ---------- 纯函数（有表驱动测试） ----------
  const list=v=>Array.isArray(v)?v:[]
- // "空库"：还没有项目、同事、事项、资料、派活、随手记，也没有待确认。
+ // "空库"：还没有项目、同事、事项、资料、派活、随手记、日程和台账，也没有待确认，公司档案里也没写做哪一行。
  function isEmpty(st){
   if(!st||typeof st!=='object')return false
+  const co=st.company||{}
   return !list(st.projects).length&&!list(st.people).some(x=>!x.left)&&!list(st.tasks).length&&!list(st.assets).length&&
-   !list(st.dispatch?.work).length&&!list(st.office?.jots).length&&!list(st.inbox).some(x=>x.status==='open')&&!list(st.practice?.lessons).length
+   !list(st.dispatch?.work).length&&!list(st.office?.jots).length&&!list(st.inbox).some(x=>x.status==='open')&&!list(st.practice?.lessons).length&&
+   !list(co.events).length&&!list(co.entries).length&&!list(co.ledgers).length&&!list(co.packs).length&&!co.profile?.industry
  }
  // Shown only in the owner's own space: on an empty one, or while a walk that was started is not finished or skipped.
  function eligible(st,flags,ctx={}){
@@ -42,24 +42,34 @@ const Onboarding=(()=>{
   if(f.finished||f.skipped)return false
   return f.started||isEmpty(st)
  }
- // The four steps. Step 3 depends on whether chat import exists in this build; step 4 on where the page runs.
- function plan(ctx={}){
-  return [
-   {id:'firm',title:'所名和颜色',after:'以后每天打开，页面顶上就是你们所的名字和颜色。'},
-   {id:'mates',title:'把同事加进来',after:'交代工作时写名字就能认出是谁；派出去的活记在他名下，谁还欠你东西一眼就能看到。'},
-   ctx.chat?{id:'chat',title:'放进聊天记录',after:'工作台会从聊天里找出交代过的事、别人答应你的事、客户提的要求，先放进「待确认」，你点确认才算数。'}
-    :{id:'first',title:'交代第一件事',after:'写一句话，人、项目、日期会自动认出来，并生成一段发给对方的消息，由你自己发出去。'},
-   {id:'ai',title:'选一种 AI 用法',after:ctx.ai==='here'?'用你自己订阅的 AI（Claude、ChatGPT 等）就够了：连上以后对它说「处理工作台」，它会整理聊天、写简报、看交回。也可以开「内置 AI」（增值），在后台自动做。AI 写的都先给你看，你确认了才算数。':
-    ctx.ai==='offline'?'这个单文件版本可以用「我的 AI」：要 AI 出手的地方点「复制给 AI」，再把回答贴回来。装在所里的电脑上以后，还能在「设置 → 连接我的 AI」里直接连上。':'AI 的用法要在所里那台电脑上设置。'}
-  ]
+ // The trades to choose from: packs made for one, the general one goes in by itself.
+ const trades=items=>list(items).filter(x=>x&&x.id&&x.name&&!x.base).slice(0,12)
+ // The trade of what is typed: its name, or the keyword that says most (「面包店」 is 餐饮). Follows match() in
+ // brain/packs.mjs, which picks the words of the pages, so the box that is ticked here and those words agree.
+ function tradeOf(text,packs){
+  const same=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+  for(const v of same(text).split(/[，。；、,.;!?\uff01？\/]+/).filter(Boolean)){
+   let best=null,top=0
+   for(const x of list(packs))for(const w of [x.name,...list(x.industries)]){
+    const k=same(w),at=v.lastIndexOf(k);if(!k||at<0||/^[a-z]+$/.test(k)&&(/[a-z]/.test(v[at-1]||'')||/[a-z]/.test(v[at+k.length]||'')))continue
+    const score=v===k?99:k.length*2+(at+k.length)/v.length
+    if(score>top){top=score;best=x}
+   }
+   if(best)return best
+  }
+  return null
  }
+ // What a pack puts into the records, in words: 3 本台账、6 条经验
+ const brings=c=>[[c?.ledgers,' 本台账'],[c?.lessons,' 条经验'],[c?.playbooks,' 套做法'],[c?.routines,' 件定时的事']].filter(([n])=>n>0).slice(0,3).map(([n,w])=>n+w).join('、')
+ // The first sentence, ready to send. It asks for questions, so somebody who does not know what to type still gets going.
+ const firstWords=(name,industry)=>'我们是'+(name||'一家小公司')+(industry?'，做'+industry+'的':'')+'。先问我几个问题，把公司的情况记下来，再说说你能帮我做什么。'
  // 「接下来试试」：三件事，做过的打勾；三件都做过（或老板收起）就不再出现。
  function nextItems(st){
   const lessons=list(st?.practice?.lessons).filter(x=>x.status!=='停用')
   return [
-   {id:'entry',title:'交代一件事',note:'比如「蓝雀周五前把平面图给我」。',act:'oEntry',done:!!(list(st?.tasks).length||list(st?.dispatch?.work).length||list(st?.office?.jots).length)},
-   {id:'lesson',title:'记一条经验',note:'比如「报价单一律发 PDF，增项单独列」。以后派活、验收时相似的事会提醒。',act:'slNote',done:lessons.some(x=>x.source?.kind!=='template')},
-   {id:'starter',title:'采用一份行业模板',note:'技能库里有现成的行业做法，采用后就是你的，可以按你们的做法改。',act:'nav:9',done:lessons.some(x=>x.source?.kind==='template')}
+   {id:'entry',title:'交代一件事',note:'比如「小林周五前把报价给我」。',act:'oEntry',done:!!(list(st?.tasks).length||list(st?.dispatch?.work).length||list(st?.office?.jots).length)},
+   {id:'lesson',title:'记一条经验',note:'比如「报价单一律发 PDF，写明有效期」。以后派活、验收时相似的事会提醒。',act:'slNote',done:lessons.some(x=>!['template','pack'].includes(x.source?.kind))},
+   {id:'starter',title:'看看现成的经验',note:'经验库里有现成的行业做法，采用后就是你的，可以按自己的习惯改。',act:'nav:9',done:lessons.some(x=>x.source?.kind==='template')}
   ]
  }
  function nextVisible(st,flags,ctx={}){
@@ -68,44 +78,48 @@ const Onboarding=(()=>{
   return nextItems(st).some(x=>!x.done)
  }
  // ---------- 页面 ----------
- const ctxNow=()=>({showcase:typeof showcase!=='undefined'&&showcase,space:typeof space!=='undefined'?space:'demo',
-  chat:typeof ChatImport!=='undefined'&&typeof ChatImport.open==='function',
-  ai:typeof served!=='undefined'&&served?(typeof localSeat!=='undefined'&&localSeat?'here':'remote'):'offline'})
- const shouldShow=st=>eligible(st,read(),ctxNow())
- const say=(t,cls='')=>'<p class="obAfter '+cls+'">'+ic('sparkles')+'<span><b>这一步之后：</b>'+h(t)+'</span></p>'
- const presets=()=>typeof accentPresets!=='undefined'&&Array.isArray(accentPresets)?accentPresets:['#9c5b3c','#3a6ea5','#2f6f5e','#6b4f8a','#7a5c2e','#b04a5a']
- let pickedColor=''
- function stepBody(i,c,step){
-  if(i===0){
-   const now=pickedColor||brand.accent||''
-   return '<label class="obField">你们所叫什么<input id="obFirm" type="text" maxlength="40" autocomplete="organization" enterkeyhint="done" placeholder="比如，青禾设计" value="'+h(brand.name||'')+'"></label>'+
-   '<div class="obField"><span>主色</span><span class="setSwatches">'+presets().map(x=>'<button type="button" class="swatch" data-act="obColor:'+h(x.slice(1))+'" style="background:'+h(x)+'" aria-label="用这个颜色 '+h(x)+'" aria-pressed="'+(x===now)+'"></button>').join('')+'</span></div>'+
-   say(step.after)+(c.ai==='here'?'<div class="entryRoute">'+ic('settings-2')+'<span>查图纸、检查任务表，或接入其他工具。</span>'+b('本机助手','obPrepare','link')+'</div>':'')+'<div class="obBtns">'+b('跳过','obSkip','link')+b('保存，下一步','obFirm','mainBtn','arrow-right')+'</div>'
-  }
-  if(i===1){
-   const have=s.people.filter(x=>!x.left)
-   return '<label class="obField">同事的名字<textarea id="obNames" maxlength="3000" rows="4" placeholder="青松鼠 主案&#10;蓝雀、灰鲸、橙鹿"></textarea></label>'+
-   hint('一行一个，或者用逗号、顿号隔开，可以带岗位。从聊天群成员列表里复制过来也行。')+'<p id="obNamesCount" class="hint" role="status">'+(have.length?'已经有 '+have.length+' 位：'+h(have.slice(0,6).map(x=>x.name).join('、'))+(have.length>6?'…':''):'')+'</p>'+
-   say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+(have.length?b('下一步','obNext','plain','arrow-right'):'')+b('添加','obMates','mainBtn','user-plus')+'</div>'
-  }
-  if(i===2){
-   if(step.id==='chat')return hint('把最近一两周和同事、客户的聊天工具聊天复制出来，或者选一份往年的项目清单、员工名单。只有你自己放进来的才会被读到，工作台不会去读你手机或电脑上的聊天软件。')+
-    // 所内服务版: an export tool may drop the chats into a folder every day (SPEC3 1); then it is read by itself.
-    (c.ai!=='offline'?hint('如果有导出工具每天把聊天记录放进电脑上的一个文件夹，点「接上文件夹」，以后工作台每天自己去读新增的内容。'):'')+
-    say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+b('放好了，下一步','obNext','plain','arrow-right')+(c.ai!=='offline'?b('接上文件夹','obWatch','plain','folder-open'):'')+b('放进聊天记录','obChat','mainBtn','clipboard-list')+'</div>'
-   return hint('想一件这两天要交代出去的事，写一句话就行。')+say(step.after)+'<div class="obBtns">'+b('跳过','obSkip','link')+b('记好了，下一步','obNext','plain','arrow-right')+b('写一句话','obFirst','mainBtn','pencil')+'</div>'
-  }
-  const go=c.ai==='here'
-  return (go?say(step.after):'<p class="obAfter quiet">'+ic('info')+'<span>'+h(step.after)+'</span></p>')+hint('不接也能用：交代、派活、验收、记经验都照常，只是不会自动帮你拆句子、起草消息。以后随时可以在设置里接上。')+
-   '<div class="obBtns">'+(go?b('先不接','obFinish','link')+b('去选 AI 用法','obAi','mainBtn','sparkles'):b('完成','obFinish','mainBtn','check'))+'</div>'
+ const ctxNow=()=>({showcase:typeof showcase!=='undefined'&&showcase,space:typeof space!=='undefined'?space:'demo'})
+ // Name and packs are settings of the computer: a paired phone may not change them, so it is not asked.
+ const onPhone=()=>served&&localSeat&&typeof ChatKit!=='undefined'&&typeof location!=='undefined'&&!ChatKit.isHere(location.hostname)
+ const shouldShow=st=>!onPhone()&&eligible(st,read(),ctxNow())
+ // The name for the owner and the trade packs are kept by the computer the workbench runs on.
+ const here=()=>served&&localSeat
+ // What is typed survives a redraw of the page: every draw() builds this card again.
+ let form={name:null,industry:'',address:'',pack:'',with:true},packs=null,packsWait=false,busy=''
+ function loadPacks(){
+  if(!here()||packs||packsWait)return
+  packsWait=true
+  api('brain/packs').then(v=>{packs=trades(v.items);fill()},()=>{packs=[]}).finally(()=>{packsWait=false})
+ }
+ const chosen=()=>list(packs).find(x=>x.id===form.pack)
+ function choices(){
+  if(!packs?.length)return ''
+  return '<span class="obTrades" role="group" aria-label="常见的行业">'+packs.map(x=>'<button type="button" class="obTrade" data-act="obTrade:'+h(x.id)+'" aria-pressed="'+(form.pack===x.id)+'">'+h(x.name)+'</button>').join('')+'</span>'
+ }
+ function packLine(){
+  const x=chosen(),what=x&&brings(x.counts)
+  return what?'<label class="tick"><input type="checkbox" id="obWith"'+(form.with?' checked':'')+'><span>同时放进这一行常用的 '+h(what)+'，以后可以改，也可以撤回</span></label>':''
+ }
+ function fill(){
+  const a=$('obTrades'),z=$('obPack');if(!a||!z)return
+  const at=document.activeElement?.getAttribute?.('data-act')
+  if(packs?.length)$('obIndustry').placeholder='选一个，或者自己写'
+  a.innerHTML=choices();z.innerHTML=packLine()
+  if(at?.startsWith('obTrade:'))a.querySelector('[data-act="'+CSS.escape(at)+'"]')?.focus({preventScroll:true})
  }
  function page(){
-  const f=read(),c=ctxNow(),steps=plan(c),i=f.step
-  const bar='<ol class="steps obSteps">'+steps.map((x,n)=>'<li'+(n===i?' aria-current="step"':'')+(f.done.includes(n)&&n!==i?' class="done"':'')+'><span>'+h(x.title)+'</span></li>').join('')+'</ol>'
-  return '<section class="obWrap" data-key="onboard"><div class="obHead"><div class="dateLine">'+h(fmt(d)+'　星期'+wday(d).slice(1))+'</div><h1>先花两分钟，把工作台变成你们所的</h1>'+
-  '<p>一共四步，每一步都能跳过。以后在「设置 → 上手引导」里可以重新打开。</p></div>'+bar+
-  '<div class="obCard" data-key="ob-step-'+i+'"><small class="obNo">第 '+(i+1)+' 步，共 4 步</small><h2>'+h(steps[i].title)+'</h2>'+stepBody(i,c,steps[i])+'</div>'+
-  '<div class="obFoot">'+b('以后再说，先看看首页','obSkipAll','link','arrow-right')+b('先看看示例','swap','link','eye')+'</div></section>'
+  loadPacks()
+  if(form.name===null)form.name=brand.name||''
+  if(!form.address&&globalThis.ownerAddress)form.address=globalThis.ownerAddress
+  if(!form.industry&&s.company?.profile?.industry)form.industry=s.company.profile.industry
+  const input=(id,label,value,sample,max,extra='')=>'<label class="obField">'+label+'<input id="'+id+'" type="text" maxlength="'+max+'" autocomplete="off" enterkeyhint="next" placeholder="'+h(sample)+'" value="'+h(value)+'"'+extra+'></label>'
+  return '<section class="obWrap" data-key="onboard"><div class="obHead"><h1>先认识一下</h1><p>'+(served?'填好以后，助手就知道你是谁、该用什么说法。':'填好以后，这里就是你自己的工作台。')+'以后在设置里都能改。</p></div>'+
+  '<div class="obCard" data-key="ob-card">'+
+   input('obFirm','公司或店叫什么',form.name,'例如，老街面馆',40)+
+   '<div class="obPick">'+input('obIndustry','做哪一行',form.industry,packs?.length?'选一个，或者自己写':'例如，餐饮、汽车维修',60)+'<div id="obTrades">'+choices()+'</div><div id="obPack">'+packLine()+'</div></div>'+
+   (here()?input('obAddress','助手怎么称呼你',form.address,'例如，陈姐',14):'')+
+   '<div class="obBtns">'+b('先跳过','obSkipAll','link')+b(busy||(served?'好了，去见助手':'好了，开始用'),'obBegin','mainBtn','arrow-right',busy?'disabled':'')+'</div></div>'+
+  '<div class="obFoot">'+b('先看看示例（一家设计公司的）','swap','link','eye')+'</div></section>'
  }
  function nextCard(){
   const items=nextItems(s)
@@ -113,98 +127,78 @@ const Onboarding=(()=>{
   items.map(x=>x.done?'<div class="obTry done">'+ic('circle-check')+'<span><b>'+h(x.title)+'</b><small>做过了</small></span></div>':
    '<button type="button" class="obTry" data-act="'+h(x.act)+'">'+ic('arrow-right')+'<span><b>'+h(x.title)+'</b><small>'+h(x.note)+'</small></span></button>').join('')+'</div></section>'
  }
- // Called by draw() for the home page: the walk, or the usual home with the "接下来试试" card on top.
+ // Called by draw() for the home page: the card, or the usual home with 「接下来试试」 at its end.
  function home(fallback){
   if(shouldShow(s))return page()
-  const html=fallback()
-  if(!nextVisible(s,read(),ctxNow()))return html
-  // The first screen answers "what waits for me" (SPEC 3.7): once something does, the card moves below it.
-  let busy=false;try{{const c=Dispatch.home(s,d).counts;busy=c.title>0||c.inbox>0}}catch{}
-  return busy?html+nextCard():nextCard()+html
- }
- function advance(from,doneIt=true){
-  const f=read(),done=doneIt?[...new Set([...f.done,from])]:f.done
-  if(from>=3)return finish(done)
-  write({started:true,step:from+1,done});draw();window.scrollTo(0,0)
- }
- function finish(done){
-  if(typeof deskUI==='function'&&deskUI())sessionStorage.removeItem('desk-tour')
-  write({started:true,finished:true,done:done||read().done})
-  draw();window.scrollTo(0,0)
-  notice('准备好了。首页的「接下来试试」里有三件可以先做的事。')
+  return fallback()+(nextVisible(s,read(),ctxNow())?nextCard():'')
  }
  function start(){
   if(ctxNow().showcase){if(typeof showcaseTour==='function')showcaseTour();return}
-  if(typeof deskUI==='function'&&deskUI())sessionStorage.setItem('desk-tour','1')
+  form={name:null,industry:'',address:'',pack:'',with:true}
   write({...blank(),started:true})
   if(typeof space!=='undefined'&&space!=='private'&&typeof action==='function')return action('swap')
   if(typeof navigate==='function')navigate(0);else draw()
  }
- async function act(kind,a,z,el){
-  const f=read()
+ async function begin(){
+  if(busy)return
+  const name=form.name.trim(),industry=form.industry.trim(),address=form.address.trim(),pack=form.with?chosen():null
+  if(!name){$('obFirm')?.focus();throw Error('先写公司或店的名字')}
+  // Started now, so a reload in the middle comes back to this card instead of losing it.
+  write({started:true})
+  busy='正在准备…';draw()
+  let missed=''
+  try{
+   await brandWrite({name})
+   if(industry&&industry!==(s.company?.profile?.industry||''))await save({type:'c-profile',set:{industry}})
+   if(here()){
+    if(address)try{await api('brain/prefs',{address})}catch(e){missed='称呼没有存上：'+e.message}
+    if(pack&&!pack.installed)try{await api('brain/packs',{op:'install',id:pack.id});await syncWork('quiet')}catch(e){missed='这一行的台账和经验没有放进来：'+e.message}
+   }
+  }catch(e){busy='';draw();throw e}
+  busy=''
+  write({started:true,finished:true})
+  view=0;project='';draw();window.scrollTo(0,0)
+  if(missed)notice(missed+'。以后在设置里可以再试。')
+  // The single file has no assistant to go to: the home page is the start there.
+  if(!served||typeof BossChat==='undefined')return
+  await BossChat.refresh().catch(()=>{})
+  BossChat.open({text:firstWords(name,industry),gate:true})
+ }
+ async function act(kind,a){
   switch(kind){
-   case 'obColor':{
-    const hex='#'+String(a||'').toLowerCase()
-    ensure(/^#[0-9a-f]{6}$/.test(hex),'颜色不对')
-    if(typeof accentReadable==='function'&&!accentReadable(hex).ok)return notice('这个颜色太浅，文字会看不清，换深一点的颜色。')
-    pickedColor=hex
-    document.querySelectorAll('.obCard .swatch').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.act==='obColor:'+hex.slice(1))))
-    return
+   case 'obTrade':{
+    const x=list(packs).find(p=>p.id===a);if(!x)return
+    const off=form.pack===a
+    form.pack=off?'':a;form.industry=off?'':x.name
+    const n=$('obIndustry');if(n)n.value=form.industry
+    return fill()
    }
-   case 'obFirm':{
-    const name=($('obFirm')?.value||'').trim()
-    if(name||pickedColor)await brandWrite({...(name?{name}:{}),...(pickedColor?{accent:pickedColor}:{})})
-    pickedColor=''
-    return advance(0,!!name)
-   }
-   case 'obMates':{
-    const text=$('obNames')?.value||''
-    ensure(text.trim(),'写下至少一个名字，或者点「跳过」')
-    if(typeof managerSubmit==='function')await managerSubmit('oMates','',{names:text})
-    else{
-     const rows=splitNames(text),taken=new Set(s.people.filter(x=>!x.left).map(x=>x.name)),fresh=rows.filter(x=>!taken.has(x.name))
-     ensure(fresh.length,'这些同事都已经在名单里了')
-     for(const x of fresh)await save({type:'staff',name:x.name,role:x.role||'未设岗位'})
-    }
-    return advance(1)
-   }
-   case 'obChat':
-    write({started:true,done:[...new Set([...f.done,2])]})
-    if(typeof ChatImport!=='undefined'&&typeof ChatImport.open==='function')return ChatImport.open()
-    return notice('这个版本还不能放聊天记录。可以先点「跳过」。')
-   case 'obWatch':
-    write({started:true})
-    return Settings.open('watch')
-   case 'obFirst':
-    write({started:true,done:[...new Set([...f.done,2])]})
-    return captureOne()
-   case 'obPrepare':return Settings.open('agent')
-   case 'obAi':
-    write({started:true,finished:true,done:[...new Set([...f.done,3])]})
-    if(typeof Assistant!=='undefined'&&typeof Assistant.openSettings==='function')return Assistant.openSettings()
-    return Settings.open('ai')
-   case 'obNext':return advance(f.step,f.done.includes(f.step))
-   case 'obSkip':return advance(f.step,false)
-   case 'obFinish':return finish()
+   case 'obBegin':return begin()
    case 'obSkipAll':
-    if(typeof deskUI==='function'&&deskUI())sessionStorage.removeItem('desk-tour')
     write({started:true,skipped:true})
     draw();window.scrollTo(0,0)
-    return notice('好的。想再走一遍，到「设置 → 上手引导」。')
+    return notice('好的。想再填，到「设置 → 上手引导」。')
    case 'obNextHide':write({nextHidden:true});return draw()
    case 'obNextShow':write({nextHidden:false});return notice('「接下来试试」已经放回首页。')
    case 'obRestart':return start()
    case 'obTour':if(typeof showcaseTour==='function')return showcaseTour();return
   }
-  throw Error('请刷新后再试')
+  throw Error('刷新页面再试一次')
  }
+ const fields={obFirm:'name',obIndustry:'industry',obAddress:'address'}
  document.addEventListener('input',e=>{
-  if(e.target.id!=='obNames'||!$('obNamesCount'))return
-  const rows=splitNames(e.target.value),taken=new Set(s.people.filter(x=>!x.left).map(x=>x.name)),fresh=rows.filter(x=>!taken.has(x.name))
-  $('obNamesCount').textContent=rows.length?'会添加 '+fresh.length+' 位'+(fresh.length?'：'+fresh.slice(0,8).map(x=>x.name).join('、')+(fresh.length>8?'…':''):'')+(rows.length>fresh.length?'。'+(rows.length-fresh.length)+' 位已经在名单里':''):''
+  const k=fields[e.target.id]
+  if(e.target.id==='obWith')form.with=e.target.checked
+  if(!k)return
+  form[k]=e.target.value
+  // Typing a trade chooses its pack, in whatever words; the line with the tick shows what comes with it. No match: no pack.
+  if(k==='industry'){const hit=tradeOf(e.target.value,packs);if((hit?.id||'')!==form.pack){form.pack=hit?.id||'';fill()}}
  })
  document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&!e.isComposing&&e.target.id==='obFirm'){e.preventDefault();act('obFirm').catch(showError)}
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229||!fields[e.target.id])return
+  e.preventDefault()
+  const all=[...document.querySelectorAll('.obCard .obField input')],next=all[all.indexOf(e.target)+1]
+  if(next)next.focus();else act('obBegin').catch(showError)
  })
  // ---------- 高亮导览 ----------
  // steps: [{find:()=>Element|null, title, text, before?:()=>void|Promise, when?:()=>bool, actions?:[{label, run, main?}]}]
@@ -306,13 +300,13 @@ const Onboarding=(()=>{
   render(st,c){
    if(c.showcase)return '<p>用页面上真实的例子，60 秒走一遍：谁还欠你东西、怎么交代、怎么验收。</p>'+setRow('导览','随时可以重看，按 Esc 或点「跳过」就能停下。',b('重看导览','obTour','mainBtn','circle-arrow-right'))
    const f=read()
-   return '<p>第一次进入「我的设计所」时的四步：所名、同事、'+(ctxNow().chat?'聊天记录':'第一件事')+'、AI 用法。</p>'+
-   setRow('重新走一遍',f.finished?'上次已经走完了。':f.skipped?'上次跳过了。':f.started?'还没走完。':'还没开始。',b('打开上手引导','obRestart','mainBtn','arrow-right'))+
+   return '<p>第一次打开时填的三样：公司叫什么、做哪一行、助手怎么称呼你。</p>'+
+   setRow('重新填一遍',f.finished?'上次已经填好了。':f.skipped?'上次跳过了。':f.started?'还没填完。':'还没开始。',b('打开上手引导','obRestart','mainBtn','arrow-right'))+
    (f.finished&&f.nextHidden&&nextItems(s).some(x=>!x.done)?setRow('接下来试试','首页那张提示卡被收起了。',b('放回首页','obNextShow','plain','undo-2')):'')
   }})
  // After the first page is drawn: the demo page offers its tour once.
  function afterBoot(){
-  if(ctxNow().showcase&&!(typeof DayView!=='undefined'&&DayView.enabled())&&typeof showcaseFirstRun==='function')try{showcaseFirstRun()}catch(e){console.error(e)}
+  if(ctxNow().showcase&&typeof showcaseFirstRun==='function')try{showcaseFirstRun()}catch(e){console.error(e)}
  }
- return {start,shouldShow,home,act,afterBoot,tour,end:()=>tourEnd(false),firstVisible,isEmpty,eligible,plan,nextItems,nextVisible,clean}
+ return {start,shouldShow,home,act,afterBoot,tour,end:()=>tourEnd(false),firstVisible,isEmpty,eligible,nextItems,nextVisible,clean,trades,tradeOf,brings,firstWords}
 })()

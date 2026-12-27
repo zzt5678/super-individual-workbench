@@ -29,7 +29,10 @@ function morphNode(old,neu){
  // Forms enhanced by setupFields own their markup; keep them while in use, otherwise take the fresh copy.
  if(old.nodeName==='FORM'&&old.studioFields){if(!old.contains(document.activeElement))old.replaceWith(neu);return}
  if(old.hasAttribute('data-keep')&&old.getAttribute('data-keep')===neu.getAttribute('data-keep'))return
+ // A field marked data-typed keeps what was typed and not saved yet, as long as the saved value is still the same.
+ const typed=old.nodeName==='INPUT'&&old.hasAttribute('data-typed')&&old.value!==old.defaultValue&&old.defaultValue===neu.defaultValue
  morphAttrs(old,neu)
+ if(typed)return
  if(old.nodeName==='TEXTAREA'){if(!focused&&old.value!==neu.value)old.value=neu.value;return}
  if(old.nodeName==='INPUT'){
   if(!focused){if(old.type==='checkbox'||old.type==='radio')old.checked=neu.checked;else if(old.type!=='file'&&old.value!==neu.value)old.value=neu.value}
@@ -133,10 +136,21 @@ function markCopied(btn){
 }
 let lastClick={el:null,at:0}
 const copyTarget=()=>lastClick.el?.isConnected&&Date.now()-lastClick.at<4000&&lastClick.el.matches('button,a')?lastClick.el:null
+// The phone opens the workbench over plain http on the shop's network, where browsers keep navigator.clipboard away.
+// The old way still works there: a hidden field, selected and copied. Inside an open dialog, or it could not be selected.
+function plainCopy(text){
+ const n=document.createElement('textarea'),back=document.activeElement,modal=[...document.querySelectorAll('dialog[open]')].at(-1)
+ n.value=text;n.readOnly=true;n.setAttribute('aria-hidden','true');n.className='copyAside'
+ ;(modal||document.body).append(n)
+ try{n.focus({preventScroll:true});n.select();n.setSelectionRange(0,text.length);return document.activeElement===n&&document.execCommand('copy')===true}catch{return false}finally{n.remove();back?.focus?.({preventScroll:true})}
+}
+async function toClipboard(text){
+ if(navigator.clipboard?.writeText)try{await navigator.clipboard.writeText(text);return true}catch{}
+ return plainCopy(text)
+}
 async function copyText(text,btn=copyTarget()){
  try{
-  if(!navigator.clipboard?.writeText)throw Error('no clipboard')
-  await navigator.clipboard.writeText(text)
+  if(!await toClipboard(text))throw Error('no clipboard')
   if(btn)markCopied(btn);else notice('已复制')
   return true
  }catch{manualText(text);return false}
@@ -274,10 +288,11 @@ function finishClose(){
  placeToast()
  focusBack()
  sheetHistoryRelease()
- if(served&&s&&typeof syncWork==='function'&&[0,3,8,9,10].includes(view)&&!reopenDialog)setTimeout(()=>syncWork(),60)
+ if(served&&s&&typeof syncWork==='function'&&[0,1,2,3,8,9,10,13,14].includes(view)&&!reopenDialog)setTimeout(()=>syncWork(),60)
 }
 function focusBack(){
- if(sheetShown())return
+ // Someone who went on typing to the assistant keeps the cursor there.
+ if(sheetShown()||document.activeElement?.closest?.('.chat'))return
  const pick=act=>act?[...document.querySelectorAll('#main [data-act],#mast [data-act]')].find(el=>el.getAttribute('data-act')===act):null
  const el=lastFocus?.isConnected&&lastFocus!==document.body&&!lastFocus.closest('#dlg,[hidden]')?lastFocus:pick(lastFocusAct)
  if(el){el.focus({preventScroll:true});return}

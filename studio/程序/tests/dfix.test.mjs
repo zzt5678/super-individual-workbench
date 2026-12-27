@@ -17,13 +17,15 @@ let n=0
 const act=(s,c,via)=>change(s,c,d,'df'+(++n),via)
 const mine={kind:'agent',name:'Claude',ref:''}
 const propose=(s,items)=>act(s,{type:'inbox-add',by:'tok_c',items:items.map(x=>({source:mine,...x}))},'外部助手 · Claude')
+// The proposals below speak of 设计深化: a design firm, as it was before phases followed the trade.
+const studio=(s=emptyState())=>({...s,company:{...s.company,profile:{...s.company?.profile,industry:'室内设计'}}})
 const lastOpen=(s,kind)=>s.inbox.find(x=>x.kind===kind&&x.status==='open')
 // What the boss or the AI may read: plain unsegmented text, never a program error.
 const human=(t,where)=>{assert(/[\u4e00-\u9fa5]/.test(String(t)),where+'：'+t);assert.doesNotMatch(String(t),/Cannot|undefined|TypeError|ReferenceError|is not a function|reading '|null/,where)}
 
 // ---------------- D1 ----------------
 test('D1(a) 改项目：目标项目还在待确认里，预览、检查、list_inbox 的说法都是「改项目「X」：…（要先确认新增的「X」，这条才能确认）」',()=>{
- let s=propose(emptyState(),[{kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'}}])
+ let s=propose(studio(),[{kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'}}])
  const item={kind:'project-update',payload:{project:'茶室样例甲',set:{phase:'设计深化',client:'小海鸥'}}}
  const c=inboxCheck(s,{source:mine,...item},d)
  assert.equal(c.ok,true,c.problems.join());assert.match(c.what,/^改项目「茶室样例甲」：阶段 需求沟通 → 设计深化；客户 没写 → 小海鸥$/)
@@ -136,7 +138,7 @@ test('D1(c) 预览和检查里的程序异常：老板和 AI 只看到一句人�
 
 test('D1(e) 升级前存进库里的改项目提议（目标当时还在待确认）：升级后能正常显示，确认新项目后能确认',()=>{
  // 和旧版本存下的一模一样：两条 open 的提议，第二条指着第一条要新建的项目。
- const old={...emptyState(),rev:9,inbox:[
+ const old={...studio(),rev:9,inbox:[
   {id:'old_1',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project-update',payload:{project:'茶室样例甲',set:{phase:'设计深化',client:'小海鸥'}},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k1',via:'外部助手 · Claude',by:'tok_c'},
   {id:'old_0',at:d,source:{kind:'agent',name:'Claude',ref:''},kind:'project',payload:{name:'茶室样例甲',brief:'茶空间'},quote:'',speaker:'',when:'',confidence:0.7,status:'open',decidedAt:'',result:null,key:'k0',via:'外部助手 · Claude',by:'tok_c'}
  ]}
@@ -169,7 +171,7 @@ test('D2 往年项目表：中止、取消这类的行不变成进行中的项�
   if(want==='stop'){assert(!x,'「'+st+'」不该提议：'+JSON.stringify(x));return}
   assert(x,'「'+st+'」要提议')
   const p=inboxPreview(s,{...x,id:'x'},d)
-  if(want==='past')assert.match(p.text,/^登记已交付的旧项目「旧项目\d+」/,st)
+  if(want==='past')assert.match(p.text,/^登记已完成的旧项目「旧项目\d+」/,st)
   else assert.match(p.text,/^新建项目「旧项目\d+」/,st)
  })
  assert.equal(ChatParse.tableStopped(t),rows.filter(r=>r[2]==='stop').length)
@@ -273,7 +275,7 @@ test('D6 原文：标题行不算消息；粗略数出称呼才列；还不知�
  assert.deepEqual(ChatParse.rawSpeakers(['会议纪要','备注：明天去工地','时间：下午三点','地点：工地']),[],'「备注：」「时间：」不是称呼')
  const s=emptyState()
  const m=AIPrompt.job('extract',AIPrompt.material('extract',s,{text,raw:true},{day:d}))
- assert.match(m,/还不知道老板在聊天里叫什么，请根据内容判断，并用 alias 提议（is 写 self）/);assert.doesNotMatch(m,/显示为：未知/)
+ assert.match(m,/还不知道老板在聊天里叫什么。.*alias 提议（is 写 self）.*看不出来就不提/);assert.doesNotMatch(m,/显示为：未知/)
  const known=AIPrompt.job('extract',AIPrompt.material('extract',{...s,selfAliases:['老蓝']},{text},{day:d}))
  assert.match(known,/老板本人在聊天里可能显示为：老蓝/)
 })
@@ -294,11 +296,12 @@ async function boot(t){
 }
 test('服务端：表格交给我的 AI（列出规则放进去的、中止的不登记）；改项目四处说法一致；交回回执分开说；材料正文只出现一次',async t=>{
  const {admin,mint,tool,mcp}=await boot(t)
+ assert.equal((await admin('/api/v1/change',{rev:(await admin('/api/v1/state')).body.state.rev,command:{type:'c-profile',set:{industry:'室内设计'}}})).status,200)
+ const T=await mint('Claude','process')                          // connected first: without an AI of his own the rules read the folder
  const ext=temp(t,'dfix-ext-')
  writeFileSync(join(ext,'往年项目.csv'),'项目,年份,客户,状态,交付日期,备注\n旧房样板甲,2023,己先生（虚构）,已交付,2023-09-30,老洋房\n住宅样板戊,2025,开发商甲（虚构）,中止,,甲方取消\n办公样板甲,2026,客户戊（虚构）,进行中,,在做\n')
  mkdirSync(join(ext,'群'));writeFileSync(join(ext,'群','对接群.txt'),['[2026-12-17 10:03] 老蓝: 对接甲好，欢迎欢迎','[2026-12-17 10:05] 小海鸥: 茶室样例甲下周进入深化，我是业主方对接人','[2026-12-17 10:06] 老蓝: 好的，深化方案下周三前发你'].join('\n'))
  assert.equal((await admin('/api/v1/watch',{path:ext,label:'聊天'})).status,201)
- const T=await mint('Claude','process')
  const jobs=(await tool(T,'get_queue')).body.data.jobs.filter(j=>j.id.startsWith('watch:'))
  // D2 + D3：表格由规则处理完，返回列出放进去的每一条，提示 AI 看一眼
  const csv=(await tool(T,'take_job',{id:jobs.find(j=>/往年项目/.test(j.source)).id})).body

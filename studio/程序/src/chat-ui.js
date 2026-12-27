@@ -2,6 +2,9 @@
 // available()、batches()、showSource(ref)。所内版把原文交给工作台保存并在那里分批整理；离线演示页全部在浏览器里跑，
 // 原文存在这个浏览器里（互动演示只在本页内存里）。所有结果只进「待确认」，老板点确认才生效。
 const ChatImport=(()=>{
+ // The company's own word for 项目, and whether it is a design firm, when the page can tell.
+ const firmSay=v=>typeof deskSay==='function'?deskSay(v):v
+ const trade=()=>typeof designs==='function'&&designs()
  const esc=v=>typeof h==='function'?h(v):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
  const isDemo=()=>typeof showcase!=='undefined'&&!!showcase
  const online=()=>typeof served!=='undefined'&&!!served&&!isDemo()
@@ -11,9 +14,9 @@ const ChatImport=(()=>{
  const say=t=>{if(typeof notice==='function')notice(t)}
  const words=e=>typeof errorText==='function'?errorText(e):String(e?.message||e||'没有完成')
  const call=(path,method='GET',body)=>api(path,method==='GET'&&body===undefined?{method}:{method,body,timeout:method==='POST'&&path==='chat/batches'?600000:60000})
- const statusNames={running:'正在整理',waiting:'等你的 AI 来整理',paused:'已暂停',failed:'有几批没整理成',done:'完成',deleting:'正在删除'}
+ const statusNames={running:'正在整理',waiting:'等着整理',paused:'已暂停',failed:'有几批没整理成',done:'完成',deleting:'正在删除'}
  const howNames={exact:'名字一致',derived:'常用称呼',note:'备注里有名字',contains:'名字里包含',saved:'上次记住的',self:'',hint:'看名字像客户或外部'}
- const AI_HINT='接上 AI 后，还能从同一段记录里找出规则认不出的待办、决定和经验。'
+ const AI_HINT='助手开通后，还能从同一段记录里找出规则认不出的待办、决定和经验。'
  const BIG=200000
  // ---------- storage for pages without the workbench (offline file, public demo) ----------
  const Local=(()=>{
@@ -118,9 +121,9 @@ const ChatImport=(()=>{
   const big=W.text.length>BIG
   return '<div class="pills" role="group" aria-label="导入什么">'+
    '<button type="button" data-ci="mode:chat" aria-pressed="'+chat+'">聊天记录</button><button type="button" data-ci="mode:data" aria-pressed="'+!chat+'">往年资料</button></div>'+
-   (chat?p_('单聊、群聊都可以。粘贴一段，或选导出的文件（.txt .csv .html .json）。'):p_('从表格里整块复制（带表头），或选 .csv 文件：项目清单、同事名单、客户、供应商、材料价格、经验做法都认。往年总结、制度、流程这类文字也可以直接粘贴。'))+
+   (chat?p_('单聊、群聊都可以。粘贴一段，或选导出的文件（.txt .csv .html .json）。'):p_('从表格里整块复制（带表头），或选 .csv 文件：'+firmSay('项目清单')+'、同事名单、客户、供应商、'+(trade()?'材料价格':'价格')+'、经验做法都认。往年总结、制度、流程这类文字也可以直接粘贴。'))+
    (big?'<div class="setRow"><div><b>已读取「'+esc(W.fileName||'粘贴的内容')+'」</b><small>'+W.text.length+' 字，内容太长就不在这里显示了</small></div><div class="setCtl">'+btn('换一份','clear','ghostBtn')+'</div></div>'
-    :'<label>'+(chat?'把聊天记录粘贴到这里':'把表格或文字粘贴到这里')+'<textarea id="ciText" rows="9" maxlength="'+BIG+'" placeholder="'+esc(chat?'比如：\n橙鹿 2026/12/18 9:15\n好的，我周四上午发你':'比如从表格复制：\n项目名称\t客户\t面积\n借景小院\t丙先生\t320')+'">'+esc(W.text)+'</textarea></label>')+
+    :'<label>'+(chat?'把聊天记录粘贴到这里':'把表格或文字粘贴到这里')+'<textarea id="ciText" rows="9" maxlength="'+BIG+'" placeholder="'+esc(chat?'比如：\n橙鹿 2026/12/18 9:15\n好的，我周四上午发你':trade()?'比如从表格复制：\n项目名称\t客户\t面积\n借景小院\t丙先生\t320':'比如从表格复制：\n'+firmSay('项目名称')+'\t客户\t日期\n'+(/订单|项目/.test(firmSay('项目'))?'春节备货':'春季第一批')+'\t丙先生\t2026-12-18')+'">'+esc(W.text)+'</textarea></label>')+
    '<div class="tools"><label class="softBtn setFile"><span>选择文件</span><input type="file" id="ciFile" accept=".txt,.csv,.tsv,.md,.html,.htm,.json,.jsonl,.ndjson,.log,text/plain,text/csv,text/html,application/json" data-max-each="31457280" data-max-label="最多 30 MB" hidden></label>'+
    (chat?btn('用示例群聊试一下','sample','ghostBtn'):'')+(typeof pasteText==='function'?btn('从剪贴板粘贴','readClipboard','ghostBtn'):'')+'</div>'+
    (chat?'':p_('Excel、Word、PDF 文件不直接读：表格请另存为 CSV 或直接复制粘贴，文档请复制文字粘贴进来。'))+
@@ -141,22 +144,22 @@ const ChatImport=(()=>{
   const range=p.range.from?p.range.from+(p.range.to&&p.range.to!==p.range.from?' 至 '+p.range.to:''):'没有日期'
   return '<p>认出 <b>'+p.messages.length+'</b> 条消息，'+rows.length+' 位说话的人（'+esc(range)+'）。格式：'+esc(p.label)+(p.inner?'（'+esc(p.innerLabel)+'）':'')+'。</p>'+
    p.warnings.map(w=>p_(w)).join('')+
-   '<h3>这些人分别是谁</h3>'+p_('认出来的已经选好了，没认出的请选一下。选「忽略」会从本批原文和 AI 材料中排除该人的消息。其他人转述的内容仍会保留。')+
+   '<h3>这些人分别是谁</h3>'+p_('认出来的已经选好了，没认出的请选一下。选「忽略」会从本批原文和给助手的材料中排除该人的消息。其他人转述的内容仍会保留。')+
    shown.map((r,i)=>'<div class="setRow" data-key="ci'+i+'"><div><b>'+esc(r.name)+'</b><small>'+r.count+' 条'+(howNames[r.how]?' · '+esc(howNames[r.how]):'')+'</small>'+(sample.has(r.name)?'<small class="ciExample">“'+esc(sample.get(r.name))+'”</small>':'')+'</div><div class="setCtl"><select data-ci-map="'+i+'" aria-label="'+esc(r.name)+' 是谁">'+options(r)+'</select></div></div>'+
     (W.newFor===i?'<div class="setRow ciNew"><div><label>新同事的名字<input id="ciNewName" maxlength="40" value="'+esc(ChatParse.cleanName(r.name).base||r.name)+'"></label><label>岗位（可不填）<input id="ciNewRole" maxlength="50"></label></div><div class="setCtl">'+btn('建好','newStaff:'+i,'mainBtn')+btn('不建了','newCancel','ghostBtn')+'</div></div>':'')).join('')+
    (rows.length>60?p_('还有 '+(rows.length-60)+' 位说话少的人，按「客户或外部」处理。'):'')+
-   '<h3>对应哪个项目</h3><label>这段聊天是关于<select id="ciProject"><option value="auto"'+(W.project==='auto'?' selected':'')+'>按消息内容自动分配</option>'+live().map(x=>'<option value="'+esc(x.id)+'"'+(W.project===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'<option value=""'+(W.project===''?' selected':'')+'>不挂项目</option></select></label>'+
+   '<h3>'+firmSay('对应哪个项目')+'</h3><label>这段聊天是关于<select id="ciProject"><option value="auto"'+(W.project==='auto'?' selected':'')+'>按消息内容自动分配</option>'+live().map(x=>'<option value="'+esc(x.id)+'"'+(W.project===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'<option value=""'+(W.project===''?' selected':'')+'>'+firmSay('不挂项目')+'</option></select></label>'+
    '<label class="check"><input type="checkbox" id="ciRemember"'+(W.remember?' checked':'')+'> 记住这些对应，下次导入自动认出</label>'+
    actions(btn('上一步','back','ghostBtn'),btn('下一步','next2','mainBtn'))
  }
  function step2data(){
   if(W.source==='table'){
    const t=W.table
-   const kinds=[...Object.entries(ChatParse.tableKinds).map(([k,v])=>[k,v.label]),['other','其他表格']]
-   return '<p>认成了 <b>'+esc(t.label)+'</b>，共 '+t.rows.length+' 行。</p>'+
+   const kinds=[...Object.entries(ChatParse.tableKinds).map(([k,v])=>[k,firmSay(v.label)]),['other','其他表格']]
+   return '<p>认成了 <b>'+esc(firmSay(t.label))+'</b>，共 '+t.rows.length+' 行。</p>'+
     '<label>这张表是<select id="ciTableKind">'+kinds.map(([k,n])=>'<option value="'+esc(k)+'"'+(k===t.kind?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'+
     p_('表头：'+t.headers.join('、')+'。主要按「'+t.nameCol+'」这一列整理。')+
-    (ChatParse.tableStopped?.(t)?p_('有 '+ChatParse.tableStopped(t)+' 行状态是中止（或取消、暂停、流标这类），不会登记：工作台只分进行中和已交付，记成哪个都不对。'):'')+
+    (ChatParse.tableStopped?.(t)?p_('有 '+ChatParse.tableStopped(t)+ended(' 行状态是中止（或取消、暂停、流标这类），不会登记：工作台只分进行中和已交付，记成哪个都不对。')):'')+
     (t.dropped.length?p_('「'+t.dropped.join('」「')+'」这类联系方式不会放进去。'):'')+
     '<ul class="ciPreview">'+t.rows.slice(0,3).map(r=>'<li>'+esc(Object.entries(r).filter(([,v])=>v).map(([k,v])=>k+'：'+v).join('；').slice(0,120))+'</li>').join('')+'</ul>'+
     actions(btn('上一步','back','ghostBtn'),btn('下一步','next2','mainBtn'))
@@ -170,42 +173,41 @@ const ChatImport=(()=>{
  // What one piece is called: chat messages, table rows, or paragraphs of a document.
  const unit=()=>!W||W.mode==='chat'?'条消息':W.source==='table'?'行':'段'
  function messagesNow(){return W.mode==='chat'?ChatParse.includeSpeakers(W.parsed.messages,mapObj()):W.source==='table'?ChatParse.tableMessages(W.table):W.paras}
- const myWay=()=>{try{return typeof MyAI!=='undefined'&&MyAI&&typeof MyAI.mode==='function'?MyAI.mode():''}catch{return ''}}
- // The built-in AI only runs when the AI way is 内置 AI (or the page does not know the ways yet).
+ // The assistant, when it is active and there is something for it to read.
  function aiInfo(){
-  if(!['','builtin'].includes(myWay()))return null
   const x=W.info?.ai
   return online()&&x?.available&&(W.source==='chat'||W.source==='prose')?x:null
  }
+ // An AI the boss connected himself takes the work when the assistant is not there.
+ const mineReady=()=>typeof MyAI!=='undefined'&&MyAI.connected?.()===true
  function step3(){
   const msgs=messagesNow(),items=W.preview||[],by=ChatParse.summary(items)
   const ignored=W.mode==='chat'?W.parsed.messages.length-msgs.length:0
-  if(!W.freshMessages?.length&&W.dup)return '<div class="setInfo" role="status">这 '+W.dup+' '+unit()+'以前导入过，没有新内容。不会重复创建记录，也不会调用 AI。</div>'+actions(btn('上一步','back','ghostBtn'),btn('再导入一份','again','mainBtn'))
+  if(!W.freshMessages?.length&&W.dup)return '<div class="setInfo" role="status">这 '+W.dup+' '+unit()+'以前导入过，没有新内容。不会重复创建记录，也不会请教助手。</div>'+actions(btn('上一步','back','ghostBtn'),btn('再导入一份','again','mainBtn'))
   const chars=msgs.reduce((n,m)=>n+m.text.length,0)
   const fresh=W.freshMessages||msgs
   const parts=ChatParse.parts(fresh,12000).length
   const kinds=Object.entries(by).map(([k,n])=>(ChatParse.kindNames[k]||k)+' '+n+' 条').join('、')
-  const ai=aiInfo(),mine=myWay()==='mine'&&(W.source==='chat'||W.source==='prose')
+  const ai=aiInfo(),mine=!ai&&online()&&mineReady()&&(W.source==='chat'||W.source==='prose')
   // Speakers left at 「请选」 in step 2: say so here, with a way back (extract treats them as outsiders).
   const loose=W.mode==='chat'?(W.rows||[]).slice(0,60).filter(r=>!r.type).length:0
   return '<label>这批叫什么<input id="ciName" maxlength="60" value="'+esc(W.name)+'"></label>'+
    (loose?'<div class="entryRoute">'+(typeof ic==='function'?ic('info'):'')+'<span>还有 '+loose+' 人没对上：他们的话按外人处理，不会算成你交代的事，也不会记到同事名下。</span>'+btn('回去对一下','back','link')+'</div>':'')+
-   (ignored?p_('已排除 '+ignored+' 条被忽略的消息，本批不保存这些原文，也不交给 AI。'):'')+
+   (ignored?p_('已排除 '+ignored+' 条被忽略的消息，本批不保存这些原文，也不交给助手。'):'')+
    '<p>共 <b>'+msgs.length+'</b> '+unit()+'，约 '+chars+' 字'+(W.dup?'，其中 '+W.dup+' '+unit()+'以前导入过'+(W.dupWhere.length?'（「'+esc(W.dupWhere.join('」「'))+'」）':'')+'，会跳过':'')+'。</p>'+
    '<section class="aiDraftBox"><span class="aiDraft">规则先找了一遍</span><p>'+(items.length?'找出 '+items.length+' 条：'+esc(kinds)+'。':'规则没找到明显的待办或决定。')+'</p>'+
    (items.length?'<ul class="ciPreview">'+items.slice(0,5).map(x=>'<li><b>'+esc(ChatParse.kindNames[x.kind]||x.kind)+'</b> '+esc(x.quote.slice(0,70))+'</li>').join('')+'</ul>':'')+
-   // Online, 交给我的 AI and 复制给 AI hand the rule findings to the AI as candidates; this page alone puts them in first.
-   p_(mine&&online()?'选「只按规则放进待确认」就直接放进去；交给 AI 时，这些会一起交给它，由它取舍。':'全部先放进「待确认」，你点确认才会生效。')+'</section>'+
-   (ai?'<section class="setSection"><h3>再让 AI 整理一遍</h3><p>会发给「'+esc(ai.model)+'」（'+esc(ai.host)+(ai.local?'，在这台电脑上':'')+'）：共 '+fresh.length+' '+unit()+'、约 '+fresh.reduce((n,m)=>n+m.text.length,0)+' 字，预计分 '+parts+' 批。'+(ai.consented||ai.local?'':'第一次发到这个地址前会问你一次。')+'</p>'+
-     '<label class="check"><input type="checkbox" id="ciMask"'+(W.mask?' checked':'')+'> 同事和说话人的名字、项目名、电话、门牌号换成代号再发（回来再换回；聊天里只提到的客户名不会换）</label>'+
-     p_('AI 起草，发出前请看一眼：它找出来的也只进「待确认」。可以关掉这个窗口，整理会在所里的电脑上继续。')+'</section>'
+   // 交给我的 AI hands the rule findings to it as candidates; the other ways put them in first.
+   p_(mine?'选「只按规则放进待确认」就直接放进去；交给 AI 时，这些会一起交给它，由它取舍。':'全部先放进「待确认」，你点确认才会生效。')+'</section>'+
+   (ai?'<section class="setSection"><h3>再让助手整理一遍</h3><p>'+(ai.local?'助手就在这台电脑上，内容不会发到外面':'内容会发到 '+esc(ai.host)+' 处理')+'：共 '+fresh.length+' '+unit()+'、约 '+fresh.reduce((n,m)=>n+m.text.length,0)+' 字，预计分 '+parts+' 批。</p>'+
+     '<label class="check"><input type="checkbox" id="ciMask"'+(W.mask?' checked':'')+'> 同事和说话人的名字、'+firmSay('项目名')+'、电话、门牌号换成代号再发（回来再换回；聊天里只提到的客户名不会换）</label>'+
+     p_('它找出来的也只进「待确认」。可以关掉这个窗口，整理会在公司的电脑上继续。')+'</section>'
     :mine?'<section class="setSection"><h3>再让我的 AI 整理一遍</h3><p>规则之外，你自己的 AI 能找出规则认不出的待办、决定和经验：共 '+fresh.length+' '+unit()+'、约 '+fresh.reduce((n,m)=>n+m.text.length,0)+' 字，分 '+parts+' 块。它找出来的也只进「待确认」。</p>'+
-     (online()?p_('交给我的 AI：放进「待处理」，对你的 AI 说「'+(MyAI.SAY||'处理工作台')+'」它就来整理。它会读到这段原文。'):'')+
-     p_('复制给 AI：一块一块复制给你常用的 AI，再把回答贴回来。不需要任何连接。')+'</section>'
-    :myWay()==='off'?'':p_(online()&&W.info?.ai?.available&&W.source==='table'?'表格按列整理就够准，不用再让 AI 过一遍。':online()?AI_HINT:'这是演示页，只按规则整理。'+AI_HINT))+
-   (online()&&!ai&&!mine&&myWay()!=='off'&&W.mode==='chat'?actions(btn('去设置接上 AI','aiSettings','link')):'')+
-   (mine?actions(btn('上一步','back','ghostBtn'),btn('只按规则放进待确认','start:rules','ghostBtn'),btn('复制给 AI，再把回答贴回来','start:paste',online()?'plain':'mainBtn'),online()?btn('交给我的 AI','start:queue','mainBtn'):'')
-   :actions(btn('上一步','back','ghostBtn'),ai?btn('只按规则放进待确认','start:rules','plain'):'',ai?btn('让 AI 再整理一遍','start:ai','mainBtn'):btn('放进待确认','start:rules','mainBtn')))
+     p_('交给我的 AI：放进「待处理」，对你的 AI 说「'+MyAI.SAY+'」它就来整理。它会读到这段原文。')+'</section>'
+    :p_(online()&&W.info?.ai?.available&&W.source==='table'?'表格按列整理就够准，不用再让助手过一遍。':online()?AI_HINT:'这是演示页，只按规则整理。'+AI_HINT))+
+   (online()&&!ai&&W.mode==='chat'&&W.info?actions(btn('去开通助手','aiSettings','link')):'')+
+   (mine?actions(btn('上一步','back','ghostBtn'),btn('只按规则放进待确认','start:rules','plain'),btn('交给我的 AI','start:queue','mainBtn'))
+   :actions(btn('上一步','back','ghostBtn'),ai?btn('只按规则放进待确认','start:rules','plain'):'',ai?btn('让助手再整理一遍','start:ai','mainBtn'):btn('放进待确认','start:rules','mainBtn')))
  }
  function progress(job){
   const b=job.batch,a=b.ai
@@ -224,11 +226,10 @@ const ChatImport=(()=>{
   const running=b?.ai&&b.status!=='done'
   const added=st.added??r.added??0,skipped=st.skipped??r.skipped??0
   return '<section class="aiDraftBox"><span class="aiDraft">'+esc(running?statusNames[b.status]||'正在整理':'已放进待确认')+'</span>'+
-   '<p>「'+esc(b?.name||W.name)+'」：'+(r.duplicates?r.duplicates+' '+unit()+'以前导入过，已跳过；':'')+'新增待确认 '+added+' 条'+(skipped?'，'+skipped+' 条重复没有再放':'')+(b?.ai?'，AI 已整理 '+(b.ai.done+b.ai.skipped)+' / '+b.ai.parts+' 批':'')+'。</p>'+(r.note?p_(r.note):'')+
+   '<p>「'+esc(b?.name||W.name)+'」：'+(r.duplicates?r.duplicates+' '+unit()+'以前导入过，已跳过；':'')+'新增待确认 '+added+' 条'+(skipped?'，'+skipped+' 条重复没有再放':'')+(b?.ai?'，已整理 '+(b.ai.done+b.ai.skipped)+' / '+b.ai.parts+' 批':'')+'。</p>'+(r.note?p_(r.note):'')+
    (r.offline?p_('这是演示，原文存在这个浏览器里'+(isDemo()?'，刷新后就没了':'')+'。'):'')+'</section>'+
    (W.job?progress(W.job):'')+
-   (W.handed?'<section class="aiDraftBox"><span class="aiDraft">交给我的 AI</span><p>'+(W.handed.n?'有 '+W.handed.n+' 块放进了「待处理」':'已放进「待处理」')+'。对你的 AI 说「'+esc(MyAI.SAY||'处理工作台')+'」，它整理好的会出现在待确认里。</p>'+(W.handed.missing?p_('这台工作台还没有「待处理」清单，可以点下面「复制给 AI」一块块来。'):'')+actions('<button type="button" class="plain" data-my="list">看待处理</button>',btn('改成复制粘贴','paste','ghostBtn'))+'</section>':'')+
-   (W.paste&&typeof MyAI!=='undefined'?'<section class="setSection"><h3>复制给 AI，再把回答贴回来</h3>'+MyAI.pasteHTML(W.paste)+'</section>':'')+
+   (W.handed?'<section class="aiDraftBox"><span class="aiDraft">交给我的 AI</span><p>'+(W.handed.n?'有 '+W.handed.n+' 块放进了「待处理」':'已放进「待处理」')+'。对你的 AI 说「'+esc(MyAI.SAY||'处理工作台')+'」，它整理好的会出现在待确认里。</p>'+actions('<button type="button" class="plain" data-my="list">看待处理</button>')+'</section>':'')+
    actions(btn('去待确认看看','inbox','mainBtn'),btn('再导入一份','again','ghostBtn'))
  }
  // ---------- actions ----------
@@ -258,7 +259,7 @@ const ChatImport=(()=>{
    if(!W.name){W.name=autoName();W.defaultName=W.name}
   }else{
    const t=ChatParse.table(text,W.tableKind)
-   if(t){W.table=t;W.source='table';W.paras=null;if(!W.name)W.name=t.label}
+   if(t){W.table=t;W.source='table';W.paras=null;if(!W.name)W.name=firmSay(t.label)}
    else{W.source='prose';W.table=null;W.paras=ChatParse.proseMessages(text);if(!W.name)W.name='往年资料'}
   }
   if(W.mode==='chat')W.source='chat'
@@ -293,67 +294,32 @@ const ChatImport=(()=>{
   const msgs=messagesNow()
   return [...ChatParse.aliasItems(st,map,msgs.filter(m=>!skip.has(m.n)),{batch,name:W.name}),...ChatParse.extract(st,msgs,{batch,name:W.name,day,map,project:W.project,skip})]
  }
- async function withConsent(fn){
-  try{return await fn()}catch(e){
-   const nc=e?.data?.needConsent
-   if(e?.status!==409||e?.data?.code!=='consent'||!nc)throw e
-   if(!await askSure('第一次使用「'+nc.model+'」：这次的聊天内容会发到 '+nc.host+'。\n同意后，以后发往这个地址不再询问，可以在设置的「AI」里撤销。',{ok:'同意并继续'}))throw Error('已取消，没有发送任何内容')
-   try{await call('ai/consent','POST',{host:nc.host,allow:true})}catch(x){throw Error(x.status===403?'请先在电脑上打开设置里的「AI」同意一次，再用手机发送':words(x))}
-   return await fn()
-  }
- }
  async function refreshState(){
   if(!online())return
   try{const r=await api('state');if(r?.state){s=r.state;if(r.day)d=r.day;if(typeof draw==='function')draw()}}catch{}
  }
- // how: rules | ai (built-in AI) | queue (交给我的 AI) | paste (复制给 AI，再把回答贴回来). With queue and paste the rule
- // findings go to the AI as candidates (it keeps what it wants); with rules and ai they go straight in.
+ // how: rules | ai (the assistant) | queue (交给我的 AI: the rule findings go along as candidates and it keeps what it wants).
  async function start(how){
-  if(how===true||how===false)how=how?'ai':'rules'
   W.busy=true;W.error='';paint()
   try{
-   if(!W.name.trim())W.name=W.source==='chat'?'聊天记录':W.source==='table'?W.table.label:'往年资料'
+   if(!W.name.trim())W.name=W.source==='chat'?'聊天记录':W.source==='table'?firmSay(W.table.label):'往年资料'
    if(online()){
-    const mine=how==='queue'||how==='paste'
-    const body={name:W.name.trim(),source:W.source,text:W.text,format:W.source==='chat'?(W.format||W.parsed.format):'',tableKind:W.source==='table'?W.table.kind:'',map:W.source==='chat'?mapObj():{},project:W.project,remember:W.remember,ai:{on:how==='ai',mask:!!W.mask,mine}}
-    const r=await withConsent(()=>call('chat/batches','POST',body))
+    const body={name:W.name.trim(),source:W.source,text:W.text,format:W.source==='chat'?(W.format||W.parsed.format):'',tableKind:W.source==='table'?W.table.kind:'',map:W.source==='chat'?mapObj():{},project:W.project,remember:W.remember,ai:{on:how==='ai',mask:!!W.mask,mine:how==='queue'}}
+    const r=await call('chat/batches','POST',body)
     W.result=r;W.job=r.batch.ai?{batch:r.batch,parts:[]}:null
     await refreshState()
     if(W.job)poll()
     if(how==='queue')await handOver(r.batch)
-    if(how==='paste')await pasteOnline(r.batch)
-   }else{
-    await startLocal()
-    if(how==='paste'){pasteLocal(W.result.batch);refresh()}
-   }
+   }else await startLocal()
   }finally{W.busy=false;paint()}
  }
  // 交给我的 AI: the batch's pieces wait in 待处理 (extract:<batch>#<n>) until the owner's AI takes them.
  async function handOver(batch){
   const q=typeof MyAI!=='undefined'?await MyAI.queue(true):null
   const n=(q?.jobs||[]).filter(j=>String(j.id).startsWith('extract:'+batch.id+'#')).length
-  W.handed={n,missing:!q}
- }
- function pieces(batchId){
-  const msgs=W.freshMessages||messagesNow(),me=(W.rows||[]).filter(r=>r.type==='self').map(r=>r.name)
-  return ChatParse.parts(msgs,12000).map(p=>{
-   const part=msgs.filter(m=>m.n>=p.from&&m.n<=p.to)
-   return {material:{text:ChatParse.transcript(part),source:{name:W.name,ref:ChatParse.refOf(batchId,p.from)},me},messages:part,batch:batchId,name:W.name,label:'第 '+p.from+'–'+p.to+' '+unit().replace('条消息','条')}
-  })
+  W.handed={n}
  }
  const shown=()=>{const g=typeof document!=='undefined'?document.getElementById('dlg'):null;return !!root()&&(!g||g.open&&!g.classList.contains('closing'))}
- const refresh=()=>{if(shown())paint();else reopen()}
- // 复制给 AI on the workbench: the queued pieces when the server has them, otherwise the same pieces made here.
- async function pasteOnline(batch){
-  const q=typeof MyAI!=='undefined'?await MyAI.queue(true):null
-  const list=(q?.jobs||[]).filter(j=>String(j.id).startsWith('extract:'+batch.id+'#'))
-  W.handed=null
-  W.paste=list.length?MyAI.extractFlow({parts:list.map(j=>({jobId:j.id,label:j.title||''})),reopen:refresh}):MyAI.extractFlow({parts:pieces(batch.id),reopen:refresh})
- }
- function pasteLocal(batch){
-  if(typeof MyAI==='undefined'||!batch)return
-  W.paste=MyAI.extractFlow({parts:pieces(batch.id),reopen:refresh})
- }
  // Offline file and public demo: same functions, run here; the inbox gets the proposals through save().
  async function startLocal(){
   const id='cb_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)
@@ -402,7 +368,7 @@ const ChatImport=(()=>{
   const id=W.job.batch.id
   const path='chat/batches/'+id+'/'+({pause:'pause',resume:'resume',retry:'resume',rules:'rules'})[kind]
   const body=kind==='retry'?{part:Number(arg)}:kind==='resume'?{failed:true}:{}
-  const r=await withConsent(()=>call(path,'POST',body))
+  const r=await call(path,'POST',body)
   const full=await call('chat/batches/'+id)
   W.job={batch:full.batch,parts:full.parts}
   if(kind==='rules')await refreshState()
@@ -417,7 +383,7 @@ const ChatImport=(()=>{
    W.error=''
    switch(kind){
     case 'mode':W.mode=arg==='data'?'data':'chat';W.parsed=null;W.choosing=false;W.format='';W.note='';W.tableKind='';return paint()
-    case 'sample':W.mode='chat';W.text=ChatParse.sample(today_());W.fileName='';W.name='示例群聊';W.format='';W.parsed=null;return enter2()
+    case 'sample':W.mode='chat';W.text=ChatParse.sample(today_(),!trade());W.fileName='';W.name='示例群聊';W.format='';W.parsed=null;return enter2()
     case 'readClipboard':{const t=await pasteText();if(t){W.text=t;W.parsed=null;W.choosing=false;paint()}return}
     case 'clear':W.text='';W.fileName='';W.name='';W.parsed=null;return paint()
     case 'fmt':W.format=arg;W.choosing=false;return enter2()
@@ -427,9 +393,8 @@ const ChatImport=(()=>{
     case 'newCancel':W.newFor=-1;return paint()
     case 'newStaff':return await newStaff(Number(arg))
     case 'start':return await start(arg)
-    case 'paste':{const b=W.job?.batch||W.result?.batch;if(!b)return;if(online())await pasteOnline(b);else pasteLocal(b);return paint()}
     case 'pause':case 'resume':case 'retry':case 'rules':return await jobAct(kind,arg)
-    case 'aiSettings':if(typeof Assistant!=='undefined'&&Assistant.openSettings)return Assistant.openSettings();if(typeof Settings!=='undefined')return Settings.open('ai');return
+    case 'aiSettings':return Assistant.openSettings()
     case 'inbox':stopPoll();if(typeof closeSheet==='function')closeSheet();if(typeof InboxUI!=='undefined')return setTimeout(()=>InboxUI.open(),260);return
     case 'again':{const keep={info:W.info,saved:W.saved};W={...blank(),...keep};paint();loadInfo();return}
    }
@@ -477,6 +442,7 @@ const ChatImport=(()=>{
   W.saved=online()?{}:Local.names()
   reopen()
   loadInfo()
+  if(online()&&typeof MyAI!=='undefined')MyAI.queue?.()?.catch?.(()=>{})
  }
  async function openBatch(id){
   stopPoll()
@@ -547,7 +513,7 @@ const ChatImport=(()=>{
   const items=data?.items||[]
   const row=b=>{
    const range=b.range?.from?b.range.from+(b.range.to&&b.range.to!==b.range.from?' 至 '+b.range.to:''):''
-   const waitAI=b.raw&&b.status==='waiting'?'格式没认出来，要 AI 来整理':''
+   const waitAI=b.raw&&b.status==='waiting'?'格式没认出来，等助手来整理':''
    const note=[b.count+' 条',range,waitAI||statusNames[b.status]||'',b.stats?.added!=null?'放进待确认 '+b.stats.added+' 条':''].filter(Boolean).join(' · ')
    return '<div class="setRow" data-key="'+esc(b.id)+'"><div><b>'+esc(b.name)+'</b><small>'+esc(note)+'</small>'+(b.path&&b.path!==b.name?'<small>来源：'+esc(b.path)+'</small>':'')+(b.error?'<small class="warnText">'+esc(b.error)+'</small>':'')+'</div><div class="setCtl">'+
     '<button type="button" class="plain" data-act="set:import:view:'+esc(b.id)+'">'+(b.ai&&b.status!=='done'?'看进度':'详情')+'</button>'+
@@ -556,12 +522,12 @@ const ChatImport=(()=>{
   return '<p>老板的聊天记录和往年的表格、总结，是工作台最主要的资料来源。导入后先整理成「待确认」，你点确认才会生效。工作台不读取聊天软件的数据库，只处理你粘贴或选进来的文字。</p>'+
    (typeof setFailed==='function'?setFailed('import'):'')+
    '<div class="tools"><button type="button" class="mainBtn" data-act="set:import:open">导入聊天记录或资料</button><button type="button" class="ghostBtn" data-act="set:import:sample">用示例群聊试一下</button></div>'+
-   (items.length?'<h3>导入过的</h3>'+items.map(row).join(''):'<p class="hint">还没有导入过。'+(online()?'原文保存在所里的电脑上，随备份一起走。':'这里是演示页，原文只存在这个浏览器里。')+'</p>')
+   (items.length?'<h3>导入过的</h3>'+items.map(row).join(''):'<p class="hint">还没有导入过。'+(online()?'原文保存在公司的电脑上，随备份一起走。':'这里是演示页，原文只存在这个浏览器里。')+'</p>')
  }
  async function sectionAct(raw,el){
   const [kind,id]=raw.split(':')
   if(kind==='open')return open()
-  if(kind==='sample'){open(ChatParse.sample(today_()));W.name='示例群聊';return enter2()}
+  if(kind==='sample'){open(ChatParse.sample(today_(),!trade()));W.name='示例群聊';return enter2()}
   if(kind==='view')return openBatch(id)
   if(kind==='del'){
    const b=(typeof setData!=='undefined'?setData.import?.items||[]:[]).find(x=>x.id===id)

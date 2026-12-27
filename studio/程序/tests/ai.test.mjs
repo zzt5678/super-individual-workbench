@@ -1,169 +1,108 @@
-// Platform AI on the server: settings, consent, purpose calls, limits, cache, no write lock, keys never leak.
-// The "model" is a local fake server or an injected fetch. Nothing is sent outside this computer.
+// The jobs that use the assistant's own model (src/ai.mjs): sorting, opinions, brief, questions, splitting, drafting.
+// One activation, one consent, one count; no model setting of their own. The "model" is a script on loopback.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createServer} from 'node:http'
-import {mkdtempSync,readFileSync,readdirSync,statSync,rmSync,existsSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {existsSync,writeFileSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
-import {app} from '../src/server.mjs'
-import {createAI,KEYS_FILE,CONFIG_FILE} from '../src/ai.mjs'
+import {createAI,BY} from '../src/ai.mjs'
 import {openStore} from '../src/store.mjs'
 import {service} from '../src/practice-api.mjs'
 import {instructions} from '../src/domain.mjs'
 import {fresh,step,job} from './practice-fixtures.mjs'
-const temp=(t,name)=>{const dir=mkdtempSync(join(tmpdir(),name));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir}
-// Answers like an OpenAI-compatible service, choosing the reply from the output contract in the system prompt.
-async function fakeModel(t){
- const state={mode:'ok',hits:0,seen:[]}
- const server=createServer(async(req,res)=>{
-  let body='';for await(const c of req)body+=c
-  const v=JSON.parse(body||'{}'),system=v.messages?.[0]?.content||''
-  state.hits++;state.seen.push({url:req.url,auth:req.headers.authorization,body:v})
-  if(state.mode==='slow')await new Promise(r=>setTimeout(r,300))
-  let text
-  if(state.mode==='garbage')text='我觉得挺好的，没有格式'
-  else if(system.includes('只返回一个 JSON 数组'))text='```json\n[{"kind":"task","payload":{"body":"周三前出平面","owner":"橙鹿"},"quote":"周三前出平面","speaker":"老板","confidence":0.9},{"kind":"memory","payload":{"text":"报价一律发 PDF"},"confidence":0.8},{"kind":"bad"}]\n```'
-  else if(system.includes('"route"'))text='{"route":"task","owner":"橙鹿","project":"","due":"","title":"出平面","body":"出平面图"}'
-  else if(system.includes('"answer"'))text='{"answer":"还在做","refs":[]}'
-  else if(system.includes('"first"'))text='{"first":"","reason":"先看验收","next":[]}'
-  else if(system.includes('这是一次连接测试'))text='好的'
-  else text='草稿正文'
-  res.writeHead(200,{'Content-Type':'application/json'})
-  res.end(JSON.stringify({model:'fake-real',choices:[{message:{content:text},finish_reason:'stop'}]}))
- })
- await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- t.after(()=>new Promise(ok=>{server.closeAllConnections();server.close(ok)}))
- state.base='http://127.0.0.1:'+server.address().port
- return state
+import {boot,scripted,temp} from './one-ai.mjs'
+// Chooses the reply from the output contract in the system prompt.
+const reply=body=>{
+ const system=String(body.messages[0].content)
+ if(system.includes('只返回一个 JSON 数组'))return '```json\n[{"kind":"task","payload":{"body":"周三前出平面","owner":"橙鹿"},"quote":"周三前出平面","speaker":"老板","confidence":0.9},{"kind":"memory","payload":{"text":"报价一律发 PDF"},"quote":"报价一律发 PDF"},{"kind":"task","payload":{}}]\n```'
+ if(system.includes('"route"'))return '{"route":"task","owner":"橙鹿","project":"","due":"","title":"出平面","body":"出平面图"}'
+ if(system.includes('"answer"'))return '{"answer":"还在做","refs":[]}'
+ if(system.includes('"first"'))return '{"first":"","reason":"先看验收","next":[]}'
+ if(system.includes('"verdict"'))return '{"verdict":"return","reasons":["少了一张立面"],"draft":"请补上餐厅立面"}'
+ return '草稿正文'
 }
-test('工作站：添加模型、测试连接、各用途调用、缓存、上限、不占写锁，密钥哪儿都搜不到',async t=>{
- const folder=temp(t,'studio-ai-'),key=randomBytes(32).toString('hex'),SECRET='sk-LEAKCHECK-'+randomBytes(12).toString('hex')
- const fake=await fakeModel(t)
- const server=app({folder,key,maintenance:false})
- await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- t.after(()=>new Promise(ok=>server.close(ok)))
- const root='http://127.0.0.1:'+server.address().port,seen=[]
- async function api(method,path,body,space='demo'){
-  const r=await fetch(root+'/api/v1/'+path,{method,headers:{Authorization:'Bearer '+key,'X-Studio-Space':space,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
-  const text=await r.text();seen.push(text)
-  return {code:r.status,v:JSON.parse(text)}
- }
- assert.equal((await api('GET','ai/status')).v.available,false)
- const none=await api('POST','ai/run',{purpose:'parse',input:'帮我看看',ruleFirst:false})
- assert.equal(none.code,400);assert.equal(none.v.code,'none');assert.match(none.v.error,/接上 AI 后/)
- const presets=(await api('GET','ai/presets')).v
- assert(['openai','custom','anthropic','ollama','cli-claude','cli-codex'].every(id=>presets.presets.some(p=>p.id===id)))
- assert.equal((await api('POST','ai/models',{preset:'custom',name:'外网',baseUrl:'http://example.com/v1',model:'x'})).code,400)
- assert.equal((await api('POST','ai/models',{preset:'custom',name:'没模型名',baseUrl:fake.base})).code,400)
- const added=await api('POST','ai/models',{preset:'custom',name:'假模型',baseUrl:fake.base+'/v1',model:'fake-1',key:SECRET,headers:{'X-Team':'studio-'+SECRET}})
- assert.equal(added.code,201);assert.equal(added.v.model.key,'••••'+SECRET.slice(-4));assert.equal(added.v.model.local,true)
- const id=added.v.model.id
- assert.equal((await api('GET','ai/status')).v.available,true)
- const ping=await api('POST','ai/models/'+id+'/test',{})
- assert.equal(ping.code,200);assert.equal(ping.v.reply,'好的')
- assert.equal(fake.seen.at(-1).auth,'Bearer '+SECRET);assert.equal(fake.seen.at(-1).url,'/v1/chat/completions')
- // Editing without a key keeps the stored one; a masked header value is kept too.
- await api('POST','ai/models/'+id,{name:'假模型二',headers:{'X-Team':'••••x'}})
- await api('POST','ai/models/'+id+'/test',{})
- assert.equal(fake.seen.at(-1).auth,'Bearer '+SECRET)
+test('助手一开通，六件活都用它的模型：拆一句话、整理聊天、验收意见、简报、提问、起草；没有第二处要设置的模型',async t=>{
+ const fake=await scripted(t,reply),{api,store}=await boot(t,{endpoint:fake.endpoint})
+ const st=(await api('GET','ai/status')).v
+ assert.equal(st.available,true);assert.equal(st.state,'ready');assert.equal(st.mode,'builtin');assert.equal(st.by,'助手');assert.equal(st.why,undefined)
+ for(const [m,p] of [['GET','ai/models'],['POST','ai/models'],['GET','ai/presets'],['POST','ai/routes'],['POST','ai/consent'],['POST','ai/limits'],['POST','ai/mode']])assert.equal((await api(m,p,m==='POST'?{}:undefined)).code,404,p)
  const before=(await api('GET','state')).v.state
  const parsed=await api('POST','ai/run',{purpose:'parse',input:'让橙鹿出平面图',ruleFirst:false})
- assert.equal(parsed.code,200);assert.equal(parsed.v.data.route,'task');assert(parsed.v.data.owner);assert.equal(parsed.v.draft,true)
+ assert.equal(parsed.code,200,JSON.stringify(parsed.v));assert.equal(parsed.v.data.route,'task');assert(parsed.v.data.owner);assert.equal(parsed.v.draft,true);assert.equal(parsed.v.model,BY)
  const extracted=await api('POST','ai/run',{purpose:'extract',input:{text:'老板：橙鹿周三前出平面\n老板：报价一律发 PDF',source:{name:'设计组群',ref:'file1#1'}}})
  assert.equal(extracted.code,200);assert.equal(extracted.v.data.length,2);assert.match(extracted.v.text,/1 条信息不全/)
- assert.deepEqual(extracted.v.data[0].source,{kind:'ai',name:'内置 AI · 假模型二',ref:'file1#1'})
- // The AI never writes: the snapshot is unchanged until the owner puts proposals into the inbox.
+ assert.deepEqual(extracted.v.data[0].source,{kind:'ai',name:'助手',ref:'file1#1'})
+ // It never writes business data: the snapshot is unchanged until the boss puts proposals into the inbox.
  assert.equal((await api('GET','state')).v.state.rev,before.rev)
  const queued=await api('POST','change',{rev:before.rev,command:{type:'inbox-add',items:extracted.v.data}})
  assert.equal(queued.code,200);assert.equal(queued.v.state.inbox.filter(x=>x.status==='open').length,before.inbox.filter(x=>x.status==='open').length+2)
- const reviewed=await api('POST','ai/run',{purpose:'review',input:{ref:'task:'+before.tasks[0].id}})
- assert.equal(reviewed.code,200);assert.equal(reviewed.v.text,'草稿正文');assert.match(fake.seen.at(-1).body.messages[1].content,/当初的交代与要求/)
+ const ref='task:'+before.tasks[0].id,reviewed=await api('POST','ai/run',{purpose:'review',input:{ref}})
+ assert.equal(reviewed.code,200);assert.match(fake.bodies.at(-1),/当初的交代与要求/)
  assert.equal((await api('POST','ai/run',{purpose:'review',input:{ref:'task:none'}})).code,400)
- const hits=fake.hits
- const a1=await api('POST','ai/run',{purpose:'ask',input:'书墙小宅进展如何'})
- const a2=await api('POST','ai/run',{purpose:'ask',input:'书墙小宅进展如何'})
+ const brief=await api('POST','ai/run',{purpose:'brief',input:{}}),day=(await api('GET','state')).v.day
+ assert.equal(brief.code,200);assert.equal(brief.v.data.reason,'先看验收')
+ // Opinions and the brief stay as notes, signed by the assistant.
+ const notes=(await api('GET','state')).v.state.aiNotes
+ const kept=Object.values(notes).flatMap(v=>Array.isArray(v)?v:typeof v==='object'?Object.values(v):[])
+ assert(JSON.stringify(notes).includes(day)&&JSON.stringify(notes).includes(ref),'两条都留下了');assert(kept.length&&JSON.stringify(notes).includes('"by":"助手"'))
+ const hits=fake.hits,a1=await api('POST','ai/run',{purpose:'ask',input:'书墙小宅进展如何'}),a2=await api('POST','ai/run',{purpose:'ask',input:'书墙小宅进展如何'})
  assert.equal(a1.v.data.answer,'还在做');assert.equal(a2.v.cached,true);assert.equal(fake.hits,hits+1)
- // No space write lock while the model is thinking: saving still works.
+ assert.equal((await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'催一下橙鹿'}})).v.text,'草稿正文')
+ // Saving still works while the model is thinking.
  fake.mode='slow'
  const pending=api('POST','ai/run',{purpose:'brief',input:{},fresh:true})
  await new Promise(r=>setTimeout(r,60))
- const cur=(await api('GET','state')).v.state
- const saved=await api('POST','change',{rev:cur.rev,command:{type:'staff',name:'模型思考时入职',role:'助理'}})
- assert.equal(saved.code,200)
- assert.equal((await pending).code,200)
+ const cur=(await api('GET','state')).v.state,saved=await api('POST','change',{rev:cur.rev,command:{type:'staff',name:'模型思考时入职',role:'助理'}})
+ assert.equal(saved.code,200);assert.equal((await pending).code,200)
  fake.mode='garbage'
  const bad=await api('POST','ai/run',{purpose:'extract',input:{text:'一段聊天'}})
  assert.equal(bad.code,502);assert.equal(bad.v.code,'format');assert.match(bad.v.error,/格式不对/)
- fake.mode='ok'
- await api('POST','ai/limits',{limits:{draft:{calls:1,chars:100000}}})
- assert.equal((await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'催一下橙鹿'}})).code,200)
- const over=await api('POST','ai/run',{purpose:'draft',input:{kind:'message',text:'再催一下'}})
- assert.equal(over.code,429);assert.equal(over.v.code,'limit')
+ fake.mode='fail'
+ const down=await api('POST','ai/run',{purpose:'ask',input:'换个问题'})
+ assert.equal(down.code,502);assert.match(down.v.error,/^[\u4e00-\u9fff]/)
+ // One count: what these jobs used is in the assistant's own day.
  const usage=(await api('GET','ai/usage')).v
- assert.equal(usage.today.ask.calls,1);assert.equal(usage.cachedToday,1);assert.equal(usage.today.draft.limit.calls,1)
- assert(usage.recent.some(r=>r.purpose==='test'&&r.ok))
- const overview=(await api('GET','ai/models')).v
- assert.equal(overview.models[0].hasKey,true);assert(overview.purposes.every(p=>p.sends))
- // Routing: an unknown purpose or model is refused.
- assert.equal((await api('POST','ai/routes',{routes:{review:'nope'}})).code,404)
- assert.equal((await api('POST','ai/routes',{routes:{review:id}})).code,200)
- // ---- the key is nowhere except the owner-only key file ----
- const keyFile=join(folder,KEYS_FILE)
- assert.equal(statSync(keyFile).mode&0o777,0o600);assert.equal(statSync(join(folder,CONFIG_FILE)).mode&0o777,0o600)
- assert(readFileSync(keyFile,'utf8').includes(SECRET))
- assert(!readFileSync(join(folder,CONFIG_FILE),'utf8').includes(SECRET))
- await api('POST','ops/backups')
- const page=await (await fetch(root+'/api/v1/state',{headers:{Authorization:'Bearer '+key,'X-Studio-Space':'demo'}})).text()
- const diag=Buffer.from(await (await fetch(root+'/api/v1/ops/diagnostics',{headers:{Authorization:'Bearer '+key}})).arrayBuffer())
- const files=[]
- const walk=dir=>{for(const n of readdirSync(dir)){const p=join(dir,n);if(statSync(p).isDirectory())walk(p);else if(n!==KEYS_FILE)files.push(p)}}
- walk(folder)
- assert(files.some(f=>f.includes('backups')&&f.endsWith('.sqlite')),'backup exists')
- const secretBytes=Buffer.from(SECRET)
- for(const f of files)assert(!readFileSync(f).includes(secretBytes),'key found in '+f)
- for(const text of [...seen,page])assert(!text.includes(SECRET),'key found in a response')
- assert(!diag.includes(secretBytes))
- assert.equal((await api('DELETE','ai/models/'+id)).code,200)
- assert(!readFileSync(keyFile,'utf8').includes(SECRET))
+ assert.equal(usage.today.ask.calls,2);assert.equal(usage.cachedToday,1);assert(usage.recent.some(r=>r.purpose==='draft'&&r.ok));assert(usage.recent.some(r=>r.purpose==='extract'&&r.code==='format'))
+ const own=(await api('GET','brain/status')).v.usage
+ assert.equal(own.calls,fake.hits-1,'成功的都算进助手当天的用量')
+ assert(fake.seen.every(x=>x.auth==='Bearer k-test'&&x.body.model==='fake-1'),'都走助手的那一条')
 })
-test('同意门槛：发往外部地址前要同意一次，记下域名和时间；撤销后再问；本机模型不用问',async t=>{
- const folder=temp(t,'studio-ai-consent-'),store=openStore(folder)
- t.after(()=>store.close())
- const calls=[]
- const fetch=async(url,init)=>{calls.push(String(url));return new Response(JSON.stringify(String(url).includes('/models')?{object:'list',data:[{id:'studio-chat'}]}:{choices:[{message:{content:'{"answer":"好","refs":[]}'}}]}),{status:200,headers:{'Content-Type':'application/json'}})}
- const ai=createAI({store,fetch,now:()=>Date.parse('2026-12-20T09:30:00Z')})
- const m=ai.addModel({preset:'custom',baseUrl:'https://model.example.invalid',name:'在线模型',model:'studio-chat',key:'sk-test-consent'})
- assert.equal(m.host,'model.example.invalid');assert.equal(m.consented,false)
- const day='2026-12-20'
- for(const attempt of [()=>ai.run('demo',{purpose:'ask',input:'进度'},{day}),()=>ai.test(m.id,day),()=>ai.list({id:m.id})]){
-  const e=await attempt().catch(e=>e)
-  assert.equal(e.status,409);assert.equal(e.extra.code,'consent');assert.deepEqual(e.extra.needConsent,{host:'model.example.invalid',model:'在线模型'})
- }
- assert.equal(calls.length,0)
- assert.deepEqual(ai.consent({host:'model.example.invalid'}),[{host:'model.example.invalid',at:'2026-12-20T09:30:00.000Z'}])
- assert.equal((await ai.run('demo',{purpose:'ask',input:'进度'},{day})).data.answer,'好')
- assert.deepEqual(await ai.list({id:m.id}),{models:['studio-chat']})
- assert.deepEqual(calls,['https://model.example.invalid/chat/completions','https://model.example.invalid/models'])
- ai.consent({host:'model.example.invalid',allow:false})
- assert.equal((await ai.run('demo',{purpose:'ask',input:'另一问'},{day}).catch(e=>e)).status,409)
- assert.throws(()=>ai.consent({host:'evil.example.com'}),/没有用到这个地址/)
- // 新模型还没保存就点「获取模型列表」：带 pending 的同意可以先记下，本机地址和怪写法仍然不收
- for(const [host,ok] of [['model.example.invalid',true],['10.0.0.9',true],['127.0.0.1',false],['localhost',false],['a b.com',false],['x.com/evil',false]]){
-  const r=(()=>{try{ai.consent({host,pending:true});return true}catch{return false}})()
-  assert.equal(r,ok,host)
- }
- const before=calls.length
- assert.deepEqual(await ai.list({preset:'custom',baseUrl:'https://model.example.invalid/v1',key:'sk-x'}),{models:['studio-chat']})
- assert.equal(calls.length,before+1)
- const local=ai.addModel({preset:'ollama',model:'local-model'})
- assert.equal(local.local,true);assert.equal(local.consented,true)
- const cli=ai.addModel({preset:'cli-claude'})
- assert.equal(cli.host,'anthropic.com');assert.equal(cli.consented,false)
- assert(!JSON.stringify(ai.overview(day)).includes('sk-test-consent'))
- assert.equal(statSync(join(folder,KEYS_FILE)).mode&0o777,0o600)
+test('没开通、没同意时说清楚去哪办；规则能认出来的照样不用助手；以前存的模型设置不读也不删',async t=>{
+ const folder=temp(t,'one-ai-old-'),old=join(folder,'ai-config.json')
+ writeFileSync(old,'{"version":1,"mode":"mine","models":[{"id":"m1","host":"old.example.com"}]}')
+ const off=await boot(t,{folder}),st=(await off.api('GET','ai/status')).v
+ assert.equal(st.available,false);assert.equal(st.state,'unset');assert.equal(st.mode,'off');assert.match(st.why,/设置 → 助手/)
+ const none=await off.api('POST','ai/run',{purpose:'ask',input:'进度'})
+ assert.equal(none.code,409);assert.equal(none.v.code,'none');assert.match(none.v.error,/还没有激活/)
+ const rule=await off.api('POST','ai/run',{purpose:'parse',input:'让橙鹿明天交光影庭院的平面图给我'})
+ assert.equal(rule.code,200);assert.equal(rule.v.data.route,'task')
+ assert(existsSync(old));assert.match(readFileSync(old,'utf8'),/old\.example\.com/)
+ await off.close()
+ // An address outside this computer: nothing is sent before the one consent of the assistant. Never called here.
+ const out=await boot(t,{endpoint:'https://model.example.invalid/v1/chat/completions'}),s2=(await out.api('GET','ai/status')).v
+ assert.equal(s2.available,false);assert.equal(s2.state,'consent');assert.match(s2.why,/同意/)
+ const ask=await out.api('POST','ai/run',{purpose:'ask',input:'进度'})
+ assert.equal(ask.code,409);assert.equal(ask.v.code,'consent')
+ assert.equal((await out.api('POST','brain/consent',{on:true})).code,200)
+ assert.equal((await out.api('GET','ai/status')).v.available,true,'同意一次，这些活一起开')
+})
+test('图片：助手看得了图才发，看不了就说一声；到期先问一次有没有续上',async t=>{
+ const store=openStore(temp(t,'one-ai-pics-'));t.after(()=>store.close())
+ const sent=[],PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+ let vision=false,state='ready',renewed=0
+ const brain={agent:{consented:()=>true,gate(){}},sessions:{addUsage(){}},model:{config:()=>({vision,model:'m'}),status:()=>({state,host:'127.0.0.1',local:true}),renew:async()=>{renewed++;state='ready'},chat:async v=>{sent.push(v.messages.at(-1).content);return {text:'{"answer":"好","refs":[]}',stop:'end',usage:{input:1,output:1,cached:0},model:'m'}}}}
+ const ai=createAI({store,brain:()=>brain}),day='2026-12-20',pic={mime:'image/png',data:PNG}
+ const blind=await ai.run('demo',{purpose:'ask',input:'图上是什么',images:[pic]},{day})
+ assert.match(blind.notice,/看不了图/);assert.equal(typeof sent[0],'string')
+ vision=true
+ const saw=await ai.run('demo',{purpose:'ask',input:'图上是什么',images:[pic]},{day})
+ assert.equal(saw.images,1);assert.equal(sent[1][1].type,'image_url');assert.match(sent[1][1].image_url.url,/^data:image\/png;base64,/)
+ state='expired'
+ assert.equal((await ai.run('demo',{purpose:'ask',input:'续上了吗'},{day})).data.answer,'好');assert.equal(renewed,1)
+ // The operator's daily amount is the only refusal besides consent and activation.
+ brain.agent.gate=()=>{throw Object.assign(Error('今天的用量到了，明天恢复'),{code:'limit'})}
+ const over=await ai.run('demo',{purpose:'ask',input:'再问一句'},{day}).catch(e=>e)
+ assert.equal(over.status,429);assert.equal(over.extra.code,'limit');assert.match(over.message,/明天恢复/)
 })
 test('严格链路：模型运行期间空间不上锁，结果在最新状态上合并；同一件事不能重复发送',async t=>{
  const state=step(fresh(),job,'job')
@@ -195,21 +134,4 @@ test('严格链路：模型运行期间空间不上锁，结果在最新状态�
  release('迟到的答复')
  await assert.rejects(second,/数据已变/)
  assert.equal(get().jobs[0].runs.length,1)
-})
-
-test('把卡密误填到自备模型时不存储、不发起列表请求、也不改变原配置',async t=>{
- const folder=temp(t,'studio-mixed-card-'),store=openStore(folder)
- t.after(()=>store.close())
- let hits=0
- const ai=createAI({store,fetch:async()=>{hits++;throw Error('no provider')}})
- const key='WB1-S-'+'a'.repeat(24)+'-'+'b'.repeat(32)
- const v={preset:'custom',baseUrl:'https://model.example.invalid',name:'在线模型',model:'studio-chat',key}
- assert.throws(()=>ai.addModel(v),/部署与授权/)
- const m=ai.addModel({...v,key:'sk-local'})
- assert.throws(()=>ai.editModel(m.id,{key,name:'不应保存'}),/部署与授权/)
- await assert.rejects(ai.list({id:m.id,key}),/部署与授权/)
- await assert.rejects(ai.list(v),/部署与授权/)
- assert.equal(hits,0)
- assert(!readFileSync(ai.files.keys,'utf8').includes(key))
- assert(!readFileSync(ai.files.config,'utf8').includes('不应保存'))
 })

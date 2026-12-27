@@ -1,11 +1,15 @@
 // 上手引导（onboarding.js）的纯函数、演示页导览的文案，以及 examples/ 里的行业经验模板。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync,existsSync} from 'node:fs'
+import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {emptyState,demoData} from '../src/domain.mjs'
 import {Practice} from '../src/practice.mjs'
 import {build} from '../build.mjs'
+import {openStore} from '../src/store.mjs'
+import {createPacks} from '../src/brain/packs.mjs'
 const d='2026-12-20'
 const source=readFileSync(new URL('../src/onboarding.js',import.meta.url),'utf8')
 // Loads the file the way the build does (one plain script), with no page around it.
@@ -49,26 +53,27 @@ test('什么时候出现四步引导：只在我的设计所；空库或走到�
  ])assert.equal(O.eligible(st,flags,ctx),want,label)
 })
 
-test('进度清洗：步号只认 0–3，已完成的步去重，未知字段丢掉',()=>{
- assert.deepEqual(O.clean({started:true,step:9,done:[0,0,2,7,'x'],extra:1,finished:'yes'}),{started:true,step:0,done:[0,2],finished:false,skipped:false,nextHidden:false})
- assert.deepEqual(O.clean({step:3,done:[3]}),{started:false,step:3,done:[3],finished:false,skipped:false,nextHidden:false})
- assert.deepEqual(O.clean(undefined),{started:false,step:0,done:[],finished:false,skipped:false,nextHidden:false})
+test('进度清洗：只留四个开关，别的字段和不是 true 的值都丢掉',()=>{
+ const none={started:false,finished:false,skipped:false,nextHidden:false}
+ assert.deepEqual(O.clean({started:true,step:9,done:[0,2],extra:1,finished:'yes'}),{...none,started:true})
+ assert.deepEqual(O.clean({skipped:true,nextHidden:true}),{...none,skipped:true,nextHidden:true})
+ for(const bad of [undefined,null,'x',7])assert.deepEqual(O.clean(bad),none)
 })
-
-test('四步的内容：有聊天导入时第三步是放聊天记录，没有时是交代第一件事；第四步按页面在哪里说清楚',()=>{
- for(const [ctx,third,ai] of [
-  [{chat:true,ai:'here'},'chat',/处理工作台.*内置 AI/],
-  [{chat:false,ai:'here'},'first',/自己订阅的 AI/],
-  [{chat:false,ai:'offline'},'first',/单文件版本.*复制给 AI/],
-  [{chat:true,ai:'remote'},'chat',/所里那台电脑上设置/],
- ]){
-  const steps=O.plan(ctx)
-  assert.deepEqual(steps.map(x=>x.id),['firm','mates',third,'ai'])
-  assert.match(steps[3].after,ai)
-  for(const x of steps){assert(x.title&&x.after,'每一步都写明之后能做什么');assert.doesNotMatch(x.title+x.after,/台账|工作站|JSON|token|回环|未接入|!|！/)}
- }
+test('第一次打开的卡：行业从行业包来，通用包不列；第一句话按填的内容写好',()=>{
+ assert.deepEqual(O.trades([{id:'base',name:'通用',base:true},{id:'food',name:'餐饮'},{id:'x'},null]).map(x=>x.id),['food'])
+ assert.equal(O.brings({ledgers:3,lessons:0,playbooks:2,routines:1}),'3 本台账、2 套做法、1 件定时的事')
+ assert.match(O.firstWords('老街面馆','餐饮'),/^我们是老街面馆，做餐饮的。/)
+ assert.doesNotMatch(O.firstWords('',''),/undefined|做的。/)
 })
-
+test('自己写的行业也认得出是哪一行：和页面用词按同一条规则，认不出就不放东西',()=>{
+ const folder=mkdtempSync(join(tmpdir(),'ob-')),store=openStore(folder)
+ try{
+  const packs=createPacks({store}),items=O.trades(packs.list('private'))
+  for(const [said,want] of [['餐饮','food'],['面包店','food'],['开两家面包店','food'],['少儿英语培训','school'],['理发店','service'],['做 email 营销',''],['养蜂',''],['餐饮，也做装修','food'],['','']]){
+   assert.equal(O.tradeOf(said,items)?.id||'',want,said);assert.equal(packs.match(said),want,said)
+  }
+ }finally{store.close();rmSync(folder,{recursive:true,force:true})}
+})
 test('接下来试试：三件事按记录判断做没做过；走完引导才出现，三件都做过或收起后消失',()=>{
  const tpl={id:'l1',status:'试用',source:{kind:'template',ref:'dining@1'}},mine={id:'l2',status:'试用',source:{kind:'boss'}},off={...mine,id:'l3',status:'停用'}
  for(const [label,st,want] of [
@@ -78,6 +83,7 @@ test('接下来试试：三件事按记录判断做没做过；走完引导才�
   ['只记了随手记也算',{...emptyState(),office:{jots:[{id:'j1'}]}},[true,false,false]],
   ['采用了模板',{...emptyState(),practice:{lessons:[tpl]}},[false,false,true]],
   ['自己记了经验',{...emptyState(),practice:{lessons:[mine]}},[false,true,false]],
+  ['行业包带来的经验不是自己记的',{...emptyState(),practice:{lessons:[{...mine,source:{kind:'pack',ref:'food'}}]}},[false,false,false]],
   ['停用的经验不算',{...emptyState(),practice:{lessons:[off]}},[false,false,false]],
  ])assert.deepEqual(O.nextItems(st).map(x=>x.done),want,label)
  assert.deepEqual(O.nextItems(emptyState()).map(x=>x.act),['oEntry','slNote','nav:9'])

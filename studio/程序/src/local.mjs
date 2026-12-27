@@ -4,9 +4,9 @@
 import {app,buildId,VERSION} from './server.mjs'
 import {installKey,KEY_FILE} from './access.mjs'
 import {createLogger} from './logger.mjs'
-import {defaultDataDir,legacyDirs,migrateLegacy} from './datadir.mjs'
+import {defaultDataDir,legacyDirs,migrateLegacy,startProblem} from './datadir.mjs'
 import {fileURLToPath} from 'node:url'
-import {readFileSync,mkdirSync,openSync,existsSync} from 'node:fs'
+import {readFileSync,mkdirSync,openSync,existsSync,statSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -27,7 +27,8 @@ export async function probe(addr,timeouts=[1500,4000,8000]){
  let last={timeout:true}
  for(const ms of timeouts){
   try{
-   const r=await fetch(addr+'/__studio',{redirect:'error',signal:AbortSignal.timeout(ms)})
+   // Its own connection every time: one kept open would still reach the old server while that is closing.
+   const r=await fetch(addr+'/__studio',{redirect:'error',headers:{Connection:'close'},signal:AbortSignal.timeout(ms)})
    return {body:await r.json().catch(()=>({}))}
   }catch(e){
    if(e.cause?.code==='ECONNREFUSED')return {refused:true}
@@ -40,23 +41,20 @@ export async function probe(addr,timeouts=[1500,4000,8000]){
 async function main(){
  const mode=process.argv[2]||'start'
  const explicit=process.argv[3]&&process.argv[3]!=='-'
- // A bound personal copy has separate records, cookies and loopback port. Never migrate a production store into it.
- const personal=existsSync(join(root,'reader-binding.local.json'))
- const folder=explicit?resolve(process.argv[3]):defaultDataDir()+(personal&&!process.env.STUDIO_DATA?'-Personal-1.6':'')
- const port=Number(process.argv[4]||(personal?16179:4179))
+ const folder=explicit?resolve(process.argv[3]):defaultDataDir()
+ const port=Number(process.argv[4]||4179)
  if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('本机端口不正确')
  const addr='http://127.0.0.1:'+port,tag=instanceTag(folder,port),build=buildId(root)
  const health=async timeouts=>classify(await probe(addr,timeouts),{tag,build})
  const keyOf=()=>readFileSync(join(folder,KEY_FILE),'utf8').trim()
  async function close(key){
-  const r=await fetch(addr+'/__close',{method:'POST',redirect:'error',headers:{'Origin':addr,'X-Studio-Local':'owner-ui',Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)}).catch(()=>null)
+  const r=await fetch(addr+'/__close',{method:'POST',redirect:'error',headers:{Connection:'close','Origin':addr,'X-Studio-Local':'owner-ui',Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)}).catch(()=>null)
   if(!r?.ok)return false
   for(let i=0;i<50;i++){await wait(100);if((await probe(addr,[800])).refused)return true}
   return false
  }
  // Earlier releases kept a per-start key next to the old data folder (.stop-<port>).
  async function closeLegacy(){
-  if(personal)return false
   for(const dir of [folder,...legacyDirs(root)]){
    const f=join(dir,'.stop-'+port)
    if(existsSync(f)&&await close(readFileSync(f,'utf8').trim()))return true
@@ -70,7 +68,7 @@ async function main(){
   // A failed copy leaves migration-failed.json (shown in settings) and is tried again on the next start.
   if(process.argv[5]==='migrate')await migrateLegacy({target:folder,legacy:legacyDirs(root),log}).catch(()=>{})
   const key=installKey(folder)
-  const server=app({folder,key,localSeat:true,personal,instance:tag,build,staffPort:port===4179?4181:0,lanPort:port+3>65535?0:port+3,log})
+  const server=app({folder,key,localSeat:true,instance:tag,build,staffPort:port===4179?4181:0,lanPort:port+3>65535?0:port+3,log})
   server.on('error',e=>{log.error('listen',e);console.error('本机端口不可用');process.exitCode=1})
   server.listen(port,'127.0.0.1',()=>console.log('服务已启动 '+addr+' 版本 '+VERSION))
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close())
@@ -93,10 +91,12 @@ async function main(){
  if(h==='other'&&!await closeLegacy())throw Error('检测到另一份工作台正在运行（可能是旧版本）。请先用旧文件夹里的「关闭本机服务」，或重启电脑后再打开。')
  if(h!=='own'){
   mkdirSync(join(folder,'logs'),{recursive:true,mode:0o700})
-  const out=openSync(join(folder,'logs','launcher.log'),'a',0o600)
+  const log=join(folder,'logs','launcher.log'),out=openSync(log,'a',0o600),from=statSync(log).size
   const env={PATH:process.env.PATH||''}
-  for(const k of ['SystemRoot','windir','TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TZ'])if(process.env[k])env[k]=process.env[k]
-  const child=spawn(process.execPath,[self,'run',folder,String(port),personal||explicit||process.env.STUDIO_DATA?'':'migrate'],{cwd:root,detached:true,stdio:['ignore',out,out],env,windowsHide:true})
+  for(const k of ['SystemRoot','windir','TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TZ',
+   // The built-in assistant's model, when the operator sets it for this computer (docs/brain.md §7). Never logged.
+   'STUDIO_CHAT_ENDPOINT','STUDIO_CHAT_MODEL','STUDIO_CHAT_KEY','STUDIO_CHAT_EXTRA','STUDIO_CHAT_VISION','STUDIO_LINK'])if(process.env[k])env[k]=process.env[k]
+  const child=spawn(process.execPath,[self,'run',folder,String(port),explicit||process.env.STUDIO_DATA?'':'migrate'],{cwd:root,detached:true,stdio:['ignore',out,out],env,windowsHide:true})
   child.unref()
   let ready=false
   for(let i=0;i<150&&!ready;i++){
@@ -105,7 +105,9 @@ async function main(){
    if(child.exitCode!==null){
     for(let k=0;k<5&&!ready;k++){ready=await health([1500])==='own';if(!ready)await wait(300)}
     if(ready)break
-    throw Error('本机工作台启动失败。详情记在数据文件夹的 logs 里，请把「导出诊断包」或该文件夹发给维护人。')
+    // What the server itself said last, in words the boss can use.
+    const why=(()=>{try{return readFileSync(log).subarray(from).toString('utf8').split('\n').map(l=>l.trim()).findLast(l=>/^[\u4e00-\u9fff「]/.test(l))||''}catch{return ''}})()
+    throw Error(why||'本机工作台启动失败。详情记在数据文件夹的 logs 里，请把「导出诊断包」或该文件夹发给维护人。')
    }
    ready=await health([1500])==='own'
   }
@@ -115,4 +117,4 @@ async function main(){
  if(!r.ok)throw Error('无法生成打开链接，请重启电脑后再试。')
  console.log((await r.json()).url)
 }
-if(process.argv[1]&&resolve(process.argv[1])===self)main().catch(e=>{console.error(/^[\u4e00-\u9fff]/.test(e.message)?e.message:'不能完成此操作，请核实本机数据目录和端口。');process.exitCode=1})
+if(process.argv[1]&&resolve(process.argv[1])===self)main().catch(e=>{console.error(startProblem(e,process.argv[3]&&process.argv[3]!=='-'?resolve(process.argv[3]):defaultDataDir())||'不能完成此操作，请核实本机数据目录和端口。');process.exitCode=1})

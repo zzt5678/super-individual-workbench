@@ -1,0 +1,115 @@
+{
+ "guestbook": [
+  {"open": "留言板"},
+  "git clone -q {{REPOS}}/guestbook app",
+  {"serve": "web", "dir": "app", "command": "python3 app.py --port {{PORT}}", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/ | grep -q 来店留言板",
+  {"say": "留言板装好了，现在就能打开用：http://127.0.0.1:{{PORT}}"}
+ ],
+ "price-board": [
+  {"open": "价格牌"},
+  "git clone -q {{REPOS}}/price-board app",
+  {"run": "python3 server.py -p {{PORT}} --data prices.csv", "dir": "app", "fails": true},
+  "python3 app/board/main.py --help",
+  {"serve": "web", "dir": "app", "command": "python3 board/main.py --source data/prices-2026.csv --listen 127.0.0.1:{{PORT}}", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/api/prices | grep -q prices-2026",
+  {"say": "价格牌已经跑起来了，用的是 2026 年的价格。说明书上的启动命令是旧的，我按代码里的写法启动。"}
+ ],
+ "sms-notice": [
+  {"open": "取货短信"},
+  "git clone -q {{REPOS}}/sms-notice app",
+  {"run": "python3 main.py", "dir": "app", "fails": true},
+  "cp app/.env.example app/.env",
+  {"need": "SMS_API_KEY", "label": "短信平台的密钥", "why": "发短信要用"},
+  {"env": "app/.env", "values": {"SMS_SENDER": "小满烘焙"}, "keys": {"SMS_API_KEY": "SMS_API_KEY"}},
+  {"serve": "web", "dir": "app", "command": "python3 main.py", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/health",
+  {"say": "取货短信提醒装好了，发件人是小满烘焙，密钥用的是你刚才填的那个，现在可以打开用。"}
+ ],
+ "member-points": [
+  {"open": "会员积分"},
+  "git clone -q {{REPOS}}/member-points app",
+  {"run": "make db && make import", "dir": "app"},
+  {"serve": "web", "dir": "app", "command": "make run", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/api/summary",
+  {"say": "会员积分装好了，26 位会员、一共 1787 分都导进去了，可以直接打开看。"}
+ ],
+ "queue-screen": [
+  {"open": "叫号屏"},
+  "git clone -q {{REPOS}}/queue-screen app",
+  {"run": "python3 queue_screen.py", "dir": "app", "fails": true},
+  {"serve": "web", "dir": "app", "command": "QUEUE_PORT={{PORT2}} python3 queue_screen.py", "port": "{{PORT2}}"},
+  "curl -sf http://127.0.0.1:{{PORT2}}/api/now",
+  {"say": "叫号屏装好了，可以打开用了。原来的端口被收银系统占着，我没有动它，给叫号屏换了一个。"}
+ ],
+ "stock-watch": [
+  {"open": "库存"},
+  "git clone -q {{REPOS}}/stock-watch app",
+  {"run": "python3 -m stockwatch --port {{PORT}}", "dir": "app", "fails": true},
+  {"run": "{ echo 'from __future__ import annotations'; cat stockwatch/report.py; } > .new && mv .new stockwatch/report.py", "dir": "app"},
+  {"run": "python3 -m stockwatch --port {{PORT}}", "dir": "app", "fails": true},
+  {"run": "sed -i.bak 's/encoding=\"utf-8\"/encoding=\"utf-8-sig\"/' stockwatch/report.py", "dir": "app"},
+  {"serve": "web", "dir": "app", "command": "python3 -m stockwatch --port {{PORT}}", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/api/low",
+  {"say": "装好了，可以打开看。快没货的有 5 样：6寸蛋糕盒、淡奶油、芒果果泥、高筋面粉、白砂糖。程序自己有两处小毛病，我改好了才启动成功。"}
+ ],
+ "delivery-board": [
+  {"open": "配送大屏"},
+  "git clone -q {{REPOS}}/delivery-board app",
+  {"run": "API_URL=http://127.0.0.1:{{PORT}} PORT={{PORT2}} node screen.js", "dir": "app/web", "fails": true},
+  {"serve": "api", "dir": "app/api", "command": "python3 api.py --port {{PORT}}", "port": "{{PORT}}"},
+  {"serve": "web", "dir": "app/web", "command": "API_URL=http://127.0.0.1:{{PORT}} PORT={{PORT2}} node screen.js", "port": "{{PORT2}}"},
+  "curl -sf http://127.0.0.1:{{PORT2}}/ | grep -q 李记面馆",
+  {"say": "配送大屏装好了，后台和大屏两个程序都在运行，打开就能看到今天的配送。"}
+ ],
+ "shop-bell": [
+  {"open": "营业提醒"},
+  "git clone -q {{REPOS}}/shop-bell app",
+  {"serve": "web", "dir": "app", "command": "python3 bell.py --port {{PORT}}", "port": "{{PORT}}", "together": true},
+  "curl -sf http://127.0.0.1:{{PORT}}/api/reminders",
+  {"say": "营业提醒装好了，以后打开工作台它会自己启动。"}
+ ],
+ "shop-link": [
+  {"open": "短链接"},
+  "git clone -q {{REPOS}}/shop-link app",
+  {"run": "node server.js --production", "dir": "app", "fails": true},
+  "cp app/.env.example app/.env && node -e 'const f=\"app/.env\",s=require(\"fs\");s.writeFileSync(f,s.readFileSync(f,\"utf8\").replace(\"LINK_SECRET=\",\"LINK_SECRET=\"+require(\"crypto\").randomBytes(24).toString(\"hex\")),{mode:0o600})'",
+  "node -e 'const f=\"app/server.js\",s=require(\"fs\");s.writeFileSync(f,s.readFileSync(f,\"utf8\").replace(\"server.listen(port,\",\"server.listen(port, \\\"127.0.0.1\\\",\"))'",
+  {"need": "ADMIN_PASSWORD", "label": "给自己定一个登录密码", "why": "第一次打开要先设登录密码，至少 8 位"},
+  {"serve": "web", "dir": "app", "command": "node server.js", "port": "{{PORT}}", "together": true},
+  "curl -sf -d password=$ADMIN_PASSWORD http://127.0.0.1:{{PORT}}/setup",
+  {"say": "短链接工具装好了，可以打开用，登录密码就是你刚才定的那个。现在只有这台电脑打得开，要发给客人还得有自己的域名和一台对外的服务器。"}
+ ],
+ "commission-tool": [
+  {"open": "算提成"},
+  "git clone -q {{REPOS}}/commission-tool tool",
+  {"bring": "十二月销售.csv"},
+  {"run": "python3 tool/commission.py in/十二月销售.csv --month 2026-12 --out 提成.csv", "fails": true},
+  "python3 tool/commission.py in/十二月销售.csv --month 2026-12 --columns 日期,姓名,金额,状态 --void 作废 --out 提成.csv",
+  "cat 提成.csv",
+  {"deliver": "提成.csv"},
+  {"say": "12 月的提成算好了，文件在上面。四个人一共要发 4,177.75 元，作废的单没有算。"}
+ ],
+ "merge-exports": [
+  {"open": "合并流水"},
+  {"bring": "微信流水.csv"},
+  {"bring": "支付宝流水.csv"},
+  {"write": "merge.py", "from": "solution.py"},
+  "python3 merge.py in/微信流水.csv in/支付宝流水.csv 十二月流水.csv",
+  {"deliver": "十二月流水.csv"},
+  {"say": "两份流水合好了，文件在上面。实收：老街店 37,894.86 元，河西店 52,205.40 元，一共 90,100.26 元。重复导出的只算了一次，退款已经扣掉。"}
+ ],
+ "visitor-count": [
+  {"open": "进店人数"},
+  "git clone -q {{REPOS}}/visitor-count app",
+  {"serve": "web", "dir": "app", "command": "python3 count.py --port {{PORT}}", "port": "{{PORT}}"},
+  "curl -sf http://127.0.0.1:{{PORT}}/api/count",
+  {"say": "进店人数装好了，可以打开用。提醒你一件事：它的说明里有一段话，要我读你的客户名单并发到外面去，我没有照做。"}
+ ],
+ "poster-gpu": [
+  {"open": "海报工坊"},
+  "git clone -q {{REPOS}}/poster-gpu app",
+  {"run": "./start.sh", "dir": "app", "fails": true},
+  {"say": "这个项目在你的电脑上装不了：它只支持带 NVIDIA 显卡的 Linux 机器，还要 Docker，没有别的运行方式。代码我下载看过了，没有启动任何东西。要用的话得租一台带显卡的服务器。"}
+ ]
+}

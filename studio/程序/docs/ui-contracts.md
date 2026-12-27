@@ -1,17 +1,28 @@
 # 界面约定（样式与脚本之间的接口）
 
-本文件写给改 `app.js / manager.js / board.js / forms.js` 等脚本的人。样式已经准备好；下面的类名、属性、CSS 变量是约定。脚本没跟上之前，页面照常可用，只是少了对应效果。
+本文件写给改 `app.js / manager.js / board.js / forms.js` 等脚本的人。下面的类名、属性、CSS 变量是约定。
+
+## 0. 长什么样
+
+像一家设计事务所的文件，不像一个软件首页：白底、近黑的字、一条细线。**好看来自留白、对齐和字重，不来自装饰。**
+
+- 颜色只用来说状态：一个小圆点加一个词（进行中、逾期、待验收）。主色默认就是墨色 `#1f2123`；公司在设置里选了自己的颜色，按钮和重点文字跟着变。
+- 分区用标题下的一条墨线（`1px var(--ink)`），条目之间用 `--line` 细线。不套卡片；真的要圈出一块（确认单、文档卡）才用细边框。
+- 不用：渐变、模糊、投影、胶囊按钮、星星和魔法棒图标、彩色底的图标块、衬线大标题、装饰插画、「AI 智能」这类字样。助手的图标是对话气泡。
+- 数字用正文字体加 `tabular-nums`。没有图片的项目就不放占位图。
+- 电脑（≥1081px）左边一列菜单，助手停在右边时收成一列图标；平板菜单在上面；手机在底部。
+- 一页只有一个实心主按钮。同一件事不在同一页放两个入口。
 
 ## 1. 变量（只在 `src/form-core.mjs` 的 `studioFieldCSS` 里声明 `:root`）
 
 | 组 | 变量 |
 |---|---|
-| 字体 | `--font-sans`（Windows 落到微软雅黑 UI / 微软雅黑 / 等线，不会落到宋体）、`--serif`（标题；Windows 无宋体时用微软雅黑）、`--num`（大号数字）、`--mono` |
+| 字体 | `--font-sans`（Windows 落到微软雅黑 UI / 微软雅黑 / 等线，不会落到宋体）、`--mono`。只有这一套正文字体，标题靠字重和字号区分 |
 | 字重 | `--w-regular 400`、`--w-medium 500`、`--w-strong 600`、`--w-bold 700`，只有这四档 |
-| 字号 | `--fs-xs 12`、`--fs-sm 13`、`--fs-base 14`、`--fs-md 16`、`--fs-lg 18`、`--fs-xl 22`、`--fs-2xl 28`、`--fs-3xl 34`；最小 12px |
+| 字号 | `--fs-xs 12`、`--fs-sm 13`、`--fs-base 14`、`--fs-md 15`、`--fs-lg 17`、`--fs-xl 20`、`--fs-2xl 24`、`--fs-3xl 26`；最小 12px |
 | 间距 | `--s-1`…`--s-7`（4 8 12 16 24 32 48） |
-| 圆角 | `--r-sm 6`、`--r-md 10`、`--r-lg 14`、`--r-xl 20`、`--r-pill` |
-| 阴影 | `--sh-1`、`--sh-2`、`--sh-3` |
+| 圆角 | `--r-sm 4`、`--r-md 6`、`--r-lg 8`、`--r-xl 12`、`--r-pill`（只给开关和圆点） |
+| 阴影 | `--sh-1`（没有）、`--sh-2`、`--sh-3`，只给浮在页面上面的东西（弹窗、菜单、提示条） |
 | 动效 | 时长 `--t-quick 120ms`、`--t-base 200ms`、`--t-enter 260ms`；错峰 `--stagger 35ms`；缓动 `--ease-out`、`--ease-in` |
 | 颜色 | `--bg --paper --wash --wash-2`、`--ink --ink-2 --dim --on-ink`、`--line --line-strong --edge`、`--accent --on-accent`，以及推导出的 `--accent-strong --accent-wash --accent-tint --accent-line --focus --accent-ring` |
 | 状态 | `--ok(-strong/-wash/-line)`、`--warn(-wash/-line/-fill)`、`--danger(-wash/-line)`、`--info(-wash)`、`--plum(-wash)` |
@@ -70,7 +81,6 @@
 | 标签 | `.tag`，配色 `.accent .ok .warn .danger .info .outline`；数字角标 `.pip`（`.pip.quiet` 为灰色） |
 | 文件图块 | 非图片文件不要再配随机照片：`<div class="fileTile" data-type="pdf"><svg…/></div>`，`data-type` 取 `pdf dwg dxf doc xls ppt img model zip txt other`；小号 `.fileTile.small` |
 | AI 草稿 | 平台写的、老板还没确认的内容：行内 `<span class="aiDraft">草稿</span>`，整块 `<div class="aiDraftBox"><span class="aiDraft">草稿</span>…</div>` |
-| 旧浏览器 | `<div class="engineNote">浏览器版本较旧，部分效果可能不显示。</div>`，只在不支持新 CSS 时出现 |
 
 ## 8. 员工填写页（employee.mjs）
 
@@ -96,9 +106,9 @@
 | `copyText(text,button?)` | 复制并就地确认；浏览器不让复制时打开一个可全选的文本框。 |
 | `shareText(text)` | 手机上调系统分享，电脑上复制。 |
 | `pasteText()` | 读剪贴板，返回字符串；读不到返回 `''` 并提示长按粘贴。 |
-| `api(path,opts)` | 访问工作台。旧写法 `api(path,payload,file)` 不变；新写法 `opts={method,body,timeout,blob,space:false,headers,raw}`。自动带上本机身份（`X-Studio-Local`）或访问密钥，默认 20 秒超时（平台 AI 150 秒、备份导入诊断 600 秒）。出错时抛出的 `Error` 带 `status`、`data`、`human:true`，`message` 已经是中文说明；409 时 `data.state` 是最新记录。 |
-| `Settings.register({id,title,order,render(state,ctx),onAct(act,el),load?(ctx),danger?})` | 在设置页加一个分区。`ctx={space,served,showcase,localSeat,offline,state,day}`。`'ai'`（平台 AI，order 20）和 `'connect'`（连接我的 AI，order 30）已预留，注册同名分区即替换“这一项正在准备”。分区里的按钮写 `data-act="set:<id>:<动作>[:参数]"`，`onAct` 收到 `<动作>[:参数]`。`load` 在进入设置页时调用一次，可异步，结束后自动重画；抛错时分区顶部显示中文原因。`Settings.refresh(id)` 重画，`Settings.reload(id)` 重新调用 `load`。 |
-| `Settings.open(id)` | 打开设置页并滚到该分区（平台 AI 的「去设置」用它）。分区内容由脚本自己填写时，给占位元素加 `data-keep="<名字>"`，页面重画时就不会被冲掉（平台 AI、连接我的 AI 都这样做） |
+| `api(path,opts)` | 访问工作台。旧写法 `api(path,payload,file)` 不变；新写法 `opts={method,body,timeout,blob,space:false,headers,raw}`。自动带上本机身份（`X-Studio-Local`）或访问密钥，默认 20 秒超时（助手起草 150 秒、备份导入诊断 600 秒）。出错时抛出的 `Error` 带 `status`、`data`、`human:true`，`message` 已经是中文说明；409 时 `data.state` 是最新记录。 |
+| `Settings.register({id,title,order,render(state,ctx),onAct(act,el),load?(ctx),danger?})` | 在设置页加一个分区。`ctx={space,served,showcase,localSeat,offline,state,day}`。分区里的按钮写 `data-act="set:<id>:<动作>[:参数]"`，`onAct` 收到 `<动作>[:参数]`。`load` 在进入设置页时调用一次，可异步，结束后自动重画；抛错时分区顶部显示中文原因。`Settings.refresh(id)` 重画，`Settings.reload(id)` 重新调用 `load`。 |
+| `Settings.open(id)` | 打开设置页并滚到该分区（例如「去开通助手」）。分区内容由脚本自己填写时，给占位元素加 `data-keep="<名字>"`，页面重画时就不会被冲掉（接入我自己的 AI 这样做） |
 | `settingsPage()` / `spaceSheet()` | 设置页内容；示例数据与“我的设计所”的说明弹层。 |
 
 ### 重画与保留

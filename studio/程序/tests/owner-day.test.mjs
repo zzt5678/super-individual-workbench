@@ -7,7 +7,7 @@ import {Dispatch} from '../src/dispatch.mjs'
 import {Owner} from '../src/owner.mjs'
 import {DailySkills} from '../src/daily-skills.mjs'
 import {Practice} from '../src/practice.mjs'
-import {demoData,emptyState,change,shift} from '../src/domain.mjs'
+import {demoData,emptyState,change,shift,assetKind} from '../src/domain.mjs'
 import {build} from '../build.mjs'
 const d='2026-12-26'
 const project=(s,id='p0')=>change(s,{type:'o-project',name:'门店备货'},d,id)
@@ -109,14 +109,12 @@ test('资料、经验、已交付分别按实际记录统计，最近资料排�
  assert.match(OwnerDay.report(x,'assets'),/门店手册/)
  assert.equal(s.assets.at(-1).id,'todayTest')
 })
-test('独立示例只含演示数据，交付页内联同一侧栏实现，保持脚本与网络策略',()=>{
- const showcase=build(false,fileURLToPath(new URL('../../演示配图',import.meta.url)),{ownerPreview:true})
- assert.match(showcase,/studio-day-preview" content="sample"/)
+test('独立示例只含演示数据，交付页内联助手界面，保持脚本与网络策略',()=>{
+ const showcase=build(false,fileURLToPath(new URL('../../演示配图',import.meta.url)))
  assert.match(showcase,/connect-src 'none'/)
  assert.doesNotMatch(showcase,/function makeSidePanel\(/)
  const html=build(true)
- assert.match(html,/function makeSidePanel\(dockHost,glyphs\)/)
- assert.match(html,/\.attachShadow\(/)
+ assert.doesNotMatch(html,/makeSidePanel|attachShadow/);assert.match(html,/const BossChat=/)
  assert.match(html,/script-src 'sha256-/)
  const policy=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]
  assert.ok(policy);assert.doesNotMatch(policy,/script-src [^;]+unsafe-inline/)
@@ -128,20 +126,20 @@ test('独立示例只含演示数据，交付页内联同一侧栏实现，保�
 function render(state,staff='员工'){
  const src=readFileSync(new URL('../src/owner-day.js',import.meta.url),'utf8')
  const h=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
- const ctx={globalThis:{deskPrefs:{staff,project:'项目',library:'资料库'}},brand:{name:'样例组'},d,s:state,space:'private',view:0,project:'',showcase:false,D:Dispatch,Practice,Owner,OwnerDay,shift,SideDesk:{visible:()=>false},deskUI:()=>true,
-  b:(label,act)=>'<button data-act="'+h(act)+'">'+h(label)+'</button>',ib:()=>'',ic:()=>'',h,logo:'',firmMark:()=>'',memberPhoto:()=>'',fmt:v=>v,wday:()=>'周六',justDoneStrip:()=>'',quietProjects:()=>[],undoList:()=>[],slOpenAct:e=>'slDetail:'+e.id}
+ const ctx={globalThis:{deskPrefs:{staff,project:'项目',library:'资料库'}},brand:{name:'样例组'},d,s:state,space:'private',view:0,project:'',showcase:false,D:Dispatch,Practice,Owner,OwnerDay,shift,
+  b:(label,act)=>'<button data-act="'+h(act)+'">'+h(label)+'</button>',ib:()=>'',ic:()=>'',h,logo:'',firmMark:()=>'',memberPhoto:()=>'',fmt:v=>v,wday:()=>'周六',ended:t=>t,justDoneStrip:()=>'',quietProjects:()=>[],undoList:()=>[],slOpenAct:e=>'slDetail:'+e.id,assetKind}
  const view=new Function(...Object.keys(ctx),src+';return DayView')(...Object.values(ctx))
  return view.mast()+view.page()
 }
-test('管理视角不随工种变化。员工导航和员工状态固定，员工名与资料标题只按文字显示',()=>{
+test('公司怎么称呼员工，导航和员工状态就怎么写；员工名与资料标题只按文字显示',()=>{
  const s=demoData(d)
  s.people[3].name='<员工>'
  s.assets[0].title='<img src=x>'
  s.assets[0].created=d
  const html=render(s,'师傅')
- assert.match(html,/>员工<\/span>/)
- assert.match(html,/<h2>员工状态/)
- assert.doesNotMatch(html,/师傅状态|>师傅<|<img src=x>|<员工>/)
+ assert.match(html,/>师傅<\/span>/)
+ assert.match(html,/<h2>师傅状态/)
+ assert.doesNotMatch(html,/>员工<\/span>|员工状态|<img src=x>|<员工>/)
  assert.match(html,/&lt;员工&gt;/)
  assert.match(html,/&lt;img src=x&gt;/)
  assert.match(html,/data-act="day:person:u3"/)
@@ -151,10 +149,10 @@ test('管理视角不随工种变化。员工导航和员工状态固定，员�
 test('空白公司也有老板首页，示例是可选入口，无派工或验收不提示假任务',()=>{
  const s=emptyState(),html=render(s,'顾问')
  assert.match(html,/查看示例/)
- assert.match(html,/还没添加员工/)
- assert.match(html,/添加员工/)
+ assert.match(html,/还没添加顾问/)
+ assert.match(html,/添加顾问/)
  assert.match(html,/记一条经验/)
- assert.doesNotMatch(html,/顾问状态|需跟进 0|有 0 条提议|打开对话|青禾设计/)
+ assert.doesNotMatch(html,/需跟进 0|有 0 条提议|打开对话|青禾设计/)
  const x=OwnerDay.collect(todo(s),d)
  assert.equal(x.empty,false)
 })

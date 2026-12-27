@@ -1,6 +1,7 @@
 // 聊天记录文件夹 (SPEC3 1): folders outside the workbench that some other tool refreshes every day with exported
 // chat logs. The workbench only reads them: nothing here ever writes, moves, renames or deletes anything in them.
-// Settings `watch.dirs` = [{id, path (realpath), label, on}], at most 5; only the boss (installation key or the
+// Settings `watch.dirs` = [{id, path (realpath), label, on}], at most 5 (localOnly: attached by an earlier release for
+// a feature that is gone; not read until the boss says the assistant may sort it); only the boss (installation key or the
 // boss's own session on this computer) can change them, never a connection of 「连接我的 AI」.
 // A scan walks each folder (read only), and registers every readable file in `watch_files`. A file whose size or
 // time changed is hashed again; only a changed hash means new content, which becomes a job `watch:<row id>` in 待处理
@@ -68,7 +69,7 @@ export function watchPathProblem(raw,{home=homedir(),dataDir='',dirs=[]}={}){
 const extOf=name=>(/\.([A-Za-z0-9]{1,6})$/.exec(name)||[])[1]?.toLowerCase()||''
 // Walks one folder, read only. → {files:[{rel,size,mtime}], skipped:[{rel,why}], settling:[rel], truncated, error?}.
 // Names starting with a dot are passed over; links (to files or folders) are never followed.
-export function scanDir(root,{settle=20,now=Date.now(),localOnly=false}={}){
+export function scanDir(root,{settle=20,now=Date.now()}={}){
  const files=[],skipped=[],settling=[]
  let seen=0,truncated=false
  let st
@@ -94,7 +95,6 @@ export function scanDir(root,{settle=20,now=Date.now(),localOnly=false}={}){
     continue
    }
    if(!s.isFile()){skipped.push({rel,why:'不是普通文件'});continue}
-   if(localOnly&&(s.nlink!==1||!['txt','csv','html','htm','json','jsonl','ndjson'].includes(extOf(name)))){skipped.push({rel,why:'仅接受独立的聊天导出文件'});continue}
    if(!INBOX_EXTS.includes(extOf(name))){skipped.push({rel,why:'类型不支持（只读 '+INBOX_EXTS.join('、')+'）'});continue}
    if(s.size>INBOX_MAX){skipped.push({rel,why:'超过 30 MB'});continue}
    if(!s.size){skipped.push({rel,why:'空文件'});continue}
@@ -151,7 +151,7 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  const count=(dir,status)=>db.prepare('SELECT COUNT(*) AS n FROM watch_files WHERE space=? AND dir=? AND status=?').get(SPACE,dir,status).n
  function pub(d){
   const l=last.get(d.id)
-  return {id:d.id,path:d.path,label:d.label,on:d.on!==false,...(d.localOnly?{localOnly:true}:{}),lastScan:l?.at?new Date(l.at).toISOString():null,files:l?.files??0,pending:count(d.id,'new'),skipped:(l?.skipped||[]).slice(0,SKIP_SHOWN),skippedCount:l?.skipped?.length||0,settling:l?.settling||0,...(l?.truncated?{truncated:true}:{}),...(l?.error?{error:l.error}:{})}
+  return {id:d.id,path:d.path,label:d.label,on:d.on!==false,...(d.localOnly?{ask:true}:{}),lastScan:l?.at?new Date(l.at).toISOString():null,files:l?.files??0,pending:count(d.id,'new'),skipped:(l?.skipped||[]).slice(0,SKIP_SHOWN),skippedCount:l?.skipped?.length||0,settling:l?.settling||0,...(l?.truncated?{truncated:true}:{}),...(l?.error?{error:l.error}:{})}
  }
  const list=()=>({dirs:dirs().map(pub)})
  function check(path,label){
@@ -164,13 +164,9 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
   const c=check(path,label),r=scanDir(c.path,{settle,now:now()})
   return {id:'',path:c.path,label:c.label,on:true,lastScan:null,files:r.files.length,pending:r.files.length,skipped:r.skipped.slice(0,SKIP_SHOWN),skippedCount:r.skipped.length,settling:r.settling.length,...(r.truncated?{truncated:true}:{}),...(r.error?{error:r.error}:{})}
  }
- function add(path,label,{localOnly=false}={}){
+ function add(path,label){
   const c=check(path,label)
   const d={id:'w_'+randomBytes(4).toString('hex'),path:c.path,label:c.label,on:true}
-  if(localOnly){
-   const st=lstatSync(c.path)
-   d.localOnly=true;d.identity=st.dev+'-'+st.ino
-  }
   save([...dirs(),d])
   log?.info?.('watch-add',{dirs:dirs().length})
   scanOne(d)
@@ -181,8 +177,10 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
   if(!d)throw fail(404,'找不到这个文件夹，请刷新')
   if(v&&'label' in v)d.label=cleanLabel(v.label,basename(d.path))
   if(v&&typeof v.on==='boolean')d.on=v.on
+  // The boss's answer to the one question about a folder of the earlier release: from here it is a folder like any other.
+  if(v?.allow===true&&d.localOnly){delete d.localOnly;delete d.identity;d.on=true;log?.info?.('watch-allow',{dirs:list.length})}
   save(list)
-  if(d.on)scanOne(d)
+  if(d.on&&!d.localOnly)scanOne(d)
   return pub(d)
  }
  function remove(id){
@@ -197,11 +195,7 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  // seconds, or changing while it is read) waits for the next scan.
  function scanOne(d){
   const t=now()
-  if(d.localOnly&&!matches(d)){
-   last.set(d.id,{at:t,files:0,skipped:[],error:'导出文件夹已经更换，请重新选择'})
-   return 0
-  }
-  const r=scanDir(d.path,{settle,now:t,localOnly:d.localOnly})
+  const r=scanDir(d.path,{settle,now:t})
   if(!r.error){try{if(realpathSync.native(d.path)!==d.path)r.error='这个位置现在不是原来那个文件夹了（被换成了快捷方式），请移除后重新添加'}catch{}}
   if(!r.error&&chatAppDir(d.path))r.error='这是聊天软件自己的数据位置，不读'
   if(r.error)r.files=[]
@@ -234,7 +228,7 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  }
  function scan(){
   let fresh=0
-  for(const d of dirs())if(d.on!==false){try{fresh+=scanOne(d)}catch(e){last.set(d.id,{at:now(),files:0,skipped:[],error:'没读成：'+String(e?.message||'').slice(0,80)})}}
+  for(const d of dirs())if(d.on!==false&&!d.localOnly){try{fresh+=scanOne(d)}catch(e){last.set(d.id,{at:now(),files:0,skipped:[],error:'没读成：'+String(e?.message||'').slice(0,80)})}}
   lastAll=now()
   if(fresh)log?.info?.('watch-scan',{fresh})
   return fresh
@@ -242,29 +236,25 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
  // Scans when the last scan is older than 30 seconds (get_queue, the page's 待处理 list).
  const maybeScan=()=>now()-lastAll>=WATCH_THROTTLE?scan():0
  // Files with new content in folders that are on, oldest first.
- function matches(d){
-  try{const s=lstatSync(d.path);return s.isDirectory()&&!s.isSymbolicLink()&&realpathSync.native(d.path)===d.path&&d.identity===s.dev+'-'+s.ino}catch{return false}
- }
- function pending(space,localOnly=false){
+ function pending(space){
   if(space!==SPACE)return []
-  const on=new Map(dirs().filter(d=>d.on!==false&&!!d.localOnly===localOnly&&(!localOnly||matches(d))).map(d=>[d.id,d]))
+  const on=new Map(dirs().filter(d=>d.on!==false&&!d.localOnly).map(d=>[d.id,d]))
   if(!on.size)return []
-  return db.prepare("SELECT id,dir,rel,size,at FROM watch_files WHERE space=? AND status='new' ORDER BY at,id").all(SPACE).filter(r=>on.has(r.dir)).map(r=>({id:r.id,...(localOnly?{dir:r.dir}:{}),rel:oneLine(r.rel),size:r.size,label:on.get(r.dir).label,source:on.get(r.dir).label+'/'+oneLine(r.rel)}))
+  return db.prepare("SELECT id,dir,rel,size,at FROM watch_files WHERE space=? AND status='new' ORDER BY at,id").all(SPACE).filter(r=>on.has(r.dir)).map(r=>({id:r.id,rel:oneLine(r.rel),size:r.size,label:on.get(r.dir).label,source:on.get(r.dir).label+'/'+oneLine(r.rel)}))
  }
  // One registered file, read now (read only). → {row, dir, source, bytes, sha} or throws a 4xx.
- function open(id,localOnly=false){
+ function open(id){
   const row=db.prepare('SELECT * FROM watch_files WHERE id=? AND space=?').get(Number(id),SPACE)
   if(!row)throw fail(404,'没有这件活，请用 get_queue 重新看',{code:'gone'})
   const d=byId(row.dir)
   if(!d||d.on===false)throw fail(409,'这个聊天记录文件夹已经移除或关掉了',{code:'done'})
-  if(!!d.localOnly!==localOnly||localOnly&&!matches(d))throw fail(403,'请核对文件夹授权')
+  if(d.localOnly)throw fail(409,'这个聊天记录文件夹还在等老板决定要不要交给助手整理，先不读',{code:'done'})
   if(row.status!=='new')throw fail(409,'这个文件的新内容已经读过了',{code:'done'})
   if(!relOk(row.rel))throw fail(400,'文件位置不对')
   if(ODD_NAME.test(row.rel))throw fail(400,'文件名里有特殊字符，不读')
   let got
   try{got=readInside(d.path,row.rel)}
   catch{db.prepare("UPDATE watch_files SET status='gone',note='文件已经不在了' WHERE id=?").run(row.id);throw fail(404,'「'+d.label+'/'+row.rel+'」已经不在了，或者路上换成了快捷方式（链接），没读',{code:'gone'})}
-  if(localOnly&&(got.links!==1||!matches(d)))throw fail(409,'导出文件已替换，请重新检查')
   const h=sha(got.bytes)
   // What is read must be what the scan registered; a file changed since then waits for the next scan (hashed again then).
   if(h!==row.sha){db.prepare("UPDATE watch_files SET size=-1 WHERE id=?").run(row.id);throw fail(409,'「'+d.label+'/'+row.rel+'」刚刚变过，下一次读的时候再领（大约 30 秒后用 get_queue 再看）',{code:'changed'})}
@@ -279,17 +269,18 @@ export function createWatch({store,log=null,now=()=>Date.now(),home=homedir(),se
 // Routes for the boss only (admin: installation key or the boss's session on this computer). A connection of
 // 「连接我的 AI」 has no admin scope, so every one of these answers 403 to it: an AI cannot make the workbench
 // read another folder.
-export function registerWatch(routes,{watch,after=()=>{}}){
+export function registerWatch(routes,{watch,mode=()=>'',after=()=>{}}){
+ const list=()=>({...watch.list(),mode:mode()})
  const A=(m,p,h)=>routes.add(m,p,{need:'admin'},h)
- A('GET','/api/v1/watch',ctx=>ctx.send(200,watch.list()))
- A('POST','/api/v1/watch/scan',ctx=>{watch.scan();after();ctx.send(200,watch.list())})
+ A('GET','/api/v1/watch',ctx=>ctx.send(200,list()))
+ A('POST','/api/v1/watch/scan',ctx=>{watch.scan();after();ctx.send(200,list())})
  A('POST','/api/v1/watch',async ctx=>{
   const v=await ctx.json(8192)
   if(v?.dryRun===true)return ctx.send(200,{dir:watch.dryRun(v?.path,v?.label),dryRun:true})
   const dir=watch.add(v?.path,v?.label)
   after()
-  ctx.send(201,{dir,...watch.list()})
+  ctx.send(201,{dir,...list()})
  })
- A('POST','/api/v1/watch/:id',async ctx=>{const v=await ctx.json(4096);const dir=watch.update(ctx.params.id,v||{});if(dir.on)after();ctx.send(200,{dir,...watch.list()})})
- A('POST','/api/v1/watch/:id/remove',ctx=>{watch.remove(ctx.params.id);ctx.send(200,watch.list())})
+ A('POST','/api/v1/watch/:id',async ctx=>{const v=await ctx.json(4096);const dir=watch.update(ctx.params.id,v||{});if(dir.on)after();ctx.send(200,{dir,...list()})})
+ A('POST','/api/v1/watch/:id/remove',ctx=>{watch.remove(ctx.params.id);ctx.send(200,list())})
 }

@@ -32,7 +32,7 @@ test('本机网站凭一次性链接进入，拒绝其他来源、未知附件�
  // Without the launcher's link the page and the API stay closed, even with the old fixed header.
  const bare=await fetch(addr())
  assert.equal(bare.status,401);const bareText=await bare.text()
- assert(bareText.includes('打开设计所工作台')&&!bareText.includes('studio-seat'))
+ assert(bareText.includes('打开老板工作台')&&!bareText.includes('studio-seat'))
  assert.equal((await fetch(addr()+'/api/v1/state',{headers:{'X-Studio-Local':'owner-ui','X-Studio-Space':'private',Origin:addr()}})).status,401)
  assert.equal((await fetch(addr()+'/__enter-code',{method:'POST'})).status,403)
  assert.equal((await fetch(addr()+'/__enter-code',{method:'POST',headers:{Authorization:'Bearer '+config.key,Origin:addr()}})).status,403)

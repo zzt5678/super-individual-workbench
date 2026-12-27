@@ -106,7 +106,6 @@ test('电话端：输入框 16px、触控目标 44px、底部弹层带关闭状�
  assert.match(forms,/#dlg\.closing\{animation:formSheetOut/)
  assert.match(forms,/var\(--kb\)/)
  assert.match(kit,/@media print\{[\s\S]*body:has\(#dlg\[open\]\)>\*:not\(#dlg\)\{display:none!important\}/)
- assert.match(kit,/body:has\(\.fab:not\(\[hidden\]\)\) #foot\{padding-bottom:84px\}/)
  assert.match(kit,/\.ciSource mark\{background:var\(--accent-tint\)/)
  assert.match(kit,/^\.dlgActions\{display:flex/m)
 })

@@ -100,7 +100,8 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
     }
     prune()
     const item={name,reason,at:new Date(parseBackup(name).at).toISOString(),size:statSync(join(dir,name)).size,files:check.files,mirrored,...(check.warn?{warn:check.warn}:{})}
-    store.setSetting('backup.last',{name,at:item.at,ok:true,...(check.warn?{warn:check.warn}:{})})
+    // extraOk: whether the second copy arrived, for the page (an unplugged disk, a moved folder).
+    store.setSetting('backup.last',{name,at:item.at,ok:true,...(extra?{extraOk:mirrored}:{}),...(check.warn?{warn:check.warn}:{})})
     log?.info('backup',{name,reason,size:item.size,mirrored})
     return item
    }catch(e){
@@ -146,6 +147,15 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
      store.record(space,rev,{actor:'owner',via:'restore',command:{type:'restore',backup:name,from:row.rev}})
      store.db.prepare('UPDATE snapshots SET rev=?,data=? WHERE space=?').run(rev,JSON.stringify(data),space)
      revs[space]=rev
+    }
+    // The firm's name and look, how the boss is addressed, packs from a file: a new computer has none of these yet, or
+    // only what its first card asked for. What is filled in here stays; what is blank comes back from the backup.
+    if(src.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'").get())for(const k of ['brand','desk.prefs','brain.packs']){
+     const r=src.prepare('SELECT value FROM settings WHERE key=?').get(k),here=store.setting(k,null)
+     if(!r||here!==null&&k==='brain.packs')continue
+     let value=r.value
+     if(here!==null){let old;try{old=JSON.parse(r.value)}catch{continue};value=JSON.stringify({...old,...Object.fromEntries(Object.entries(here).filter(([,v])=>v!==''&&v!==null))})}
+     store.db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(k,value)
     }
     onRestore(store.db)
    })

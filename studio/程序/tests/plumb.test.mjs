@@ -1,5 +1,5 @@
 // Platform leftovers, pure parts: state deltas, snapshot compaction, page script policy and manifest,
-// upload rules, picture budget for AI, command-line model names, Node path for connection instructions,
+// upload rules, picture budget for AI, Node path for connection instructions,
 // pictures an assistant may see, firm card for the staff page. Table-driven, no network.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,8 +8,7 @@ import {Delta} from '../src/delta.mjs'
 import {compactState,COMPACT} from '../src/store.mjs'
 import {manifest,scriptHashes,pageCSP,inlineScripts,sha256Source,hexRGB} from '../src/pwa.mjs'
 import {UPLOAD,uploadProblem,allowedName,sniffImage,signatureOk,extOf} from '../src/attachments.mjs'
-import {pictureBudget,cliModelOk,seesImages,replyPictures} from '../src/ai.mjs'
-import {cliArgs} from '../src/transport.mjs'
+import {pictureBudget,replyPictures} from '../src/ai.mjs'
 import {pickNode,setupURL,visiblePictures,pictureAllowed,runTool} from '../src/gateway.mjs'
 import {firmCard,attachments} from '../src/receipt-host.mjs'
 import {brandInput} from '../src/server.mjs'
@@ -98,7 +97,7 @@ test('页面脚本策略：只放行页面自己的脚本，不允许内联注�
  const m=manifest({name:'示例设计'})
  assert.equal(m.name,'示例设计 · 工作台');assert.equal(m.short_name,'示例设计')
  assert.deepEqual(m.icons.map(i=>i.src),['/icon-180.png','/icon-512.png'])
- assert.equal(manifest().name,'设计所工作台')
+ assert.equal(manifest().name,'老板工作台')
  assert.deepEqual(hexRGB('#9c5b3c'),[156,91,60]);assert.equal(hexRGB('red'),null)
 })
 
@@ -174,19 +173,6 @@ test('AI 看图预算：最多 4 张、单张 5 MB、合计 12 MB，多出的说
   assert.equal(r.sent.length,n,JSON.stringify(list.map(x=>x.size)))
   if(note)assert.match(r.notice,note);else assert.equal(r.notice,'')
  }
- assert.equal(seesImages({kind:'openai',vision:true}),true)
- assert.equal(seesImages({kind:'openai',vision:false}),false)
- assert.equal(seesImages({kind:'cli-claude',vision:true}),false)
- assert.equal(seesImages({kind:'cli-codex'}),true)
-})
-
-test('命令行模型名不能变成参数',()=>{
- const cases=[['gpt-5.5',true],['claude-opus-5-5',true],['local-model:32b',true],['org/model-1',true],['-c',false],['--dangerously-bypass',false],['a b',false],['x;rm -rf /',false],['',false],['a'.repeat(121),false]]
- for(const [v,ok] of cases)assert.equal(cliModelOk(v),ok,v)
- const args=cliArgs('cli-codex',{model:'--yolo',dir:'/tmp/x',out:'/tmp/x/o'})
- assert(!args.includes('--yolo'),'不合规的模型名直接丢掉')
- const good=cliArgs('cli-codex',{model:'gpt-5.5',dir:'/tmp/x',out:'/tmp/x/o'})
- assert(good.includes('gpt-5.5'))
 })
 
 test('接入说明里的 Node：先用数据目录里的，再找 PATH，最后用当前的并提示',()=>{

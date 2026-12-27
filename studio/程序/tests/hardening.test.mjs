@@ -1,5 +1,5 @@
 // Fixes from the security and data review (f-server): outside assistants, staff page throttling,
-// pictures of 不外发 deliverables, the asset reader, Codex/Claude command lines, Ollama context,
+// pictures of 不外发 deliverables, the asset reader,
 // imports without attachments, backup checks, migration retries and stale or repeated saves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,6 @@ import {demoData,emptyState,change} from '../src/domain.mjs'
 import {Dispatch} from '../src/dispatch.mjs'
 import {runTool,visiblePictures,pictureAllowed,agentItem,agentQuota,AGENT_CONFIDENCE_MAX,AGENT_LIMITS} from '../src/gateway.mjs'
 import {throttleKey} from '../src/receipt-host.mjs'
-import {cliArgs,cliEnv,cliCandidates,cmdShimEntry,launchPlan,ollamaContext,request,send} from '../src/transport.mjs'
 import {withoutMissingFiles} from '../src/backup.mjs'
 import {auditState} from '../src/verify.mjs'
 import {openStore} from '../src/store.mjs'
@@ -129,73 +128,6 @@ test('SEC-3 填写端猜错计数的归属：只按代理加上的真实地址�
   ['192.168.1.20','203.0.113.9',{},'192.168.1.20']
  ]
  for(const [ip,xff,opt,want] of rows)assert.equal(throttleKey(ip,xff,opt),want,ip+' '+xff)
-})
-
-test('AIS-3 / PRO-1 / PRO-2 命令行：Codex 关掉执行命令和联网，图片后用 -- 隔开，子进程不带工作台的密钥',()=>{
- const a=cliArgs('cli-codex',{model:'gpt-5',dir:'/t',out:'/t/a.txt',images:['/t/1.png','/t/2.jpg']})
- const at=(flag,v)=>a.some((x,i)=>x===flag&&a[i+1]===v)
- assert(at('--disable','shell_tool'));assert(at('-c','web_search="disabled"'));assert(at('--sandbox','read-only'));assert(at('-c','approval_policy="never"'))
- assert.deepEqual(a.slice(-2),['--','-'])
- assert(a.indexOf('-i')<a.indexOf('--')&&a.lastIndexOf('-i')<a.indexOf('--'))
- assert.deepEqual(cliArgs('cli-codex',{dir:'/t',out:'/t/a.txt'}).slice(-2),['--','-'])
- const c=cliArgs('cli-claude',{model:'sonnet'})
- assert(c.includes('--safe-mode')&&c[c.indexOf('--tools')+1]==='')
- const env={PATH:'/bin',HOME:'/h',LANG:'C.UTF-8',LC_ALL:'C',CODEX_HOME:'/c',HTTPS_PROXY:'http://p:1',https_proxy:'http://p:1',TMPDIR:'/tmp',
-  STUDIO_KEY:'s',STUDIO_DATA:'/d',OPENAI_API_KEY:'k',ANTHROPIC_API_KEY:'k',GITHUB_TOKEN:'t',AWS_SECRET_ACCESS_KEY:'x',DB_PASSWORD:'p',RANDOM:'r',Path:'C:\\w',SystemRoot:'C:\\Windows',APPDATA:'C:\\a'}
- const kept=cliEnv(env)
- assert.deepEqual(Object.keys(kept).sort(),['APPDATA','CODEX_HOME','HOME','HTTPS_PROXY','LANG','LC_ALL','PATH','Path','SystemRoot','TMPDIR','https_proxy'].sort())
-})
-
-test('AIS-3 实际启动：spawn 收到精简后的环境、参数数组、不经 shell',async()=>{
- let seen=null
- const {EventEmitter}=await import('node:events')
- const {PassThrough}=await import('node:stream')
- const spawn=(file,args,opts)=>{
-  seen={file,args,opts}
-  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.stdin=new PassThrough();child.kill=()=>{}
-  child.stdin.on('finish',()=>{child.stdout.end(JSON.stringify({result:'好的'}));setImmediate(()=>child.emit('close',0))})
-  return child
- }
- const r=await send({kind:'cli-claude',cliPath:'/usr/bin/true',model:''},{system:'s',messages:[{role:'user',content:'hi'}]},{spawn,env:{PATH:'/bin',HOME:'/h',STUDIO_KEY:'secret',OPENAI_API_KEY:'k'}})
- assert.equal(r.text,'好的')
- assert.equal(seen.opts.shell,false);assert(Array.isArray(seen.args))
- assert.deepEqual(seen.opts.env,{PATH:'/bin',HOME:'/h'})
-})
-
-test('AIS-5 / PRO-5 / DOC-5 Windows：先找 .exe，.cmd 包装改用 Node 加脚本启动，起不来报命令行问题而不是网络',async()=>{
- const win=cliCandidates('cli-claude',{PATH:'C:\\bin;D:\\tools',APPDATA:'C:\\Users\\u\\AppData\\Roaming'},{platform:'win32',home:'C:\\Users\\u'})
- const firstCmd=win.findIndex(f=>/\.cmd$/i.test(f)),lastExe=win.findLastIndex(f=>/\.exe$/i.test(f))
- assert(lastExe<firstCmd,'.exe 在 .cmd 前面')
- assert(win.some(f=>/\.local[\\/]bin[\\/]claude\.exe$/.test(f)))
- assert(win.some(f=>/npm[\\/]claude\.cmd$/.test(f)))
- assert(cliCandidates('cli-codex',{PATH:'/usr/bin'},{platform:'darwin',home:'/Users/u'}).every(f=>!/\.(cmd|exe)$/.test(f)))
- const shim='@ECHO off\r\nSETLOCAL\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n'
- const rows=[
-  // [wrapper text, path, entry]
-  [shim,'C:\\Users\\u\\AppData\\Roaming\\npm\\claude.cmd','C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js'],
-  ['"%~dp0\\node_modules\\@openai\\codex\\bin\\codex.js" %*','C:\\npm\\codex.cmd','C:\\npm\\node_modules\\@openai\\codex\\bin\\codex.js'],
-  ['"%dp0%\\..\\..\\evil.js" %*','C:\\npm\\codex.cmd',''],
-  ['start codex.exe %*','C:\\npm\\codex.cmd',''],
-  ['','C:\\npm\\codex.cmd','']
- ]
- for(const [text,path,want] of rows)assert.equal(cmdShimEntry(text,path),want,text.slice(0,30))
- assert.deepEqual(launchPlan('/usr/local/bin/codex'),{file:'/usr/local/bin/codex',pre:[]})
- assert.throws(()=>launchPlan('C:\\npm\\codex.cmd',{read:()=>'start codex.exe %*'}),e=>e.code==='cli'&&/\.exe/.test(e.message))
- // A program that throws while starting (EINVAL) is reported as a command-line problem.
- const spawn=()=>{const e=Error('spawn EINVAL');e.code='EINVAL';throw e}
- await assert.rejects(send({kind:'cli-codex',cliPath:'/usr/bin/true',model:''},{system:'s',messages:[{role:'user',content:'hi'}]},{spawn,env:{PATH:'/bin'}}),e=>e.code==='cli'&&/EINVAL/.test(e.message)&&!/网络/.test(e.message))
-})
-
-test('PRO-3 Ollama：按内容长短要上下文，8k / 16k / 32k',()=>{
- const rows=[
-  // [system chars, message chars, num_ctx]
-  [0,10,8192],[3000,3000,8192],[3000,4000,16384],[2000,12000,16384],[4000,12000,32768],[50000,50000,32768]
- ]
- for(const [a,b,want] of rows)assert.equal(ollamaContext('x'.repeat(a),[{role:'user',content:'y'.repeat(b)}]),want,a+'+'+b)
- const r=request({kind:'ollama',baseUrl:'http://127.0.0.1:11434',model:'local-model'},{system:'规则',messages:[{role:'user',content:'z'.repeat(9000)}]})
- assert.equal(r.body.options.num_ctx,16384)
- const o=request({kind:'openai',baseUrl:'https://api.example.com/v1',model:'m'},{messages:[{role:'user',content:'x'}]})
- assert(!('options' in o.body))
 })
 
 test('DAT-2 导入另一台电脑导出的文件：没有的附件变成占位，导入后照样能备份',async t=>{

@@ -107,7 +107,7 @@ export function apply(dir,files,p,stamp){
  // Marker in every folder we own; folders we emptied lose the marker and are removed when nothing else is left.
  for(const folder of touched){
   const at=folder==='.'?root:join(root,folder)
-  writeFileSync(join(at,MARK),JSON.stringify({by:'设计所工作台',note:'这个文件夹由设计所工作台的「装到我的 AI 里」写入。删掉这个文件后，工作台就不会再动这个文件夹。',at:stamp})+'\n')
+  writeFileSync(join(at,MARK),JSON.stringify({by:'老板工作台',note:'这个文件夹由老板工作台的「装到我的 AI 里」写入。删掉这个文件后，工作台就不会再动这个文件夹。',at:stamp})+'\n')
  }
  // Empty sub-folders left by removals go; a folder we no longer want loses its marker and goes too.
  const prune=abs=>{
@@ -139,7 +139,7 @@ export function packFor(s,day,target,readFile){
  // Agent-skill folders only: the index and the firm's rules become one more skill, studio-index.
  const index=out.find(f=>f.path==='AGENTS.md')?.data.toString()||''
  const rules=ContextPack.exportPack(s,day).find(e=>e[0]==='studio-rules.md')?.[1]||''
- const desc='设计所的经验目录和所里的规矩。做设计所的任何工作（方案、效果图、建模、报价、验收、给客户回话）之前先读，按目录找到相符的 studio-* 技能。'
+ const desc='公司的经验目录和规矩。做公司的任何工作（方案、报价、制作、验收、给客户回话）之前先读，按目录找到相符的 studio-* 技能。'
  const body=['---','name: studio-index','description: '+JSON.stringify(desc),'---','',index.replace(/\]\((studio-[a-z0-9-]+)\/SKILL\.md\)/g,'](../$1/SKILL.md)'),'',String(rules).replace(/^# /m,'## '),''].join('\n')
  return {files:[...out.filter(f=>f.path.includes('/')),{path:'studio-index/SKILL.md',data:Buffer.from(body)}],missing}
 }
@@ -149,7 +149,7 @@ export function targets(dataDir,home){
   {id:'folder',title:'工作台的「技能包」文件夹',dir:join(dataDir,'技能包'),available:true,why:'',
    howto:'这个文件夹在工作台的数据目录里，随时可以写。让你的 AI 读它：Claude Code 或 Codex 里说「先读 <这个文件夹>/AGENTS.md，再按里面的目录找技能」；网页版 AI 就把需要的 SKILL.md 和附带文件拖进对话。'},
   {id:'claude',title:'Claude Code',dir:join(claudeHome,'skills'),available:existsSync(claudeHome),why:existsSync(claudeHome)?'':'这台电脑上没找到 Claude Code（没有 ~/.claude 文件夹）',
-   howto:'写到 Claude Code 的个人技能文件夹（~/.claude/skills），每条技能一个 studio- 开头的文件夹，另有 studio-index 是目录和所里的规矩。装好后新开一个 Claude Code 会话就能用。'},
+   howto:'写到 Claude Code 的个人技能文件夹（~/.claude/skills），每条技能一个 studio- 开头的文件夹，另有 studio-index 是目录和公司的规矩。装好后新开一个 Claude Code 会话就能用。'},
   {id:'codex',title:'Codex',dir:join(agentsHome,'skills'),available:existsSync(codexHome)||existsSync(agentsHome),why:existsSync(codexHome)||existsSync(agentsHome)?'':'这台电脑上没找到 Codex（没有 ~/.codex 文件夹）',
    howto:'写到 Codex 读个人技能的文件夹（~/.agents/skills，按 Codex 公开文档），每条技能一个 studio- 开头的文件夹。装好后重新打开 Codex 就能用。'}
  ]

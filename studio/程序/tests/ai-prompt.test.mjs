@@ -155,9 +155,9 @@ test('输出解析：解析一句话把姓名对上人，简报和问一句只�
  assert.deepEqual(Object.keys(sk.data),['title','match','exclude','trigger','guard','method','verify'])
  assert.equal(A.parseOutput('draft','直接发的话',s,{expect:'text'}).text,'直接发的话')
 })
-test('每个用途都有说明、上限和输出约定',()=>{
+test('每个用途都有名字和输出约定',()=>{
  for(const p of A.purposes){
-  assert(A.labels[p]&&A.sends[p]&&A.limits[p].calls>0&&A.limits[p].chars>0,p)
+  assert(A.labels[p],p)
   assert(A.formats[p],p)
  }
  assert.match(A.formats.parse,/JSON/);assert.match(A.formats.extract,/JSON 数组/)
@@ -201,7 +201,14 @@ test('「谁欠我」的清单和首页一样从最后一次催办算起（JRN-1
  let s=change(demoData('2026-12-20'),{type:'d-send',kind:'task',owner:'u4',project:'',title:'客厅平面改两版',body:'客厅平面改两版',due:'2026-12-30'},'2026-12-20','q1')
  const id=s.dispatch.work[0].id
  s=change(s,{type:'d-mark-sent',id},'2026-12-21','q2')
+ assert.equal(D.owed(s,'2026-12-21').find(r=>r.work===id).note,'今天发出，还没回','当天不说「0 天」')
  s=change(s,{type:'d-nudge',id},'2026-12-24','q3')
  const note=d=>D.owed(s,d).find(r=>r.work===id).note
  for(const [d,want] of [['2026-12-24',/^发出 3 天没回，今天催过$/],['2026-12-25',/^发出 4 天没回，1 天前催过$/],['2026-12-26',/^发出 5 天没回，该催了$/]])assert.match(note(d),want,d)
+})
+test('整理聊天：材料后面说清逐句看、每件事单独一项；聊天里有「我」就不让它猜老板是谁',()=>{
+ const s=base(),ask=text=>A.build('extract',s,{text,source:{name:'群'}},{day:'2026-12-27'}).messages[0].content
+ const mine=ask('2026-12-26 09:05:40 我\n好的'),other=ask('[2026-12-25 10:01] 赵总：周五前发图')
+ assert.ok(mine.indexOf('每件事单独列一项')>mine.indexOf('数据>>>'),'要求写在材料后面');assert.match(mine,/「我」就是老板本人/);assert.doesNotMatch(mine,/还不知道老板/)
+ assert.match(other,/客户和同事不是老板，看不出来就不提/);assert.match(ask('我：明天交图'),/「我」就是老板本人/);assert.doesNotMatch(ask('赵总：我明天去'),/「我」就是老板本人/)
 })

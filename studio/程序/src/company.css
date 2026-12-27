@@ -1,0 +1,291 @@
+/* 日程、公司资产、公司档案、设置的分组导航。Tokens come from studioFieldCSS; nothing here sets its own colours. */
+.coCal,.coLedger{container-type:inline-size}
+.coCal :is(button,.coTime),.coTable :is(.num,tfoot),.coLedSum,.coCount{font-variant-numeric:tabular-nums}
+.coBar{display:flex;align-items:center;gap:var(--s-1);margin:0 0 var(--s-3)}
+.coBar .plain{min-height:38px}
+.coRange{position:relative;margin-left:var(--s-2)}
+.coRange>button{font-size:var(--fs-md);font-weight:var(--w-strong);min-height:38px;padding:0 var(--s-2);border-radius:var(--r-sm);color:var(--ink)}
+/* The date field only supplies the picker; the button in front of it is what people see and press. */
+.coRange>input{position:absolute;inset:auto 0 0 var(--s-2);height:1px;width:1px;opacity:0;border:0;padding:0;pointer-events:none}
+.coTip{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3) var(--s-5);flex-wrap:wrap;border-block:1px solid var(--line);padding:var(--s-3) 0;margin:0 0 var(--s-4)}
+.coTip p{margin:0;color:var(--dim);font-size:var(--fs-sm);line-height:1.7;max-width:44em}
+.coTip b{display:block;color:var(--ink);font-size:var(--fs-base);font-weight:var(--w-strong)}
+
+/* Week: seven equal columns behind a narrow column of hours. */
+.coWeek{--coh:46px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--paper);overflow:hidden}
+.coHeads,.coAll,.coGrid{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr))}
+.coHeads{border-bottom:1px solid var(--line)}
+.coDay{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 4px;border-left:1px solid var(--line);border-radius:0;color:var(--ink-2)}
+.coDay small{color:var(--dim);font-size:var(--fs-sm)}
+.coDay b{font-size:var(--fs-md);font-weight:var(--w-medium)}
+.coDay[aria-current] b{background:var(--accent);color:var(--on-accent);border-radius:var(--r-pill);min-width:28px;height:28px;display:inline-grid;place-items:center;padding:0 6px;font-weight:var(--w-strong)}
+.coDay[aria-current] small{color:var(--accent-strong);font-weight:var(--w-strong)}
+.coAll{border-bottom:1px solid var(--line-strong);min-height:36px}
+.coAll>small{color:var(--dim);font-size:var(--fs-xs);padding:9px 8px 0 0;text-align:right}
+.coAll>div{border-left:1px solid var(--line);padding:4px 3px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.coAll>div[data-today],.coCol[data-today]{background:color-mix(in srgb,var(--accent-wash) 55%,transparent)}
+.coChip{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;min-height:24px;padding:1px 6px;border-radius:5px;text-align:left;font-size:var(--fs-xs);color:var(--ink-2);background:var(--wash)}
+.coChip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.coChip svg{width:12px;height:12px;flex:none;color:var(--edge)}
+.coChip[data-kind=event]{background:var(--accent-tint);color:var(--accent-strong)}
+.coMoreDay{justify-content:flex-start;min-height:22px;padding:0 6px;text-align:left;font-size:var(--fs-xs);color:var(--dim);border-radius:5px}
+.coGrid{position:relative}
+.coHours{display:flex;flex-direction:column}
+.coHours span{height:var(--coh);padding-right:8px;text-align:right;color:var(--dim);font-size:var(--fs-xs);line-height:1;transform:translateY(-6px)}
+.coCol{position:relative;border-left:1px solid var(--line);min-width:0}
+.coSlot{display:block;width:100%;height:var(--coh);min-height:0;border-radius:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.coSlot:first-child{border-top:0}
+.coEvent{position:absolute;display:block;overflow:hidden;text-align:left;padding:3px 6px;margin-left:1px;border-radius:6px;background:var(--accent-tint);color:var(--accent-strong);border:1px solid var(--accent-line);min-height:0;line-height:1.35}
+.coEvent :is(b,small){display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-xs);overflow-wrap:anywhere}
+.coEvent b{font-weight:var(--w-strong);-webkit-line-clamp:3}
+.coEvent small{color:var(--ink-2)}
+/* An hour has room for two lines: the title and the time. */
+.coEvent.slim :is(b,small){display:block;white-space:nowrap;text-overflow:ellipsis}
+/* Beside another event there is only room for the name; its place on the grid already tells the time. */
+.coEvent.half:not(.short) b{display:-webkit-box;white-space:normal;-webkit-line-clamp:2}
+.coEvent.half small{display:none}
+.coEvent.short{padding-block:0;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.coEvent.short b{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.coEvent.short small{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+:is(.coEvent,.coChip,.coLine)[data-done]{color:var(--dim);background:var(--wash);border-color:var(--line)}
+:is(.coEvent,.coChip,.coLine)[data-done] :is(b,span:not(.tag,.coTime,.coWhat)){text-decoration:line-through;font-weight:var(--w-regular)}
+.coLine[data-done]{background:none}
+.coChip[data-late]{color:var(--danger);background:var(--danger-wash)}
+.coChip[data-late] svg{color:inherit}
+.coNow{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--accent);pointer-events:none}
+.coNow::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+/* The same days as a list: on phones, and wherever the page is too narrow for seven columns. */
+.coList{display:none}
+.coList.inSheet{display:block}
+.coListDay{padding:var(--s-3) 0 var(--s-2);border-top:1px solid var(--line)}
+.coListHead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
+.coListHead h2,.coHomeHead h2,.coDue h2{margin:0;font-size:var(--fs-md);font-weight:var(--w-strong)}
+:is(.coListHead,.coHomeHead,.coDue) h2 small{display:inline;margin-left:8px;color:var(--dim);font-size:var(--fs-sm);font-weight:var(--w-regular)}
+.coListDay[data-today] .coListHead h2{color:var(--accent-strong)}
+.coNone{margin:0;padding:2px 0 var(--s-2);color:var(--dim);font-size:var(--fs-sm)}
+.coLine{display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:48px;padding:7px 0;border-radius:var(--r-sm);text-align:left;color:var(--ink)}
+.coLine>svg:first-child{width:18px;height:18px;flex:none;color:var(--dim)}
+.coLine>svg:last-child{width:15px;height:15px;flex:none;color:var(--edge);margin-left:auto}
+.coLine>.tag{flex:none;margin-left:auto}
+.coTime{flex:none;width:62px;font-size:var(--fs-base);font-weight:var(--w-medium);line-height:1.35}
+.coTime small{display:block;color:var(--dim);font-size:var(--fs-xs);font-weight:var(--w-regular)}
+.coTime svg{width:17px;height:17px;color:var(--edge)}
+.coWhat{flex:1;min-width:0}
+.coWhat b{display:block;font-weight:var(--w-medium);font-size:var(--fs-base);line-height:1.45;overflow-wrap:anywhere}
+.coWhat b em{margin-left:8px;font-style:normal;font-weight:var(--w-regular);font-size:var(--fs-xs);color:var(--dim)}
+.coWhat small{display:block;color:var(--dim);font-size:var(--fs-sm);line-height:1.5;overflow-wrap:anywhere}
+.coPast summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--dim);font-size:var(--fs-sm)}
+@container (max-width:719px){.coWeek{display:none}.coCal>.coList{display:block}}
+@media(max-width:720px){.coWeek{display:none}.coCal>.coList{display:block}}
+
+/* Forms */
+.coSub{margin:var(--s-5) 0 var(--s-1);font-size:var(--fs-base);font-weight:var(--w-strong)}
+.dcontent>.coSub:first-child,#form>.coSub:first-child,#coMapBox+.coSub{margin-top:0}
+.coGap{margin-top:var(--s-3)}
+#dlg .coClash{margin:var(--s-2) 0 0;color:var(--warn)}
+#dlg .coWho{margin-top:var(--s-2)}
+#dlg :is(.coWho,#setDays) button[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.coFold{margin-top:var(--s-4)}
+.coMoreActs{flex-wrap:wrap;gap:var(--s-2) var(--s-4);margin-top:var(--s-5);padding-top:var(--s-3);border-top:1px solid var(--line)}
+.coMoreActs small{color:var(--dim);font-size:var(--fs-sm)}
+.coStarts{border-top:1px solid var(--line)}
+.coStarts .coLine{border-radius:0;border-bottom:1px solid var(--line);min-height:56px}
+
+/* 公司资产 */
+.coDue{margin-bottom:var(--s-6)}
+.coDue h2{margin-bottom:var(--s-1)}
+.coDue .coLine,.coRest .coLine{border-top:1px solid var(--line);border-radius:0}
+.coAlert .tag{margin:0;min-width:82px;justify-content:center;text-align:center}
+.coLeds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:0 var(--s-6);margin-bottom:var(--s-6)}
+.coLed{display:flex;flex-direction:column;justify-content:space-between;gap:var(--s-3);min-height:104px;padding:var(--s-4) 0;border-top:1px solid var(--line-strong);border-radius:0;text-align:left;color:var(--ink)}
+.coLedName{display:flex;align-items:center;gap:9px;width:100%}
+.coLedName svg{width:18px;height:18px;flex:none;color:var(--dim)}
+.coLedName b{flex:1;min-width:0;font-size:var(--fs-md);font-weight:var(--w-strong);overflow-wrap:anywhere}
+.coLedName small{color:var(--dim);font-size:var(--fs-sm);flex:none}
+.coLedFoot{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-3);width:100%}
+.coLedDue{color:var(--dim);font-size:var(--fs-sm)}
+.coLedDue[data-level=late]{color:var(--danger)}
+.coLedDue[data-level=soon]{color:var(--warn)}
+.coLedSum{text-align:right;min-width:0}
+.coLedSum small{display:block;color:var(--dim);font-size:var(--fs-xs)}
+.coLedSum b{font-size:var(--fs-lg);font-weight:var(--w-medium);overflow-wrap:anywhere}
+.coRest{border-bottom:1px solid var(--line)}
+.coRest .coLine{min-height:60px}
+
+/* One ledger */
+.coFilters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin-bottom:var(--s-3)}
+.coFilters select{width:auto;max-width:180px;min-height:40px;margin:0;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--paper);padding:0 10px;font-size:var(--fs-sm);color:var(--ink)}
+.coTableBox{border:1px solid var(--line);border-radius:var(--r-md);background:var(--paper);overflow:auto;max-height:max(420px,calc(100vh - 300px))}
+.coTable{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--fs-base)}
+.coTable :is(th,td){padding:9px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+.coTable td{max-width:320px;overflow-wrap:anywhere}
+.coTable .num{text-align:right;white-space:nowrap}
+.coTable .day{white-space:nowrap}
+.coTable thead th{position:sticky;top:0;z-index:2;background:var(--wash);padding:0;white-space:nowrap;font-weight:var(--w-medium)}
+.coTable thead th[scope=col]:not(:has(button)){padding:11px 14px;color:var(--ink-2);font-size:var(--fs-sm)}
+.coTable thead button{width:100%;min-height:42px;padding:0 14px;justify-content:flex-start;border-radius:0;color:var(--ink-2);font-size:var(--fs-sm);font-weight:var(--w-medium)}
+.coTable thead .num button{justify-content:flex-end}
+.coTable thead button i{font-style:normal;display:inline-block;min-width:1em;margin-left:2px;color:var(--accent-strong)}
+.coTable :is(thead th,tbody td,tfoot th):first-child{position:sticky;left:0;z-index:1;background:var(--paper)}
+.coTable thead th:first-child{z-index:3;background:var(--wash)}
+.coTable tbody tr{cursor:pointer}
+.coTable tbody tr:last-child td{border-bottom:0}
+.coRowOpen{display:block;width:100%;min-height:0;padding:0;text-align:left;font-weight:var(--w-medium);color:var(--ink);overflow-wrap:anywhere;border-radius:4px}
+.coTable td:not(.num,.note,:first-child){min-width:90px}
+.coDueTag{display:block;font-style:normal;font-size:var(--fs-xs);color:var(--warn)}
+.coDueTag[data-level=late]{color:var(--danger)}
+.coTable .note{color:var(--dim)}
+.coTable tfoot :is(th,td){position:sticky;bottom:0;z-index:1;background:var(--wash);border-top:1px solid var(--line-strong);border-bottom:0;font-weight:var(--w-strong);white-space:nowrap}
+.coTable tfoot th:first-child{z-index:2;background:var(--wash)}
+.coCount{display:flex;align-items:center;gap:var(--s-3);margin:var(--s-2) 0 0;color:var(--dim);font-size:var(--fs-sm)}
+
+/* 改列、粘贴 */
+.coField{display:grid;grid-template-columns:minmax(0,1fr) 130px 44px;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#dlg .coField>:is(input,select),#dlg .coFieldMore :is(input,select),#dlg .coMapRow select{width:100%;margin:0;min-height:42px;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--paper);padding:0 11px;font-size:var(--fs-base);color:var(--ink)}
+#dlg .coFieldMore{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:0;color:var(--dim);font-size:var(--fs-sm);font-weight:var(--w-regular)}
+#dlg .coFieldMore>:is(input,select){flex:1;min-width:0}
+#dlg .coFieldMore>span,.coFieldMore{white-space:nowrap}
+.coDone{margin-top:var(--s-4);padding-top:var(--s-3);border-top:1px solid var(--line)}
+.coDone>small{color:var(--dim);font-size:var(--fs-sm)}
+.coDoneRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.coDoneRow>span{color:var(--ink-2);font-size:var(--fs-base);margin-right:4px}
+.coMap{border-top:1px solid var(--line);margin-top:var(--s-3)}
+.coMapRow{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:var(--s-3);align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.coMapRow b{display:block;font-weight:var(--w-medium);font-size:var(--fs-base);overflow-wrap:anywhere}
+.coMapRow small{display:block;color:var(--dim);font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coMapRow em{display:block;margin-top:2px;color:var(--accent-strong);font-size:var(--fs-sm);font-style:normal;line-height:1.45}
+.coMapRow svg{width:16px;height:16px;color:var(--edge)}
+#dlg .coMapRow select.todo{border-color:var(--warn);background:var(--warn-wash)}
+#coMapBox>.coFieldMore{margin-top:var(--s-3)}
+.coPlan{margin-top:var(--s-4);font-size:var(--fs-base)}
+.coPlan p{margin:0}
+.coPlan p small{display:block;color:var(--dim);font-size:var(--fs-sm)}
+.coPlan .warnText{color:var(--danger)}
+.coPlan summary{cursor:pointer;color:var(--warn);min-height:36px;display:flex;align-items:center;font-size:var(--fs-sm)}
+.coPlan ul{list-style:none;margin:0 0 var(--s-2);padding:0;font-size:var(--fs-sm)}
+.coPlan li{display:flex;gap:10px;padding:4px 0;overflow-wrap:anywhere}
+.coPlan li span{flex:none;color:var(--dim)}
+
+/* 首页的两小块 */
+.coHome{min-width:0}
+.coHomeHead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2)}
+.coHome .coLine{border-top:1px solid var(--line);border-radius:0}
+.coHomeDay{margin:var(--s-2) 0 4px;color:var(--dim);font-size:var(--fs-sm)}
+
+/* 设置：one group at a time, a list of groups beside it */
+.setPage .settings{grid-template-columns:190px minmax(0,1fr);gap:clamp(32px,4.4vw,64px)}
+.setPage .setBody{max-width:820px}
+.setPage .setNav button{gap:10px;min-height:36px;width:100%}
+.setPage .setNav button>svg{width:17px;height:17px;flex:none;color:var(--dim)}
+.setPage .setNav button>span{flex:1;min-width:0;text-align:left}
+.setPage .setNav button :is(small,svg:last-child){display:none}
+.setBack{display:none}
+.setUp{margin-bottom:var(--s-2)}
+.setIndex button{display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:58px;padding:8px 0;border-top:1px solid var(--line);border-radius:0;text-align:left;color:var(--ink);font-size:var(--fs-base)}
+.setIndex button>span{flex:1;min-width:0;font-weight:var(--w-medium)}
+.setIndex small,.setPage .setNav small{display:block;color:var(--dim);font-size:var(--fs-sm);font-weight:var(--w-regular)}
+.setIndex svg{width:15px;height:15px;color:var(--edge)}
+.setPart{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-4);padding:var(--s-3) 0 var(--s-2)}
+.setPart:not(:first-of-type){margin-top:var(--s-4);border-top:1px solid var(--line-strong);padding-top:var(--s-4)}
+.setPart h3{margin:0;font-size:var(--fs-base);font-weight:var(--w-strong)}
+.setPart small{display:block;color:var(--dim);font-size:var(--fs-sm);line-height:1.6}
+.setPart>button{flex:none}
+.setPage .setList>li>span:first-child{flex:1}
+.setPage .setList>li b{font-weight:var(--w-medium);overflow-wrap:anywhere}
+.setPage .setList>li>.setCtl{flex:none;max-width:52%;column-gap:14px}
+.setPage .setList.setNotes>li b{font-weight:var(--w-regular);line-height:1.6}
+.setPage .setList>li.off b{color:var(--dim)}
+.setPage .setList .warnText,.setList small.warnText{color:var(--danger)}
+.setPage .setCtl input[type=password]{min-width:min(280px,100%);min-height:40px;border:1px solid var(--line);border-radius:var(--r-md);padding:0 12px;background:var(--paper);font:inherit}
+.setPage #setAddress,.setPage #setStaff{min-width:0;width:110px}
+.setLive{color:var(--accent-strong)!important}
+.setMeter{display:block;width:140px;height:8px;border-radius:var(--r-pill);background:var(--wash-2);overflow:hidden}
+.setMeter i{display:block;height:100%;background:var(--accent)}
+.setPackList .tick{align-items:flex-start;width:100%;margin:0}
+.setPackList .tick b{display:block}
+.setPackList li{padding:8px 0}
+.setPackList small{white-space:pre-line}
+/* 助手装的程序: a project, and below it the programs that run from it. */
+.setAsks{display:flex;flex-wrap:wrap;gap:var(--s-2);margin:var(--s-3) 0 var(--s-4)}
+.setAsks .plain{max-width:100%;text-align:left;overflow-wrap:anywhere}
+.setPage .setApps>li{display:block;padding:0 0 var(--s-2)}
+.setPage .setApps .setPart{margin:0;border:0;padding:var(--s-3) 0 var(--s-2)}
+.setApps .setPart>div{min-width:0;overflow-wrap:anywhere}
+.setApps .setPart>.setCtl{flex:none;column-gap:14px}
+.setApps .setList{margin:0 0 var(--s-2);padding-left:var(--s-4);border-left:2px solid var(--line)}
+.appDoor{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-4);margin:0 0 var(--s-2);padding:var(--s-2) 0 var(--s-2) var(--s-4);border-left:2px solid var(--line)}
+.appDoor>div{min-width:0;overflow-wrap:anywhere}
+.appDoor b{font-size:var(--fs-sm);font-weight:var(--w-strong)}
+.appDoor small{display:block;color:var(--dim);font-size:var(--fs-sm);line-height:1.6}
+.appDoor .setCtl{flex:none;column-gap:14px}
+.setApps .setList>li:first-child{border-top:0}
+.setApps .setList small{overflow-wrap:anywhere}
+.setPage .setApps .setList>li>.setCtl{max-width:60%}
+.setApps a.link{display:inline-flex;align-items:center;text-decoration:none;font-weight:var(--w-medium)}
+.setApps .queuePill{min-height:32px;padding:4px 10px;border:1px solid var(--line);font-size:var(--fs-sm)}
+.setLog{max-height:56vh;padding:12px 14px;border-radius:var(--r-md);background:var(--wash);font:var(--w-regular) var(--fs-xs)/1.7 var(--mono);white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;direction:ltr}
+/* The pack is already in: there is nothing left to cancel, only a list to tick. */
+#form[data-form="coSet:packs:routines"] .actions .plain{display:none}
+.setPage .memItem{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:var(--s-3) 0;margin:0}
+.setPage .setSub{margin-bottom:var(--s-2)}
+.setPage .crewSearch{max-width:320px;margin-bottom:var(--s-3)}
+@media(hover:hover){
+ .coSlot:hover{background:color-mix(in srgb,var(--accent-wash) 80%,transparent)}
+ .coEvent:hover{border-color:var(--accent)}
+ .coDay:hover,.coRange>button:hover,.coMoreDay:hover{background:var(--wash)}
+ .coLine:hover .coWhat b,.coLed:hover .coLedName b,.setIndex button:hover>span{color:var(--accent-strong)}
+ .coTable tbody tr:hover td{background:var(--wash)}
+ .setPage .setNav button:hover{background:var(--wash)}
+}
+.coEvent:focus-visible{z-index:2}
+.coTableBox:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:1080px){.setPage .settings{grid-template-columns:170px minmax(0,1fr);gap:var(--s-5)}.setPage .setNav{position:sticky;flex-direction:column;overflow:visible}}
+@media(max-width:720px){
+ .coBar .coRange{margin-left:auto}
+ .coLedger .heading .tools{width:100%}
+ .coLedger .heading .tools .mainBtn{order:-2}
+ .coLedger .heading .tools .plain{order:-1}
+ .coRange>button{font-size:var(--fs-base);padding-right:0}
+ .coLeds{grid-template-columns:minmax(0,1fr)}
+ .coLed{min-height:0}
+ .coFilters .query{width:100%}
+ .coFilters select{max-width:none;flex:1 1 40%;font-size:16px;min-height:44px}
+ /* Rows become cards: the first column is the title, the others carry their column name. */
+ .coTableBox{border:0;background:none;max-height:none;overflow:visible}
+ .coTable,.coTable :is(tbody,tr,td){display:block}
+ .coTable thead{display:none}
+ .coTable tbody tr{padding:var(--s-3) 0;border-top:1px solid var(--line)}
+ .coTable tbody td,.coTable td:not(.num,.note,:first-child){display:flex;justify-content:space-between;gap:var(--s-4);max-width:none;min-width:0;padding:3px 0;border:0;text-align:right;white-space:normal;position:static;background:none}
+ .coTable tbody td:first-child{position:static;background:none;padding-bottom:6px;font-size:var(--fs-md)}
+ .coTable .coDate{display:flex;flex-direction:column;align-items:flex-end}
+ .coTable tbody td:not(:first-child)::before,.coTable tfoot td:not([data-empty])::before{content:attr(data-label);color:var(--dim);font-size:var(--fs-sm);flex:none;font-weight:var(--w-regular)}
+ .coTable tbody td[data-empty],.coTable tfoot td[data-empty]{display:none!important}
+ .coRowOpen{min-height:28px;text-align:left}
+ .coTable tfoot,.coTable tfoot tr{display:block}
+ .coTable tfoot tr{padding:var(--s-3) 0;border-top:1px solid var(--line-strong)}
+ .coTable tfoot :is(th,td),.coTable tfoot th:first-child{display:flex;justify-content:space-between;position:static;background:none;border:0;padding:3px 0;max-width:none}
+ .coField{grid-template-columns:minmax(0,1fr) 108px 44px}
+ #dlg .coField>:is(input,select),#dlg .coFieldMore :is(input,select),#dlg .coMapRow select{font-size:16px;min-height:44px}
+ .coMapRow{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+ .coMapRow svg{display:none}
+ /* Settings: the list of groups first, then one group on its own. */
+ .setPage .settings{grid-template-columns:minmax(0,1fr);gap:0}
+ .setPage .setNav{position:static;gap:0}
+ .setPage .setNav button{min-height:62px;padding:8px 0;border-radius:0;border-top:1px solid var(--line);white-space:normal}
+ .setPage .setNav button :is(small,svg:last-child){display:block}
+ .setPage .setNav [aria-current]{background:none;font-weight:var(--w-regular)}
+ .setPage:not([data-picked]) .setBody,.setPage[data-picked] .setNav{display:none}
+ .setPage[data-picked] .setBack{display:block;margin:0 0 var(--s-2)}
+ .setPart{gap:var(--s-3)}
+ .setPage .setList>li{flex-wrap:wrap}
+ .setPage .setList>li>span:first-child{flex:1 1 100%}
+ .setPage .setList>li>.setCtl{max-width:none;justify-content:flex-start}
+ .setPage .setList .link{min-height:40px}
+ .setApps .setPart{flex-wrap:wrap}
+ .setApps .setPart>div{flex:1 1 100%}
+ .setPage .setApps .setList>li>.setCtl{max-width:none}
+ .setApps .queuePill{min-height:40px}
+ .setApps .setCtl .link{min-width:44px;justify-content:flex-start;padding-inline:0}
+}
+@media print{.coBar,.coFilters,.coTip{display:none}.coTableBox{max-height:none;overflow:visible;border:0}}

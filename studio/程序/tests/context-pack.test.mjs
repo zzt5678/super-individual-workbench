@@ -107,7 +107,7 @@ test('规矩区只放老板定的规矩，导入的报价和供应商行不会�
  act({type:'memory-add',text:'报价单一律发 PDF',tags:['公司规矩']})
  for(let i=0;i<30;i++)act({type:'memory-add',text:'材料价格：岩板'+i+'（680 元一平）',tags:['报价','材料价格'],source:{kind:'doc',name:'往年报价'}})
  const text=ContextPack.build(s,d,{scope:'today'})
- const rules=text.split('## 老板的习惯与所里的规矩')[1]?.split('\n## ')[0]||''
+ const rules=text.split('## 老板的习惯与公司的规矩')[1]?.split('\n## ')[0]||''
  assert.match(rules,/报价单一律发 PDF/);assert.doesNotMatch(rules,/岩板/)
  const p=ContextPack.build(s,d,{scope:'project',id:'p4'})
  const block=p.split('## 可以参考的资料')[1]

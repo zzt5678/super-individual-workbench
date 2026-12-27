@@ -11,6 +11,14 @@ Environment=NODE_NO_WARNINGS=1
 ExecStart=/opt/studio-assist/node /opt/studio-mini-agent/operator/chat/device.mjs <HOST_TAILNET_IP> <MINI_TAILNET_IP> <PORT> <DEVICE_PUBLIC_KEY_SHA256>
 StateDirectory=studio-mini-agent
 StateDirectoryMode=0700
+# provider.env holds the upstream (STUDIO_CHAT_ENDPOINT, STUDIO_CHAT_MODEL) and what the model behind it can do. All of
+# the following may be left out; the values in brackets apply then:
+#   STUDIO_CHAT_CONTEXT      window in tokens (1000000)
+#   STUDIO_CHAT_MAX_OUTPUT   longest answer in tokens (384000)
+#   STUDIO_CHAT_VISION       1 when the model reads pictures (off)
+#   STUDIO_CHAT_EXTRA        JSON added to every native request, e.g. '{"thinking":{"type":"enabled"},"reasoning_effort":"high"}'
+#   STUDIO_CHAT_TOKEN_PARAM  max_completion_tokens for vendors that want that name (max_tokens)
+#   STUDIO_CHAT_LABEL        a name shown in the workbench (none)
 EnvironmentFile=/etc/studio-assist/provider.env
 LoadCredential=provider:/etc/studio-assist/provider.key
 LoadCredential=identity:/etc/studio-mini-agent/server.key
@@ -19,7 +27,8 @@ Restart=on-failure
 RestartSec=10
 TimeoutStopSec=95
 UMask=0077
-MemoryMax=256M
+# Eight requests of up to 32 MB side by side, each held a few times while it is checked and passed on.
+MemoryMax=1G
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes

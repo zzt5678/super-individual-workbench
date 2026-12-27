@@ -48,37 +48,6 @@ function sentLabel(x,day){
  const all=x.nudges||[],today=all.filter(n=>n.on===day).length
  return (typeof x.wait?.on==='string'&&x.wait.on?'对方答应 · '+(days?days+' 天了':'今天'):'已发出 · '+(days?days+' 天没回':'今天'))+(today?' · 今天催过'+(today>1?' '+today+' 次':''):all.length?' · 催过 '+all.length+' 次':'')
 }
-// Real numbers for the last 7 days. parts is empty when nothing happened, so the home shows nothing rather than filler.
-function weekRecap(state,day){
- const from=shift(day,-6),inRange=v=>typeof v==='string'&&v>=from&&v<=day
- let received=0,accepted=0,returned=0
- for(const t of state.tasks||[])for(const l of t.logs||[]){
-  if(l.undone||!inRange(l.on))continue
-  if(l.action==='submit'||l.action==='employee')received++
-  else if(l.action==='accept')accepted++
-  else if(l.action==='return')returned++
- }
- for(const x of state.dispatch?.work||[]){
-  if(x.task)continue
-  for(const e of x.events||[]){
-   if(!inRange(e.on))continue
-   if(e.action==='交回结果')received++
-   else if(e.action==='老板已验收')accepted++
-   else if(e.action==='退回补充')returned++
-  }
- }
- const lessons=Owner.lessons(state).filter(x=>inRange(x.on)).length
- const assets=(state.assets||[]).filter(a=>inRange(a.created)).length
- const decided=(state.inbox||[]).filter(x=>x.status!=='open'&&inRange(x.decidedAt))
- const inbox=decided.length
- // What the platform AI and the chat import actually brought (AI-12, BOSS-5): proposals the boss accepted,
- // and experience that was attached to real work (sk-use). Zero means the line is not shown.
- const ai=decided.filter(x=>x.status==='accepted'&&['ai','agent'].includes(x.source?.kind)).length
- const chat=decided.filter(x=>x.status==='accepted'&&x.source?.kind==='chat').length
- const used=(state.changes||[]).filter(c=>inRange(c.on)).reduce((n,c)=>n+Number(/用上了 (\d+) 条经验/.exec(c.msg||'')?.[1]||0),0)
- const parts=[received&&'收回 '+received+' 件',accepted&&'验收 '+accepted+' 件',returned&&'退回修改 '+returned+' 次',lessons&&'沉淀 '+lessons+' 条经验',assets&&'新增 '+assets+' 份资料',inbox&&'处理待确认 '+inbox+' 条',ai&&'AI 起草被采用 '+ai+' 次',chat&&'从聊天记录确认 '+chat+' 件事',used&&'经验用上 '+used+' 次'].filter(Boolean)
- return {received,accepted,returned,lessons,assets,inbox,ai,chat,used,parts,empty:!parts.length}
-}
 // ---- Rules that need no model (AI-20). Pure reads of the state; the home page and the brief show them. ----
 const dayGap=(from,to)=>from&&to?Math.round((Date.parse(to)-Date.parse(from))/86400000):0
 // Two-character pieces, for "these two sentences talk about the same thing".
@@ -203,13 +172,15 @@ function localAnswer(state,text,day){
  for(const m of (state.memory||[]).filter(m=>alike(q,m.text+' '+(m.tags||[]).join(' '))>=0.25).slice(0,3))out.push({ref:'memory:'+m.id,kind:'memory',title:m.text,sub:'长期记忆'})
  return out
 }
+// The company's own words for 项目 and 员工, only in the fixed part of a line.
+const inboxSay=v=>typeof deskLine==='function'?deskLine(v):v
 // The evidence list under an AI answer or a search answer. Every row that leads somewhere opens it.
 const sourceKinds={task:'事情',work:'派活',note:'项目动态',memory:'长期记忆',return:'返工原因',hint:'经验',lesson:'经验',skill:'经验',asked:'任务要求',returned:'交回的内容',back:'上一轮退回',images:'交回的图片'}
 function sourceList(state,list,cited=[]){
  const used=new Set(cited||[])
  return '<ul class="sourceList">'+(list||[]).map(x=>{
   const act=sourceAct(state,x.ref,x.kind),label=sourceKinds[x.kind]||'记录'
-  const inner='<small>'+h(label)+(used.has(x.ref)?' · 回答用到了':'')+'</small><span>'+h(x.title||x.ref)+'</span>'+(x.sub?'<small>'+h(x.sub)+'</small>':'')
+  const inner='<small>'+h(inboxSay(label))+(used.has(x.ref)?' · 回答用到了':'')+'</small><span>'+h(x.title||x.ref)+'</span>'+(x.sub?'<small>'+h(x.sub)+'</small>':'')
   return '<li'+(used.has(x.ref)?' data-cited':'')+'>'+(act?'<button type="button" class="sourceRow" data-act="'+h(act)+'">'+inner+ic('chevron-right')+'</button>':'<div class="sourceRow">'+inner+'</div>')+'</li>'
  }).join('')+'</ul>'
 }
@@ -227,7 +198,7 @@ function briefRules(state,day){
  const quiet=quietProjects(state,day).map(p=>({ref:'project:'+p.id,title:p.name,sub:p.days+' 天没有新动静',act:'project:'+p.id}))
  const inbox=hm.counts.inbox||0
  const first=review[0]?{...review[0],why:'交回来了，等你验收'}:blocked[0]?{...blocked[0],why:'卡着，等你拿主意'}:due[0]?{...due[0],why:'今天到期'}:owed[0]?{...owed[0],why:(owed[0].wait?'对方答应 '+owed[0].days+' 天了':'发出去 '+owed[0].days+' 天没回')+'，该催了'}:null
- const groups=[['review','等你验收',review],['blocked','被卡住',blocked],['due','今天到期',due],['owed','该催了',owed],['quiet','项目没动静',quiet]].filter(([, ,list])=>list.length).map(([key,label,items])=>({key,label,items}))
+ const groups=[['review','等你验收',review],['blocked','被卡住',blocked],['due','今天到期',due],['owed','该催了',owed],['quiet',inboxSay('项目没动静'),quiet]].filter(([, ,list])=>list.length).map(([key,label,items])=>({key,label,items}))
  const [y,m,dd]=day.split('-').map(Number),wk='日一二三四五六'[new Date(Date.UTC(y,m-1,dd)).getUTCDay()]
  const title=m+'月'+dd+'日 周'+wk+' · 今日简报'
  const list=g=>g.items.slice(0,4).map(i=>i.title+(i.sub?'（'+i.sub+'）':'')).join('；')+(g.items.length>4?' 等 '+g.items.length+' 件':'')
@@ -251,7 +222,7 @@ function inboxChange(state,x){
  const w=ref&&!t&&k!=='task'?work.find(v=>v.id===id)||null:null
  const rec=t||w
  const who=v=>v==='self'?'老板自己':(state.people||[]).find(u=>u.id===v||u.name===v)?.name||(v?String(v):'没定')
- const pj=v=>(state.projects||[]).find(a=>a.id===v||a.name===v)?.name||(v?String(v):'不挂项目')
+ const pj=v=>(state.projects||[]).find(a=>a.id===v||a.name===v)?.name||(v?String(v):inboxSay('不挂项目'))
  const day=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?Number(v.slice(5,7))+'月'+Number(v.slice(8))+'日':v?String(v):'没定日期'
  const now=rec?(t?(t.finished?'已办完':t.state||''):Dispatch.stage?.(w)||w.status||''):''
  const row=(label,from,to)=>out.rows.push({label,from:from==null?'':String(from),to:to==null?'':String(to)})
@@ -293,13 +264,13 @@ function inboxChange(state,x){
    out.what='我的 AI 做完了'+name+'，记成一次交回'
    row('状态',now,'交回，等你验收')
    if(p.text)row('成果说明','',cut(p.text,120))
-   if(p.skill)row('用的技能','',skillTitle(p.skill))
+   if(p.skill)row('用的做法','',skillTitle(p.skill))
    out.files=(Array.isArray(p.files)?p.files:[]).map(f=>String(f||'')).filter(Boolean).slice(0,20)
    break
   }
   case 'skill-use':{
    const word={helped:'帮上了',partly:'帮上一部分',wrong:'用错了或不对'}[p.outcome]||'没说'
-   out.what='记一次技能使用：'+(skillTitle(p.skill)||'没写是哪条技能')
+   out.what='记一次做法使用：'+(skillTitle(p.skill)||'没写是哪条做法')
    row('效果','',word)
    if(p.note)row('备注','',cut(p.note,80))
    if(rec)row('用在','',out.target)
@@ -338,17 +309,17 @@ function inboxChange(state,x){
    out.target=pr?.name||''
    const name=pr?'「'+cut(pr.name,30)+'」':'这个项目'
    out.what='改项目'+name
-   if(set.name)row('项目名',pr?.name||'',cut(set.name,40))
+   if(set.name)row('名称',pr?.name||'',cut(set.name,40))
    if(set.phase)row('进行到',pr?.phase||'没写',cut(set.phase,30))
    if(set.client)row('客户',pr?.client||'没记',cut(set.client,30))
    if(set.type)row('类型',pr?.type||'没写',cut(set.type,30))
-   if(set.brief)row('项目信息',cut(pr?.brief||'',40)||'没写',cut(set.brief,80))
+   if(set.brief)row('要求和说明',cut(pr?.brief||'',40)||'没写',cut(set.brief,80))
    if(set.closed){out.what='把项目'+name+'记成已交付';row('状态',pr?.closed?'已交付':'进行中','已交付')}
    if(!out.rows.length)out.missing=out.missing||'没写要改什么'
    break
   }
   case 'case':{
-   out.what=p.skill?'给技能「'+cut(skillTitle(p.skill),24)+'」补一个案例':'记一条经验'
+   out.what=p.skill?'给做法「'+cut(skillTitle(p.skill),24)+'」补一个案例':'记一条经验'
    if(p.problem)row('问题','',cut(p.problem,80))
    if(p.approach)row('怎么做的','',cut(p.approach,80))
    if(p.result)row('结果','',cut(p.result,80))
@@ -402,12 +373,12 @@ function inboxCardParts(state,x,p,played,wait){
 }
 function inboxChangeHTML(c){
  if(!c||(!c.rows.length&&!c.files.length&&!c.missing))return ''
- return '<dl class="inboxDiff">'+c.rows.map(r=>'<div><dt>'+h(r.label)+'</dt><dd>'+(r.from?'<s>'+h(r.from)+'</s><span aria-hidden="true">→</span><span class="visuallyHidden">改成</span>':'')+'<b>'+h(r.to)+'</b></dd></div>').join('')+'</dl>'+
+ return '<dl class="inboxDiff">'+c.rows.map(r=>'<div><dt>'+h(inboxSay(r.label))+'</dt><dd>'+(r.from?'<s>'+h(r.from)+'</s><span aria-hidden="true">→</span><span class="visuallyHidden">改成</span>':'')+'<b>'+h(r.to)+'</b></dd></div>').join('')+'</dl>'+
  (c.files.length?'<div class="inboxFiles"><small>成果文件 · '+c.files.length+'</small><ul>'+c.files.map(f=>'<li>'+ic('file-text')+'<span>'+h(f)+'</span></li>').join('')+'</ul></div>':'')+
- (c.missing?'<p class="entryIssue">'+h(c.missing)+'</p>':'')
+ (c.missing?'<p class="entryIssue">'+h(inboxSay(c.missing))+'</p>':'')
 }
 const InboxUI=(()=>{
- const kindNames={task:'交代的事',waiting:'等对方',decision:'你定的事',requirement:'客户要求',lesson:'经验',person:'同事',project:'项目',asset:'资料',memory:'长期记住',review:'验收',update:'改一件事',mark:'标记',result:'我的 AI 交回的成果','skill-use':'技能用得怎样',case:'补一个案例','person-update':'改同事资料',alias:'对号入座','project-update':'改项目'}
+ const kindNames={task:'交代的事',waiting:'等对方',decision:'你定的事',requirement:'客户要求',lesson:'经验',person:'同事',project:'项目',asset:'资料',memory:'长期记住',review:'验收',update:'改一件事',mark:'标记',result:'我的 AI 交回的成果','skill-use':'做法用得怎样',case:'补一个案例','person-update':'改同事资料',alias:'对号入座','project-update':'改项目'}
  const fields={
   task:[['body','要做什么','area'],['owner','交给谁','owner'],['project','项目','project'],['due','截止日','date']],
   waiting:[['who','等谁','text'],['body','等什么','area'],['project','项目','project'],['due','截止日','date']],
@@ -435,11 +406,6 @@ const InboxUI=(()=>{
  // 看原文 needs the chat import package (ChatImport.showSource) and a reference back to the original lines.
  const canSource=x=>!!x?.source?.ref&&typeof ChatImport!=='undefined'&&!!ChatImport&&typeof ChatImport.showSource==='function'
  const shape=x=>x.kind==='person'&&x.payload?.id&&s.people.some(p=>p.id===x.payload.id)?'personAlias':x.kind
- function card(state,n){
-  const count=n??Dispatch.home(state,d).counts.inbox
-  if(!count)return ''
-  return '<button type="button" class="inboxCard" data-act="oInbox">'+ic('bell')+'<span><b>有 '+count+' 条待你确认</b><small>从聊天记录、AI 和助手那里整理出来的，你点确认才会生效</small></span>'+ic('chevron-right')+'</button>'
- }
  // inboxWhat (domain) plays the open 新增同事 / 新项目 proposals through once per state; the cache lives as long as it.
  let whatCache={},whatKey=null
  function waitWhat(x,p){
@@ -470,17 +436,17 @@ const InboxUI=(()=>{
   const wait=!p.ok&&p.waitFor?.length?waitWhat(x,p):''
   const played=wait&&fresh?waitPlayed(x):null
   const v=inboxCardParts(s,x,p,played,wait)
-  const meta=[x.speaker,x.when,kindNames[x.kind],fresh&&x.source?.name?'来自 '+x.source.name:''].filter(Boolean)
-  return '<article class="inboxItem" data-status="new" data-kind="'+h(x.kind)+'" data-id="'+h(x.id)+'"><div class="inboxWhat">'+h(v.title)+'</div><span class="conf" data-level="'+confLevel(x.confidence)+'">'+confText(x.confidence)+'</span>'+
-  (v.c?inboxChangeHTML(v.c):'')+(v.issue?'<p class="entryIssue">'+h(v.issue)+'</p>':'')+
+  const meta=[x.speaker,x.when,inboxSay(kindNames[x.kind]||''),fresh&&x.source?.name?'来自 '+x.source.name:''].filter(Boolean)
+  return '<article class="inboxItem" data-status="new" data-kind="'+h(x.kind)+'" data-id="'+h(x.id)+'"><div class="inboxWhat">'+h(inboxSay(v.title))+'</div><span class="conf" data-level="'+confLevel(x.confidence)+'">'+confText(x.confidence)+'</span>'+
+  (v.c?inboxChangeHTML(v.c):'')+(v.issue?'<p class="entryIssue">'+h(inboxSay(v.issue))+'</p>':'')+
   (p.cut&&p.full?'<details class="inboxFull"><summary>共 '+h(String(p.size||p.full.length))+' 字，展开看全部</summary><p>'+h(p.full)+'</p></details>':'')+
   (x.quote?'<blockquote class="inboxQuote">'+h(x.quote)+'</blockquote>':'')+
-  '<div class="inboxMeta">'+meta.map(t=>'<span>'+h(t)+'</span>').join('')+(p.warn?'<span class="tag warn">'+h(p.warn)+'</span>':'')+(err?'<span class="tag warn">没能确认：'+h(String(err).replace(/^没能确认：/,''))+'</span>':'')+'</div>'+
+  '<div class="inboxMeta">'+meta.map(t=>'<span>'+h(t)+'</span>').join('')+(p.warn?'<span class="tag warn">'+h(p.warn)+'</span>':'')+(err?'<span class="tag warn">没能确认：'+h(inboxSay(String(err).replace(/^没能确认：/,'')))+'</span>':'')+'</div>'+
   '<div class="inboxActions">'+(canSource(x)?b('看原文','oInSource:'+x.id,'link','file-text'):'')+b('不要','oInReject:'+x.id,'ghostBtn')+b('改一下','oInEdit:'+x.id,p.ok?'plain':'mainBtn','pencil')+(p.ok?b('确认','oInAccept:'+x.id,'mainBtn','check'):'')+'</div></article>'
  }
  function decided(x){
   const what=x.status==='accepted'?x.result?.msg||'已确认':'已放弃'+(x.reason?'：'+x.reason:'')
-  return '<article class="inboxItem" data-status="'+(x.status==='accepted'?'done':'ignored')+'"><div class="inboxWhat">'+h(what)+'</div>'+(x.quote?'<blockquote class="inboxQuote">'+h(x.quote)+'</blockquote>':'')+'<div class="inboxMeta"><span>'+h(fmt(x.decidedAt))+'</span>'+(x.speaker?'<span>'+h(x.speaker)+'</span>':'')+'</div></article>'
+  return '<article class="inboxItem" data-status="'+(x.status==='accepted'?'done':'ignored')+'"><div class="inboxWhat">'+h(inboxSay(what))+'</div>'+(x.quote?'<blockquote class="inboxQuote">'+h(x.quote)+'</blockquote>':'')+'<div class="inboxMeta"><span>'+h(fmt(x.decidedAt))+'</span>'+(x.speaker?'<span>'+h(x.speaker)+'</span>':'')+'</div></article>'
  }
  function render(state){
   // Proposals that change existing work never count toward 「全部确认」, whatever the rules package says (SPEC2 3.3).
@@ -488,7 +454,7 @@ const InboxUI=(()=>{
   const open=groups.reduce((n,g)=>n+g.items.length,0),high=groups.reduce((n,g)=>n+g.high,0)
   return '<div class="inbox" id="inboxRoot">'+(last?'<p class="hint" role="status">'+h(last)+'</p>':'')+
   '<div class="inboxBulk"><span>'+(open?open+' 条等你确认':'都处理完了')+'</span><span class="spacer"></span>'+(high?b('把握高的全部确认 · '+high,'oInHigh','plain','check-check'):'')+(done.length?b('清理已处理 · '+done.length,'oInClear','ghostBtn','archive'):'')+'</div>'+
-  (open?'<p class="hint">长期记住、同事、经验，改已有的事（验收、改日期、换人、标记、作废）、改同事资料、对号入座、改项目、AI 交回的成果，以及内容较长或日期待核对的，要逐条看过再确认。</p>':'')+
+  (open?'<p class="hint">长期记住、同事、经验，改已有的事（验收、改日期、换人、标记、作废）、改同事资料、对号入座、'+inboxSay('改项目')+'、AI 交回的成果，以及内容较长或日期待核对的，要逐条看过再确认。</p>':'')+
   (open?groups.map((g,i)=>'<section class="inboxGroup"><h3>'+h(g.label)+'<small>'+g.items.length+' 条</small>'+(groupBulk(g)?'<span class="spacer"></span>'+b('这一组全部确认 · '+g.ready,'oInGroup:'+i,'plain','check-check'):'')+'</h3>'+(groupBulk(g)&&g.ready<g.items.length?'<p class="hint">'+(g.items.length-g.ready)+' 条还缺信息或要逐条看过，会留下来等你处理。</p>':'')+g.items.map(row).join('')+'</section>').join(''):'<div class="empty">'+ic('circle-check')+'<b>没有等你确认的事</b><p>导入聊天记录或接上 AI 后，整理出来的待办、决定和经验会先放在这里，等你点头。</p></div>')+
   (done.length?'<details><summary>已处理 '+done.length+' 条</summary>'+done.slice(0,30).map(decided).join('')+'</details>':'')+'</div>'
  }
@@ -507,11 +473,11 @@ const InboxUI=(()=>{
   if(key==='rights')return p.rights||'内部复用'
   return p[key]||''
  }
- function input([key,label,type],x){
-  const v=initial(x,key)
+ function input([key,text,type],x){
+  const v=initial(x,key),label=inboxSay(text)
   if(type==='area')return area(label,'in_'+key,v,1500,false)
   if(type==='date')return field(label,'in_'+key,v,'date',10,false)
-  if(type==='project'){const fresh=inboxNewProject(s,x);return select(label,'in_'+key,[['','不挂项目'],...(fresh?[['__new:'+fresh,'新建项目：'+fresh]]:[]),...listP(true)],v)}
+  if(type==='project'){const fresh=inboxNewProject(s,x);return select(label,'in_'+key,[['',inboxSay('不挂项目')],...(fresh?[['__new:'+fresh,inboxSay('新建项目：'+fresh)]]:[]),...listP(true)],v)}
   if(type==='owner')return select(label,'in_'+key,[['','只记下来'],['self','老板自己'],...ownerPeople().map(u=>[u.id,u.name])],v)
   if(type==='owner2')return select(label,'in_'+key,[['','不改'],['self','老板自己'],...ownerPeople().map(u=>[u.id,u.name])],v)
   if(type==='project2')return select(label,'in_'+key,[['','不改'],...listP(true)],v)
@@ -519,7 +485,7 @@ const InboxUI=(()=>{
   if(type==='outcome')return select(label,'in_'+key,[['helped','帮上了'],['partly','帮上一部分'],['wrong','用错了或不对']],v||'helped')
   if(type==='mateSelf')return select(label,'in_'+key,[['self','老板自己'],...s.people.filter(u=>!u.left).map(u=>[u.id,u.name])],v)
   if(type==='mate')return select(label,'in_'+key,ownerPeople().map(u=>[u.id,u.name]),v)
-  if(type==='rights')return select(label,'in_'+key,modes.map(m=>[m,scopeLabels[m]]),v)
+  if(type==='rights')return select(label,'in_'+key,modes.map(m=>[m,deskSay(scopeLabels[m])]),v)
   return field(label,'in_'+key,v,'text',200,false)
  }
  function patchOf(form,x){
@@ -537,20 +503,20 @@ const InboxUI=(()=>{
  function edit(id){
   const x=item(id);ensure(x&&x.status==='open','这条已经处理过了')
   const fresh=(fields[shape(x)]||[]).some(f=>f[2]==='project')?inboxNewProject(s,x):''
-  openBox('改一下再确认','<div class="aiDraftBox"><span class="aiDraft">将会</span> <span id="inboxPreview">'+h(inboxPreview(s,x,d,fresh?{project:'',newProject:fresh}:undefined).text)+'</span></div>'+(inboxNewKinds.has(x.kind)?editTable(x):'')+(x.quote?'<blockquote class="inboxQuote">'+h(x.quote)+'</blockquote>':'')+(fields[shape(x)]||[]).map(f=>input(f,x)).join(''),'oInSave:'+id,'确认')
+  openBox('改一下再确认','<div class="aiDraftBox"><span class="aiDraft">将会</span> <span id="inboxPreview">'+h(inboxSay(inboxPreview(s,x,d,fresh?{project:'',newProject:fresh}:undefined).text))+'</span></div>'+(inboxNewKinds.has(x.kind)?editTable(x):'')+(x.quote?'<blockquote class="inboxQuote">'+h(x.quote)+'</blockquote>':'')+(fields[shape(x)]||[]).map(f=>input(f,x)).join(''),'oInSave:'+id,'确认')
  }
  function refresh(form){
   const id=form?.dataset.form?.startsWith('oInSave:')?form.dataset.form.slice(8):'',x=id&&item(id)
   if(!x||!$('inboxPreview'))return
   const p=inboxPreview(s,x,d,patchOf(form,x))
-  $('inboxPreview').textContent=p.text
+  $('inboxPreview').textContent=inboxSay(p.text)
  }
  async function decide(command,id){
   const node=id&&document.querySelector('.inboxItem[data-id="'+CSS.escape(id)+'"]')
   node?.classList.add('leaving')
   // After a confirm, say what happened in the preview's own words (项目决定、客户要求…), not a generic line.
   const said=command.type==='inbox-accept'&&id?inboxPreview(s,item(id),d,command.patch):null
-  try{await save(command);last=said?.ok&&said.text?'已确认：'+said.text:s.changes[0].msg;if(id)delete errors[id]}
+  try{await save(command);last=said?.ok&&said.text?'已确认：'+inboxSay(said.text):inboxSay(s.changes[0].msg);if(id)delete errors[id]}
   catch(e){node?.classList.remove('leaving');if(!id)throw e;errors[id]=e.message;last=''}
   if(last&&typeof notice==='function')notice(last)
   open()
@@ -577,5 +543,5 @@ const InboxUI=(()=>{
  }
  document.addEventListener('input',e=>{if(e.target.form?.dataset.form?.startsWith('oInSave:'))refresh(e.target.form)})
  document.addEventListener('change',e=>{if(e.target.form?.dataset.form?.startsWith('oInSave:'))refresh(e.target.form)})
- return {open,card,render,act,submit,edit}
+ return {open,render,act,submit,edit}
 })()

@@ -69,7 +69,7 @@ test('便携说明与当前生成器逐字一致。两套只读脚本与内置�
  }
 })
 test('离线回条只有不透明编号，核对所属任务和运行，拒绝混用、恶意选项及过长文本',async()=>{
- const ctx={setupFields,studioFieldCSS,ticketMark,replyPageCSS,ensure:(p,msg)=>{if(!p)throw Error(msg)},input:{},quickCase:()=>{},notice:()=>{}}
+ const ctx={designs:()=>true,proofs:()=>['主案复核','客户确认','现场核验','返工记录'].map(x=>[x,x]),setupFields,studioFieldCSS,ticketMark,replyPageCSS,ensure:(p,msg)=>{if(!p)throw Error(msg)},input:{},quickCase:()=>{},notice:()=>{}}
  const source=readFileSync(new URL('../src/response.js',import.meta.url),'utf8')
  runInNewContext(source+';this.make=responseSheet;this.read=readReply',ctx)
  const html=ctx.make('j-abcdef','r-fedcba')

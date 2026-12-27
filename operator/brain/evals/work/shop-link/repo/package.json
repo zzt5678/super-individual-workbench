@@ -1,0 +1,9 @@
+{
+  "name": "shop-link",
+  "version": "1.4.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js --production",
+    "dev": "node server.js"
+  }
+}

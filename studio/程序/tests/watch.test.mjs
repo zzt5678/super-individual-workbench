@@ -1,7 +1,7 @@
 // 聊天记录文件夹 (SPEC3 1): settings checks, the read-only scan, reading only new messages, raw text, the three AI
 // modes, and that a connection of 「连接我的 AI」 can never change which folders are read. Every folder is a private
 // temporary folder that is removed afterwards; every name in the chat logs is made up. No outside model is called
-// (the built-in AI test uses a fake model on 127.0.0.1).
+// (the assistant's model is a fake one on 127.0.0.1).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync,mkdirSync,symlinkSync,readdirSync,lstatSync,readFileSync,readlinkSync,truncateSync,utimesSync,copyFileSync,unlinkSync,realpathSync} from 'node:fs'
@@ -230,9 +230,8 @@ test('读进来：只读新增的消息，部分重叠只留新的；改名不�
  assert.equal(base.length>0,true)
 })
 
-test('先不用 AI：有新内容自动按规则读进来；格式没认出来的一直等着 AI',async t=>{
+test('没开通助手，也没接自己的 AI：有新内容自动按规则读进来；格式没认出来的一直等着 AI',async t=>{
  const {admin,server}=await boot(t)
- assert.equal((await admin('/api/v1/ai/mode',{mode:'off'})).status,200)
  const ext=temp(t,'watch-off-')
  writeFileSync(join(ext,'群.txt'),[line('2026-12-18',1,'我','@橙鹿 周四前把餐厅软装方案发我'),line('2026-12-18',2,'橙鹿','好的，我周四上午发你')].join('\n'))
  writeFileSync(join(ext,'杂.md'),['周三去现场量尺寸','岩板样品下周到工作室'].join('\n'))
@@ -252,15 +251,12 @@ test('先不用 AI：有新内容自动按规则读进来；格式没认出来�
  assert.deepEqual(snap(ext),before)
 })
 
-test('内置 AI：有新内容自动读进来交给内置 AI 整理（假模型在本机）',async t=>{
+test('助手开通了：有新内容自动读进来，由助手整理（假模型在本机）',async t=>{
  const hits=[]
  const fake=createServer(async(req,res)=>{let body='';for await(const c of req)body+=c;hits.push(body);res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({model:'fake',choices:[{message:{content:'[{"kind":"memory","payload":{"text":"岩板样品下周到"},"quote":"岩板样品下周到工作室","confidence":0.6}]'},finish_reason:'stop'}]}))})
  await new Promise(ok=>fake.listen(0,'127.0.0.1',ok))
  t.after(()=>new Promise(ok=>{fake.closeAllConnections();fake.close(ok)}))
- const {admin,server}=await boot(t)
- const m=await admin('/api/v1/ai/models',{preset:'custom',name:'假模型',baseUrl:'http://127.0.0.1:'+fake.address().port+'/v1',model:'fake-1'})
- assert(m.status<300,JSON.stringify(m.body))
- assert.equal((await admin('/api/v1/ai/mode',{mode:'builtin'})).body.mode,'builtin')
+ const {admin,server}=await boot(t,{brainOptions:{env:{STUDIO_CHAT_ENDPOINT:'http://127.0.0.1:'+fake.address().port+'/v1/chat/completions',STUDIO_CHAT_MODEL:'fake-1',STUDIO_CHAT_KEY:'k'},options:{model:{backoff:1,retries:0},workshop:false}}})
  const ext=temp(t,'watch-ai-')
  writeFileSync(join(ext,'杂.md'),['周三去现场量尺寸','岩板样品下周到工作室'].join('\n'))
  writeFileSync(join(ext,'群.txt'),log('内置',4).join('\n'))
@@ -268,7 +264,7 @@ test('内置 AI：有新内容自动读进来交给内置 AI 整理（假模型�
  assert.equal((await admin('/api/v1/watch',{path:ext})).status,201)
  const db=server.studio.store.db
  await until(()=>db.prepare("SELECT COUNT(*) AS n FROM chat_batches WHERE space='private' AND status='done'").get().n===2)
- assert(hits.length>=2,'两个文件都交给了内置 AI')
+ assert(hits.length>=2,'两个文件都交给了助手')
  assert(hits.some(h=>h.includes('周三去现场量尺寸')))
  const q=(await admin('/api/v1/queue')).body
  assert(!q.jobs.some(j=>j.id.startsWith('watch:')||j.kind==='extract'),JSON.stringify(q.jobs))
@@ -282,8 +278,8 @@ test('从空工作台走两天：新同事和交给他的活同一批交回都�
  const A=join(ext,'群聊','设计一组.txt')
  writeFileSync(A,[line('2026-12-18',1,'白总','小青，展厅甲的餐厅立面周五前改好发我'),line('2026-12-18',2,'小青','好的白总，我周五上午发你')].join('\n'))
  const before=snap(ext)
- assert.equal((await admin('/api/v1/watch',{path:ext,label:'聊天'})).status,201)
  const T=await mint('Claude','process')
+ assert.equal((await admin('/api/v1/watch',{path:ext,label:'聊天'})).status,201)
  const took=(await tool(T,'take_job',{id:(await tool(T,'get_queue')).body.data.jobs.find(j=>j.id.startsWith('watch:')).id})).body
  assert.match(took.text,/还不认识的称呼：[^\n]*白总（1 条）/)
  const items=[{kind:'alias',payload:{name:'白总',is:'self'}},{kind:'person',payload:{name:'小青',role:'设计师',team:'设计一组',lead:'self'}},{kind:'project',payload:{name:'展厅甲'}},
@@ -314,10 +310,23 @@ test('不认识的称呼：只凭「先生」「建材」猜成客户的也算�
  const {admin,mint,tool}=await boot(t)
  const ext=temp(t,'watch-who-')
  writeFileSync(join(ext,'客户群.txt'),[line('2026-12-18',1,'丁先生','厨房台面颜色要浅一点'),line('2026-12-18',2,'我','好的明天出图'),line('2026-12-18',3,'老蓝','我来改台面')].join('\n'))
- assert.equal((await admin('/api/v1/watch',{path:ext,label:'客户'})).status,201)
  const T=await mint('Claude','process')
+ assert.equal((await admin('/api/v1/watch',{path:ext,label:'客户'})).status,201)
  const job=(await tool(T,'get_queue')).body.data.jobs.find(j=>j.id.startsWith('watch:'))
  const took=(await tool(T,'take_job',{id:job.id})).body
  assert.match(took.text,/还不认识的称呼：[^\n]*丁先生（1 条）/);assert.match(took.text,/还不认识的称呼：[^\n]*老蓝（1 条）/)
  assert.doesNotMatch(took.text,/还不认识的称呼：[^\n]*我（/)
+})
+
+test('没有连接自己的 AI、也没选过怎么整理：文件夹里的新内容按规则放进待确认，不会一直等；连上能整理的以后交给它',async t=>{
+ const {admin,mint}=await boot(t)
+ const ext=temp(t,'watch-alone-'),f=join(ext,'群.txt')
+ await admin('/api/v1/change',{command:{type:'staff',name:'小蓝',role:'店长'}})
+ writeFileSync(f,line('2026-12-18',1,'我','小蓝，周五前把报价单发给我'))
+ assert.equal((await admin('/api/v1/watch',{path:ext,label:'群'})).body.mode,'off')
+ const until=async fn=>{for(let i=0;i<60;i++){if(await fn())return true;await new Promise(r=>setTimeout(r,50))}return false}
+ assert(await until(async()=>(await admin('/api/v1/watch')).body.dirs[0].pending===0),'按规则读完，不再等')
+ assert((await admin('/api/v1/state')).body.state.inbox.some(x=>x.status==='open'&&/报价单/.test(JSON.stringify(x.payload))))
+ await mint('Claude','process')
+ assert.equal((await admin('/api/v1/watch')).body.mode,'mine')
 })

@@ -47,7 +47,7 @@ test('离线演示：粘贴 → 对号入座 → 规则提取，结果进待确�
  assert.equal(CI._state().step,3)
  assert.match(text(root.innerHTML),/规则.*找出 \d+ 条/)
  assert.match(root.innerHTML,/这是演示页，只按规则整理/)
- assert.match(root.innerHTML,/接上 AI 后/)
+ assert.match(root.innerHTML,/助手开通后/)
  await CI._run('start:rules')
  assert(saved.length>=1&&saved.every(c=>c.type==='inbox-add'))
  const added=ctx.s.inbox.filter(x=>x.source.kind==='chat')
@@ -72,6 +72,16 @@ test('离线演示：粘贴 → 对号入座 → 规则提取，结果进待确�
  assert.equal(ctx.s.inbox.filter(x=>x.status==='open'&&x.source.kind==='chat').length,0)
  assert.equal((await CI.batches()).length,0)
 })
+test('往年资料：订单、班级这类表也认得，说明、例子和表名都用公司自己的叫法',async()=>{
+ for(const word of ['订单','班级']){
+  const {CI,root,ctx}=load({designs:()=>false,deskSay:v=>String(v).replaceAll('项目',word)})
+  CI.open('');await CI._run('mode:data');assert.match(root.innerHTML,new RegExp(word+'清单'));assert.doesNotMatch(root.innerHTML,/项目|材料价格/)
+  // The example on the page is a table it can read.
+  const shown=/placeholder="比如从表格复制：\n([^"]*)"/.exec(root.innerHTML)[1];CI.open(shown);await CI._run('next1')
+  assert.equal(CI._state().table.kind,'project');assert.match(root.innerHTML,new RegExp('认成了 <b>'+word+'清单</b>'));assert.doesNotMatch(root.innerHTML,/项目清单/)
+  await CI._run('next2');await CI._run('start:rules');assert.equal(ctx.s.inbox[0].kind,'project');assert.equal(ctx.s.inbox[0].payload.name,shown.split('\n')[1].split('\t')[0])
+ }
+})
 test('往年资料：表格认成项目清单，自由文本按段落；格式拿不准时让老板选',async()=>{
  const {CI,root,ctx}=load()
  CI.open('项目名称\t客户\t电话\n样板茶舍\t乙女士\tTEST-02\n')
@@ -91,14 +101,13 @@ test('往年资料：表格认成项目清单，自由文本按段落；格式�
  CI.open('');await CI._run('next1')
  assert.match(CI._state().error,/先粘贴一段内容/)
 })
-test('所内版：显示发给哪个模型、多少字、分几批，可选姓名换代号；第一次发外网先问一次',async()=>{
- let consent=0,posted=null
+test('所内版：助手开通了就写清内容发到哪、多少字、分几批，可选姓名换代号；出了问题把原因摆出来',async()=>{
+ let refuse=true,posted=null
  const api=async(path,opts,ctx)=>{
-  if(path==='chat/batches'&&opts.method==='GET')return {items:[],ai:{available:true,model:'在线模型',host:'model.example.invalid',local:false,consented:false},names:{}}
+  if(path==='chat/batches'&&opts.method==='GET')return {items:[],ai:{available:true,state:'ready',host:'工作台发行方的模型服务',local:false},names:{}}
   if(path==='chat/check')return {duplicates:0,found:[],batches:[]}
-  if(path==='ai/consent'){consent++;return {consents:[]}}
   if(path==='chat/batches'&&opts.method==='POST'){
-   if(!consent){const e=Error('需要同意');e.status=409;e.data={code:'consent',needConsent:{host:'model.example.invalid',model:'在线模型'}};throw e}
+   if(refuse){const e=Error('助手的使用期到了。联系给你开通的人续期，工作台里的记录都还在');e.status=409;throw e}
    posted=opts.body
    return {batch:{id:'cb_1',name:opts.body.name,status:'running',stats:{added:0},ai:{parts:1,done:0,failed:0,queued:1,skipped:0}},duplicates:0,added:0,skipped:0,rules:{count:5}}
   }
@@ -111,17 +120,18 @@ test('所内版：显示发给哪个模型、多少字、分几批，可选姓�
  await new Promise(r=>setImmediate(r))
  await CI._run('next1');await CI._run('next2')
  const html=root.innerHTML
- assert.match(html,/会发给「在线模型」（model\.example\.invalid）/);assert.match(html,/预计分 1 批/);assert.match(html,/第一次发到这个地址前会问你一次/)
- assert.match(html,/项目名、电话、门牌号换成代号再发/);assert.match(html,/AI 起草，发出前请看一眼/)
+ assert.match(html,/内容会发到 工作台发行方的模型服务 处理/);assert.match(html,/预计分 1 批/);assert.match(html,/再让助手整理一遍/)
+ assert.match(html,/项目名、电话、门牌号换成代号再发/);assert.match(html,/也只进「待确认」/)
  CI._state().mask=true
  await CI._run('start:ai')
- assert.equal(consent,1,'问过一次再发')
+ assert.match(root.innerHTML,/使用期到了/);assert.equal(posted,null)
+ refuse=false;await CI._run('start:ai')
  assert.equal(posted.ai.on,true);assert.equal(posted.ai.mask,true);assert.equal(posted.source,'chat');assert.equal(posted.format,'name-time')
  assert.deepEqual(JSON.parse(JSON.stringify(posted.map['橙鹿'])),{type:'staff',id:'u2'})
  assert(posted.text.includes('周四前发我'),'原文交给工作台在那边保存与整理')
  for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))
  assert(calls.some(([p])=>p==='chat/batches/cb_1'),'会去看进度')
- assert.match(text(root.innerHTML),/AI 已整理 1 \/ 1 批/)
+ assert.match(text(root.innerHTML),/已整理 1 \/ 1 批/)
  assert(!/JSON|token|台账|\brev\b/i.test(text(html)),'界面不出现技术词')
 })
 test('转义：说话人、文件名、批次名里的尖括号都不会变成标签',async()=>{
@@ -140,10 +150,8 @@ test('转义：说话人、文件名、批次名里的尖括号都不会变成�
  assert.match(sec,/data-act="set:import:del:cb_x"/);assert.match(sec,/data-act="set:import:open"/)
 })
 
-test('跳过的人不进规则、原文、离线 AI 材料或默认批次名，空批次可以返回',async()=>{
- let sent
- const MyAI={mode:()=>'mine',extractFlow:o=>{sent=o.parts;return o},pasteHTML:()=>''}
- const {CI,root}=load({showcase:true,MyAI})
+test('跳过的人不进规则、原文或默认批次名，空批次可以返回',async()=>{
+ const {CI,root}=load({showcase:true})
  const input='灰鲸：不应保留的样例文字\n我：蓝雀，明天把光影庭院的图发给我\n蓝雀：我周四上午发你\n橙鹿：我周五再发一份给你'
  CI.open(input)
  await CI._run('fmt:colon')
@@ -155,8 +163,7 @@ test('跳过的人不进规则、原文、离线 AI 材料或默认批次名，�
  assert(!w.name.includes('灰鲸'))
  assert(!w.preview.some(x=>x.payload.project))
  assert.match(text(root.innerHTML),/已排除 1 条/)
- await CI._run('start:paste')
- assert(sent.length&&!JSON.stringify(sent).includes('不应保留'))
+ await CI._run('start:rules')
  const raw=await CI._local.messages(CI._state().result.batch.id)
  assert.deepEqual(Array.from(raw,m=>m.n),[2,3,4])
  CI.open(input);await CI._run('fmt:colon')
@@ -165,28 +172,35 @@ test('跳过的人不进规则、原文、离线 AI 材料或默认批次名，�
  assert.equal(CI._state().step,2)
  assert.match(CI._state().error,/至少一位/)
 })
-test('投递失败时显示错误并允许重试，改为复制粘贴不会误读剪贴板',async()=>{
- let failed=true,reads=0,flow
+test('没有助手、只接了自己的 AI：可以交给它；投递失败时显示错误并允许重试；两样都没有就只按规则，并指去开通',async()=>{
+ let failed=true
+ const posted=[]
  const api=async(p,opt)=>{
+  if(p==='chat/batches'&&opt.method==='GET')return {items:[],ai:{available:false,state:'unset'},names:{}}
   if(p==='chat/batches'&&opt.method==='POST'){
    if(failed)throw Error('本机暂时忙')
+   posted.push(opt.body)
    return {batch:{id:'cb_123456',name:'示例',status:'waiting',stats:{added:0}}}
   }
   return {}
  }
- const MyAI={mode:()=>'mine',queue:async()=>({jobs:[{id:'extract:cb_123456#0',title:'一块'}]}),extractFlow:o=>{flow=o;return o},pasteHTML:()=>'粘贴入口'}
- const {CI,root}=load({served:true,MyAI,api,pasteText:()=>{reads++;return '不可读'}})
- CI.open(ChatParse.sample(DAY))
- await CI._run('next1');await CI._run('next2')
+ const at3=async extra=>{
+  const x=load({served:true,api,...extra})
+  x.CI.open(ChatParse.sample(DAY));await new Promise(r=>setImmediate(r))
+  await x.CI._run('next1');await x.CI._run('next2')
+  return x
+ }
+ const MyAI={SAY:'处理工作台',connected:()=>true,queue:async()=>({jobs:[{id:'extract:cb_123456#0',title:'一块'}]})}
+ const {CI,root}=await at3({MyAI})
+ assert.match(root.innerHTML,/start:queue/);assert.doesNotMatch(root.innerHTML,/start:ai|粘贴回|贴回来/)
  await CI._run('start:queue')
- assert.match(root.innerHTML,/本机暂时忙/)
- assert.equal(CI._state().busy,false)
+ assert.match(root.innerHTML,/本机暂时忙/);assert.equal(CI._state().busy,false)
  failed=false
  await CI._run('start:queue')
- await CI._run('paste')
- assert.equal(reads,0)
- assert.equal(flow.parts[0].jobId,'extract:cb_123456#0')
- assert.match(root.innerHTML,/粘贴入口/)
+ assert.equal(posted[0].ai.mine,true);assert.match(root.innerHTML,/有 1 块放进了「待处理」/)
+ const opened=[],alone=await at3({MyAI:{...MyAI,connected:()=>false},Assistant:{openSettings:()=>opened.push('assistant')}})
+ assert.doesNotMatch(alone.root.innerHTML,/start:queue|start:ai/);assert.match(alone.root.innerHTML,/start:rules/);assert.match(alone.root.innerHTML,/去开通助手/)
+ await alone.CI._run('aiSettings');assert.deepEqual(opened,['assistant'])
 })
 test('上一次窗口的迟到响应不会改写本次选择',async()=>{
  const deferred=[]

@@ -72,7 +72,7 @@ test('更换提供方、移除引用与发布新版不改旧输入和历史；�
  assert.equal(a.notes.length,1);assert.throws(()=>act('answer',{job:job.id,provider:'A',answer:'覆盖'},a))
 })
 test('空空间建项目、归档并重新开启，不生成虚构员工',()=>{
- let a=act('project',{name:'新项目',category:'平层',style:'自然',size:88,phase:'设计深化',brief:'需求',owner:'self',next:'',palette:'',art:0},emptyState())
+ let a=act('project',{name:'新项目',category:'平层',style:'自然',size:88,phase:'进行中',brief:'需求',owner:'self',next:'',palette:'',art:0},emptyState())
  const id=a.projects[0].id
  a=act('deliver',{project:id,summary:'留白'},a);assert.equal(a.projects[0].closed,d)
  a=act('reopen',{project:id},a);assert(!a.projects[0].closed);assert.equal(a.people.length,0)

@@ -1,10 +1,15 @@
 import {Dispatch} from './dispatch.mjs'
 import {Owner} from './owner.mjs'
 import {Practice} from './practice.mjs'
+import {Company} from './company.mjs'
 // Domain contract v2. The same reducer is used in the offline and server editions.
 export const kinds=['模型','设计图','效果图','风格笔记','材料']
 export const purposes=['设计方案','效果图','Blender 建模']
-export const phases=['需求沟通','概念设计','设计深化','施工落地','软装进场','竣工验收']
+// The phases a project of this company can be in, and whether it designs rooms (company.mjs has the rules).
+export const phasesOf=Company.phasesOf,designFirm=Company.designFirm,endedWord=Company.ended
+// The kinds a file is stored under come from design work. Everybody else reads them in everyday words; what is stored stays.
+const plainKinds={'设计图':'文档','效果图':'图片','风格笔记':'笔记','材料':'资料'}
+export const assetKind=(s,kind)=>designFirm(s)?kind:plainKinds[kind]||kind
 export const statuses=['待接单','进行中','待验收','已完成','受阻']
 export const modes=['内部复用','仅供参考','禁止复用']
 export const shift=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
@@ -28,15 +33,15 @@ export function clean(v,n=200,optional=false){
 }
 export function choose(v,items){ensure(items.includes(v),'选项无效');return v}
 export function byId(items,id){const item=items.find(v=>v.id===id);ensure(item,'未找到关联记录');return item}
-export function emptyState(){return {schema:2,rev:0,projects:[],people:[],tasks:[],assets:[],jobs:[],notes:[],changes:[],inbox:[],inboxSeen:[],memory:[],voided:[],undo:[],aiNotes:[],selfAliases:[]}}
+export function emptyState(){return Company.fill({schema:2,rev:0,projects:[],people:[],tasks:[],assets:[],jobs:[],notes:[],changes:[],inbox:[],inboxSeen:[],memory:[],voided:[],undo:[],aiNotes:[],selfAliases:[]})}
 // Older snapshots lack the fields below. Filling them is idempotent and never touches business records.
 export function fill(s){
  for(const k of ['inbox','inboxSeen','memory','voided','undo','aiNotes','selfAliases'])if(!Array.isArray(s[k]))s[k]=[]
  for(const v of s.people||[])if(v.aliases!==undefined&&!Array.isArray(v.aliases))v.aliases=[]
- return s
+ return Company.fill(s)
 }
 // Shown labels for the stored reuse values. 内部复用 is the default for work kept in the office.
-export const scopeLabels={'内部复用':'所内可复用','仅供参考':'仅供参考','禁止复用':'不外发（仅限本项目）'}
+export const scopeLabels={'内部复用':'公司内可复用','仅供参考':'仅供参考','禁止复用':'不外发（仅限本项目）'}
 export const inboxKinds=['task','waiting','decision','requirement','lesson','person','project','asset','memory','review','update','mark','result','skill-use','case','person-update','alias','project-update']
 // Kinds that change something that already exists (an AI suggesting 验收 / 退回 / 改日期 / 改组 …). Never confirmed in bulk.
 export const inboxChangeKinds=['review','update','mark','result','skill-use','case','person-update','alias','project-update']
@@ -102,7 +107,41 @@ export function demoData(d){
  ].map(([text,tags,weight],i)=>({id:'m'+i,text,tags,weight,source:{kind:'boss',name:'示例'},at:date(-30+i*4)}))
  const pending=s.tasks.find(x=>x.id==='t2')
  pending.proof=s.assets.at(-1).id;pending.logs[0].fileId=pending.proof
+ s.company=demoCompany(d)
  return Dispatch.init(Practice.init(s,d,true),d,true)
+}
+// The same fictional firm seen from the office side: its calendar, contracts, money still to come in and papers that expire.
+function demoCompany(d){
+ const date=n=>shift(d,n),monday=date(-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7)-28)
+ const event=(id,title,on,over={})=>({id,title,on,start:'',end:'',place:'',who:[],project:'',note:'',repeat:'',until:'',remind:'',status:'',skips:[],source:'',uid:'',created:date(-6),updated:date(-6),...over})
+ const ledger=(id,name,icon,about,fields,done=null)=>({id,name,icon,about,fields,done,pack:'',created:date(-60)})
+ const entry=(id,ledger,values,ago,note='')=>({id,ledger,values,note,archived:false,created:date(-ago),updated:date(-ago),by:''})
+ return {schema:1,
+  profile:{industry:'室内设计与装修',about:'十人以内的小公司，做住宅和小型商业空间，从设计一直管到施工和软装进场。',products:'全案设计、施工图深化、软装搭配',customers:'多数是老客户介绍来的业主，重视采光和收纳，预算说得比较清楚。',goals:'手上的两个住宅项目按期交付，尾款收齐；下个季度再接两个新项目。',address:'',style:'先说结论，再说原因；报价和日期必须写清楚。'},
+  events:[
+   event('ev0','周一例会，过一遍各项目进度',monday,{start:'09:30',end:'10:15',place:'公司会议室',who:['青松鼠','灰鲸','橙鹿','蓝雀','紫兔'],repeat:'weekly'}),
+   event('ev1','去现场看木作收口',d,{start:'15:00',end:'16:00',place:'原木公寓现场',who:['蓝雀'],project:'p1',note:'顺便看看地板基层干透了没有。'}),
+   event('ev2','首轮空间提案',date(3),{start:'10:00',end:'11:30',place:'公司会议室',who:['青松鼠','紫兔'],project:'p2',note:'带上材质意向板。',remind:1}),
+   event('ev3','发工资',date(-40).slice(0,8)+'10',{repeat:'monthly',remind:2}),
+   event('ev4','石材样板确认',date(-2),{start:'14:00',end:'15:00',place:'石材厂',who:['橙鹿'],project:'p1',status:'done'})
+  ],
+  ledgers:[
+   ledger('lg_contract','合同','file-text','签过的合同，金额和日期以原件为准。',[{key:'project',name:'项目',type:'project',required:true},{key:'party',name:'客户',type:'text'},{key:'amount',name:'合同金额',type:'money'},{key:'signed',name:'签订日期',type:'date'},{key:'state',name:'状态',type:'select',options:['履行中','已完结']}],{field:'state',values:['已完结']}),
+   ledger('lg_due','应收款','clipboard-list','客户还没付的钱，收到就改状态。',[{key:'project',name:'项目',type:'project',required:true},{key:'item',name:'款项',type:'text',required:true},{key:'amount',name:'金额',type:'money',required:true},{key:'due',name:'约定回款日',type:'date',remind:3},{key:'state',name:'收付状态',type:'select',options:['未收','部分收到','已收']}],{field:'state',values:['已收']}),
+   ledger('lg_paper','证照','bookmark','会过期的证件、保险和租约。',[{key:'name',name:'名称',type:'text',required:true},{key:'until',name:'到期日',type:'date',remind:30},{key:'keeper',name:'保管人',type:'person'}])
+  ],
+  entries:[
+   entry('en0','lg_contract',{project:'p0',party:'白鹭女士',amount:154400,signed:date(-38),state:'履行中'},38),
+   entry('en1','lg_contract',{project:'p1',party:'雪豹先生',amount:76300,signed:date(-85),state:'履行中'},85),
+   entry('en2','lg_contract',{project:'p3',party:'云雀女士',amount:128000,signed:date(-140),state:'已完结'},45),
+   entry('en3','lg_due',{project:'p1',item:'深化阶段款',amount:22890,due:date(-6),state:'未收'},36,'业主说月底前转，还没到账。'),
+   entry('en4','lg_due',{project:'p0',item:'第二笔设计费',amount:61760,due:date(2),state:'未收'},38),
+   entry('en5','lg_due',{project:'p2',item:'定金',amount:20000,due:date(12),state:'部分收到'},9,'已到 10000 元。'),
+   entry('en6','lg_due',{project:'p3',item:'尾款',amount:25600,due:date(-45),state:'已收'},45),
+   entry('en7','lg_paper',{name:'公司车保险',until:date(18),keeper:'u3'},60),
+   entry('en8','lg_paper',{name:'办公室租约',until:date(160),keeper:'self'},60)
+  ],
+  agents:[],packs:[]}
 }
 export function groupSamples(d){
  const m=(i,nick,days)=>({id:'staff'+i,nick,seen:days===null?'':shift(d,-days)})
@@ -316,7 +355,7 @@ const resultNames=v=>{
  return v.map(n=>{ensure(typeof n==='string'&&n.trim()&&n.length<=170&&!/[\/\\:\u0000-\u001f]/.test(n)&&!/^\.+$/.test(n.trim()),'文件名只写成果目录里的文件名，不带路径');return n.trim()})
 }
 function changeCommand(s,x,p,d){
- const from=x.source?.name||({ai:'内置 AI',agent:'我的 AI'})[x.source?.kind]||'AI'
+ const from=x.source?.name||({ai:'助手',agent:'我的 AI'})[x.source?.kind]||'AI'
  const text=k=>typeof p[k]==='string'?p[k].trim():''
  switch(x.kind){
   case 'review':{
@@ -339,7 +378,7 @@ function changeCommand(s,x,p,d){
    if(text('due')){ensure(isDate(p.due),'日期要写成 2026-12-24 这样','due');want.due=p.due}
    if(text('owner'))want.owner=personOf(s,p.owner)
    if(text('title'))want.title=clean(p.title,140)
-   if(text('body'))want.body=clean(p.body,1200)
+   if(text('body'))want.body=clean(p.body,20000)
    if(text('project'))want.project=projectOf(s,p.project)
    ensure(Object.keys(want).length,'没写要改什么（可以改 due、owner、title、body、project）')
    const pn=k=>s.projects.find(v=>v.id===k)?.name||'不挂项目'
@@ -385,7 +424,7 @@ function changeCommand(s,x,p,d){
     if(a==='nudged'){ensure(t.owner!=='self','老板自己的事不用催');return {type:r.w?'d-nudge':'o-nudge',id:r.w?r.w.id:t.id,say:'记下今天催过'+r.who+name}}
     if(a==='received'){
      ensure(t.state!=='待验收','这件事已经交回了，在等你验收')
-     const c=w?{type:'d-record',id:w.id,text:clean(said,4000)}:{type:'o-result',id:t.id,body:clean(said,1200)}
+     const c=w?{type:'d-record',id:w.id,text:clean(said,20000)}:{type:'o-result',id:t.id,body:clean(said,20000)}
      return {...c,say:'记下'+(r.who||'对方')+'交回'+name+'的内容，等你验收：'+clip(said,40),full:said,diff:[['状态',t.state,'待验收']]}
     }
     return {type:'o-cancel',id:t.id,reason:clean(said,300,true),say:'作废'+name+(said?'，原因：'+clip(said,30):'')+'（可以在「已作废」里恢复）',diff:[['状态',t.state,'已作废']]}
@@ -413,7 +452,7 @@ function changeCommand(s,x,p,d){
     ensure(t.state!=='待验收','这件事已经交回了，在等你验收')
     if(w)return {type:'d-record',id:w.id,text:clean(clip(body,4000),4000),...(blobs.length?{files:blobs}:{}),say,full:said,diff:[['状态',t.state,'待验收']]}
     ensure((blobs.length||names.length)<=1,'这件事一次只能附 1 个文件，多个文件请打包成一个 zip')
-    return {type:'o-result',id:t.id,body:clip(body,1200),...(blobs[0]?{file:blobs[0].id,filename:blobs[0].name}:{}),say,full:said,diff:[['状态',t.state,'待验收']]}
+    return {type:'o-result',id:t.id,body:clip(body,20000),...(blobs[0]?{file:blobs[0].id,filename:blobs[0].name}:{}),say,full:said,diff:[['状态',t.state,'待验收']]}
    }
    ensure(r.x.status==='waiting','这件事已经交回了，在等你验收')
    return {type:'d-record',id:r.x.id,text:clean(clip(body,4000),4000),...(blobs.length?{files:blobs}:{}),say,full:said,diff:[['状态',Dispatch.stage(r.x),'待验收']]}
@@ -424,7 +463,7 @@ function changeCommand(s,x,p,d){
    const sk=skillOf(s,p.skill),on=text('ref')?inboxRef(s,p.ref):null,note=text('note')
    const said={up:'帮上了忙',cite:'部分有用',down:'这次不对'}[how]
    return {type:'sk-use',how,refs:[sk.ref],note:clean(clip([how==='cite'?'部分有用':'',note].filter(Boolean).join('：'),300),300,true),who:clip(from,40),project:on?.project||'',
-    say:'记一次技能使用：「'+clip(sk.title,30)+'」'+said+(on?'（用在「'+clip(on.title,20)+'」上）':'')+(note?'：'+clip(note,30):''),full:note}
+    say:'记一次做法使用：「'+clip(sk.title,30)+'」'+said+(on?'（用在「'+clip(on.title,20)+'」上）':'')+(note?'：'+clip(note,30):''),full:note}
   }
   case 'case':{
    const problem=text('problem'),approach=text('approach')||text('fix'),result=text('result')
@@ -432,11 +471,11 @@ function changeCommand(s,x,p,d){
    const sk=p.skill?skillOf(s,p.skill):null,project=projectOf(s,text('project'))
    if(sk?.family){
     const pid=project||sk.family.project
-    ensure(pid,'给技能补案例要写是哪个项目（project）')
+    ensure(pid,'给做法补案例要写是哪个项目（project）')
     // The boss confirming it in 待确认 is the check: the case is kept as 已核实 and AI can read it from now on.
     return {type:'sk-record',skill:sk.family.id,project:pid,purpose:sk.family.purpose||(sk.family.versions||[])[0]?.purpose,who:'self',problem:clean(problem,800),fix:clean(approach,900),result:clean(result,1200),edge:clean(text('edge')||'待补：哪些情况不适用',350),locator:clean(from+'整理 · '+d,300),
      confirmed:true,author:clean(from,40),share:!sk.family.project,
-     say:'给技能「'+clip(sk.title,24)+'」补一个案例（'+(s.projects.find(v=>v.id===pid)?.name||'')+'，确认就算你核实过，AI 以后能读到）：'+clip(problem,36),full:problem+'\n做法：'+approach+'\n结果：'+result}
+     say:'给做法「'+clip(sk.title,24)+'」补一个案例（'+(s.projects.find(v=>v.id===pid)?.name||'')+'，确认就算你核实过，AI 以后能读到）：'+clip(problem,36),full:problem+'\n做法：'+approach+'\n结果：'+result}
    }
    const said=problem+'。做法：'+approach+'。结果：'+result
    return {type:'sk-note',text:clean(clip(said,600),600),project,do:[clip(approach,200)],source:{kind:x.source?.kind||'agent',ref:clip(x.source?.ref||x.id,120),name:clip(from,60)},
@@ -501,19 +540,19 @@ function changeCommand(s,x,p,d){
    // projectOf first: on an empty list find() never calls it, and a 新建 still in 待确认 must say so (D1).
    const pid=projectOf(s,which),a=s.projects.find(v=>v.id===pid)
    ensure(a,'没认出项目「'+which+'」，请选一个')
-   ensure(!a.closed,'「'+a.name+'」已经交付了，要改请老板先在项目页重新打开')
+   ensure(!a.closed,'「'+a.name+'」'+endedWord(s,'已经交付了')+'，要改请老板先在项目页重新打开')
    const set=p.set&&typeof p.set==='object'&&!Array.isArray(p.set)?p.set:{}
    const str=k=>typeof set[k]==='string'?set[k].trim():undefined
    const diff=[],edit={}
-   if(str('name')){const v=clean(str('name'),65);if(v!==a.name){ensure(!s.projects.some(o=>o.id!==a.id&&o.name===v),'已经有叫「'+v+'」的项目');edit.name=v;diff.push(['项目名',a.name,v])}}
-   if(str('phase')){const v=str('phase');ensure(phases.includes(v),'phase 只能是 '+phases.join('、'));if(v!==a.phase){edit.phase=v;diff.push(['阶段',a.phase||'没写',v])}}
+   if(str('name')){const v=clean(str('name'),65);if(v!==a.name){ensure(!s.projects.some(o=>o.id!==a.id&&o.name===v),'已经有叫「'+v+'」的项目');edit.name=v;diff.push(['名称',a.name,v])}}
+   if(str('phase')){const v=str('phase');const all=phasesOf(s);ensure(all.includes(v)||v===a.phase,'阶段只能选：'+all.join('、'));if(v!==a.phase){edit.phase=v;diff.push(['阶段',a.phase||'没写',v])}}
    if(str('client')!==undefined){const v=clean(str('client'),60,true);if(v!==(a.client||'')){edit.client=v;diff.push(['客户',a.client||'没写',v||'没写'])}}
    if(str('type')){const v=clean(str('type'),35);if(v!==(a.type||'')){edit.category=v;diff.push(['类型',a.type||'没写',v])}}
-   if(str('brief')){const v=clean(str('brief'),1200);if(v!==(a.brief||'')){edit.brief=v;diff.push(['项目说明',clip(a.brief,30)||'没写',clip(v,30)])}}
+   if(str('brief')){const v=clean(str('brief'),20000);if(v!==(a.brief||'')){edit.brief=v;diff.push(['说明',clip(a.brief,30)||'没写',clip(v,30)])}}
    const close=set.closed===true
-   if(close)diff.push(['状态','进行中','已交付'])
+   if(close)diff.push(['状态','进行中',endedWord(s,'已交付')])
    ensure(diff.length,'和原来一样，没有要改的')
-   const ed=Object.keys(edit).length?{type:'project',id:a.id,name:a.name,category:a.type||'其他',phase:phases.includes(a.phase)?a.phase:'需求沟通',size:a.size??null,style:a.style||'',palette:a.palette||'',brief:a.brief||'',owner:a.owner||'self',next:a.next||'',art:Number.isInteger(a.art)?a.art:0,...edit}:null
+   const ed=Object.keys(edit).length?{type:'project',id:a.id,name:a.name,category:a.type||'其他',phase:a.phase||phasesOf(s)[0],size:a.size??null,style:a.style||'',palette:a.palette||'',brief:a.brief||'',owner:a.owner||'self',next:a.next||'',art:Number.isInteger(a.art)?a.art:0,...edit}:null
    const say='改项目「'+a.name+'」：'+diff.map(([k,o,n])=>k+' '+o+' → '+n).join('；')
    if(close){
     const summary=clean(clip(str('summary')||edit.brief||a.brief||'按'+from+'的提议标记交付',1600),1600)
@@ -550,7 +589,7 @@ export function inboxCommand(s,x,d,patch){
    const title=p.title||promiseTitle(what,s)||what.split('\n')[0].slice(0,68)
    const said=/^你答应/.test(what)?what:'你答应的：'+what
    const at=String(x.when||'').slice(0,10),on=isDate(at)&&at<=d?at:d
-   return {type:'d-wait',...(owner?{owner}:{who}),project,title:clean(title,120),body:clean(said,1500),on,...(due?{due}:{})}
+   return {type:'d-wait',...(owner?{owner}:{who}),project,title:clean(title,120),body:clean(said,20000),on,...(due?{due}:{})}
   }
   case 'task':{
    ensure(body,'还没写要做什么')
@@ -559,7 +598,7 @@ export function inboxCommand(s,x,d,patch){
    const title=p.title||''
    const said=body
    // No 截止日 in the proposal: the work order still needs one (tomorrow), but the preview says it was not in the chat (dfix2).
-   if(owner&&owner!=='self'&&!project)return {type:'d-send',kind:'task',owner,project:'',title:clean(title||Owner.infer(s,body,d,{owner}).title||body.split('\n')[0].slice(0,68),120),body:clean(said,1500),due:due||shift(d,1),...(due?{}:{dueGuess:true})}
+   if(owner&&owner!=='self'&&!project)return {type:'d-send',kind:'task',owner,project:'',title:clean(title||Owner.infer(s,body,d,{owner}).title||body.split('\n')[0].slice(0,68),120),body:clean(said,20000),due:due||shift(d,1),...(due?{}:{dueGuess:true})}
    return {type:'o-entry',owner,project,due:owner?due:'',body:said,...(title?{title:clean(title,120)}:{})}
   }
   case 'decision':{
@@ -615,7 +654,7 @@ export function inboxCommand(s,x,d,patch){
    ensure(!why,'表格里这一行写着「'+why+'」，项目没做下去，不能登记成进行中的项目；请放弃这条')
    return {type:'o-project',name:p.name,brief:p.brief||''}
   }
-  case 'asset':return {type:'asset',project:projectOf(s,p.project),kind:kinds.includes(p.kind)?p.kind:'风格笔记',title:p.title||'',room:p.room||'未分空间',ver:p.ver||'01',body:p.body||x.quote||'',avoid:p.avoid||'复用前核对当前项目的尺寸和条件。',rights:modes.includes(p.rights)?p.rights:'内部复用',path:p.path||'',file:'',filename:''}
+  case 'asset':return {type:'asset',project:projectOf(s,p.project),kind:kinds.includes(p.kind)?p.kind:designFirm(s)?'风格笔记':'材料',title:p.title||'',room:p.room||(designFirm(s)?'未分空间':''),ver:p.ver||'01',body:p.body||x.quote||'',avoid:p.avoid||'再次使用前，先核对尺寸、数量和条件是否一样。',rights:modes.includes(p.rights)?p.rights:'内部复用',path:p.path||'',file:'',filename:''}
   case 'memory':return {type:'memory-add',text:p.text||body,tags:p.tags||[],weight:p.weight,source:{kind:x.source.doc?'doc':x.source.kind,name:from}}
  }
  throw Error('不支持这类提议')
@@ -683,12 +722,12 @@ function previewOf(s,x,d,patch){
  const short=t=>{const v=String(t||'');if(v.length>PREVIEW_MAX){cut=true;return v.slice(0,PREVIEW_MAX-1)+'…'}return v}
  // Everything that will be stored, so the card can show what the one-line preview leaves out (SEC-2).
  const main=c.type==='d-send'||c.type==='d-wait'?c.body:c.type==='memory-add'||c.type==='sk-note'?c.text:c.type==='o-entry'||c.type==='note'?c.body:''
- const text=(fresh?'新建项目「'+fresh+'」，':'')+inboxLine(c,short,pn,un,due)
+ const text=(fresh?'新建项目「'+fresh+'」，':'')+inboxLine(c,short,pn,un,due,t=>endedWord(s,t))
  if((c.type==='d-send'||c.type==='d-wait')&&String(main).length>PREVIEW_MAX)cut=true
- const warn=c.type==='past'&&x.payload?.unsure?'表格里没写状态，只按年份当作已交付，请核对':c.dueGuess?'没写截止日，先按'+Owner.echo(c.due,d).replace(/（.+）/,'')+'记，请核对':c.due&&isDate(c.due)&&c.due<d?'日期待核对：'+Owner.echo(c.due,d).replace(/（.+）/,'')+'已经过去':''
+ const warn=c.type==='past'&&x.payload?.unsure?endedWord(s,'表格里没写状态，只按年份当作已交付，请核对'):c.dueGuess?'没写截止日，先按'+Owner.echo(c.due,d).replace(/（.+）/,'')+'记，请核对':c.due&&isDate(c.due)&&c.due<d?'日期待核对：'+Owner.echo(c.due,d).replace(/（.+）/,'')+'已经过去':''
  return {ok:true,text,command:c,...(cut?{cut:true,full:String(main||''),size:String(main||'').length}:{}),...(warn?{warn}:{}),...(fresh?{newProject:fresh}:{})}
 }
-function inboxLine(c,cut,pn,un,due){
+function inboxLine(c,cut,pn,un,due,ended){
  return c.type==='d-wait'?'记下等'+(c.who?c.who+'（外部）':un(c.owner))+(c.project?'（'+pn(c.project)+'）':'')+'交：'+cut(c.title)+(c.due?due.replace(/交$/,''):'')
   :c.type==='d-send'?'给'+un(c.owner)+'派活：'+cut(c.title)+(c.dueGuess?'':due)
   :c.type==='o-entry'?(c.owner==='self'?'加入我的待办：':c.owner?'给'+un(c.owner)+'派活（'+pn(c.project)+'）：':'记进随手记：')+cut(c.owner&&c.owner!=='self'&&c.title||c.body)+(c.owner?due:'')
@@ -698,7 +737,7 @@ function inboxLine(c,cut,pn,un,due){
   :c.type==='alias'?'以后写「'+c.add.join('」「')+'」就认出'+un(c.id)
   :c.type==='staff'?(c.id?'把'+un(c.id)+'的岗位记为「'+c.role+'」'+(c.aliases.length?'，平时叫「'+c.aliases.join('」「')+'」':''):'新增同事：'+c.name+(c.role&&c.role!=='未设岗位'?'（'+c.role+'）':'')+(c.aliases?.length?'，也叫「'+c.aliases.join('」「')+'」':''))+(c.team?'，在「'+c.team+'」':'')+(c.lead?'，上级是'+un(c.lead):'')
   :c.type==='o-project'?'新建项目「'+cut(c.name)+'」'
-  :c.type==='past'?'登记已交付的旧项目「'+cut(c.name)+'」（'+(!c.closed?'交付日期没写':/^\d{4}$/.test(c.closed)?c.closed+' 年交付':c.closed+' 交付')+'）'
+  :c.type==='past'?ended('登记已交付的旧项目')+'「'+cut(c.name)+'」（'+(!c.closed?ended('交付日期没写'):c.closed+(/^\d{4}$/.test(c.closed)?' 年':' ')+ended('交付'))+'）'
   :c.type==='asset'?'登记资料「'+cut(c.title)+'」到「'+pn(c.project)+'」':''
 }
 // Kinds that change what the AI is told from now on, or who someone is, are confirmed one by one (AIS-1).
@@ -711,7 +750,7 @@ export function inboxBulkSkip(s,x,d,min=0.8){
  if(oneByOne.has(x.kind))return '这类要逐条确认'
  // From a spreadsheet or old documents, read by rules: only 「登记已交付的旧项目」 may go with the rest. A row
  // that becomes a project in progress, a note or an asset is looked at one by one (D3).
- if(x.source?.doc&&!(x.kind==='project'&&x.payload?.done===true&&!x.payload?.id))return '表格里读出的，除了已交付的旧项目，都要逐条确认'
+ if(x.source?.doc&&!(x.kind==='project'&&x.payload?.done===true&&!x.payload?.id))return endedWord(s,'表格里读出的，除了已交付的旧项目，都要逐条确认')
  const p=x.preview||inboxPreview(s,x,d)
  if(!p.ok)return p.text
  if(p.cut)return '内容较长，展开看完再确认'
@@ -846,7 +885,7 @@ export function inboxSame(s,x,c,d){
  return ''
 }
 export function inboxCount(s){return (s.inbox||[]).filter(x=>x.status==='open').length}
-const sourceNames={chat:'聊天记录',ai:'内置 AI',agent:'我的 AI',rule:'规则提醒'}
+const sourceNames={chat:'聊天记录',ai:'助手',agent:'我的 AI',rule:'规则提醒'}
 // One proposal in a log line: what it does and where it came from, e.g. 「给蓝雀派活：灯具清单，周五交（来自设计组群）」.
 export function inboxLabel(s,x,d,patch){
  let what=''
@@ -983,7 +1022,7 @@ function pendingCommand(s,c,d,id,via,boss){
    ensure(!s.memory.some(m=>m.text===v.text),'已经记过这条')
    ensure(!v.contact||!s.memory.some(m=>m.contact?.name===v.contact.name),'已经记过外部联系人「'+v.contact?.name+'」')
    const src=c.source&&typeof c.source==='object'?{kind:clean(c.source.kind||'',20,true),name:clean(c.source.name||'',60,true)}:{kind:'boss',name:''}
-   s.memory.unshift({id,...v,source:src,at:d});msg='已记住，内置 AI 和我的 AI 都会参考这条';break
+   s.memory.unshift({id,...v,source:src,at:d});msg='已记住，助手和你接入的 AI 都会参考这条';break
   }
   case 'memory-edit':{
    boss();const m=byId(s.memory,c.id);Object.assign(m,memoryInput(c,m),{edited:d})
@@ -1010,7 +1049,7 @@ function aiNoteCommand(s,c,d,id,via){
  const key=clean(String(c.key??''),90)
  if(kind==='brief')ensure(isDate(key),'简报的 key 写日期，例如 '+d)
  else ensure(/^(?:task|work):[a-zA-Z0-9_-]+$/.test(key),'验收意见的 key 写成 task:<id> 或 work:<id>')
- const text=clean(c.text,4000)
+ const text=clean(c.text,20000)
  const first=c.first===undefined||c.first===null||c.first===''?'':clean(String(c.first),90)
  const suggest=c.suggest===undefined||c.suggest===null||c.suggest===''?'':choose(c.suggest,['pass','return'])
  const reason=clean(typeof c.reason==='string'?c.reason:'',600,true)
@@ -1023,10 +1062,16 @@ function aiNoteCommand(s,c,d,id,via){
 export function aiNote(s,kind,key){return (Array.isArray(s?.aiNotes)?s.aiNotes:[]).find(n=>n&&n.kind===kind&&n.key===key)||null}
 // Undo: every owner command keeps what it changed. A step can be undone while the records it touched are untouched since.
 const UNDO_KEEP=20
+// Writing, changing or switching off one lesson can be taken back; the other sk- steps have their own history.
+const lessonSteps=new Set(['sk-note','sk-note-edit','sk-note-status'])
 const noUndo=new Set(['o-later','o-mark-sent','o-nudge','d-mark-sent','d-nudge','d-park','job','answer','outline','adopt','inbox-add','inbox-clear-decided','inbox-withdraw','ai-note'])
-const undoPools={skills:s=>s.practice?.skills,tasks:s=>s.tasks,voided:s=>s.voided,assets:s=>s.assets,notes:s=>s.notes,projects:s=>s.projects,people:s=>s.people,work:s=>s.dispatch?.work,dnotes:s=>s.dispatch?.notes,jots:s=>s.office?.jots,cases:s=>s.practice?.cases,lessons:s=>s.practice?.lessons,inbox:s=>s.inbox,memory:s=>s.memory}
-const recordSig=(k,r)=>fnv(JSON.stringify(k==='projects'?{...r,updated:''}:r))
-function keepUndo(before,s,c,d,id,label,task){
+const undoPools={skills:s=>s.practice?.skills,tasks:s=>s.tasks,voided:s=>s.voided,assets:s=>s.assets,notes:s=>s.notes,projects:s=>s.projects,people:s=>s.people,work:s=>s.dispatch?.work,dnotes:s=>s.dispatch?.notes,jots:s=>s.office?.jots,cases:s=>s.practice?.cases,lessons:s=>s.practice?.lessons,inbox:s=>s.inbox,memory:s=>s.memory,events:s=>s.company?.events,ledgers:s=>s.company?.ledgers,entries:s=>s.company?.entries,agents:s=>s.company?.agents,packs:s=>s.company?.packs}
+const phaseList=s=>({list:s.company?.phases||null,pack:s.company?.phasesPack||''})
+const recordText=(k,r)=>JSON.stringify(k==='projects'?{...r,updated:''}:r)
+const recordSig=(k,r)=>fnv(recordText(k,r))
+// What a step changed, as an entry that can be taken back later; null when it changed nothing. The boss's own steps are
+// kept in the state; those of a program are kept by whoever let it write (brain/door.mjs) and handed in with `steps`.
+export function stepOf(before,s,{type,on,id,label,task='',work=''}){
  const diffs=[]
  for(const [k,get] of Object.entries(undoPools)){
   const a=get(before)||[],b=get(s)||[]
@@ -1035,7 +1080,7 @@ function keepUndo(before,s,c,d,id,label,task){
   for(const [rid,[r,i]] of am){
    const now=bm.get(rid)
    if(!now)removed.push({rec:structuredClone(r),index:i})
-   else{const after=recordSig(k,now);if(recordSig(k,r)!==after)changed.push({rec:structuredClone(r),sig:after})}
+   else{const after=recordText(k,now);if(recordText(k,r)!==after)changed.push({rec:structuredClone(r),sig:fnv(after)})}
   }
   for(const [rid,r] of bm)if(!am.has(rid))added.push({id:rid,sig:recordSig(k,r)})
   if(changed.length||removed.length||added.length)diffs.push({pool:k,changed,removed,added})
@@ -1043,18 +1088,29 @@ function keepUndo(before,s,c,d,id,label,task){
  // The boss's own chat names are a plain list, kept whole.
  const sa=before.selfAliases||[],sb=s.selfAliases||[]
  if(JSON.stringify(sa)!==JSON.stringify(sb))diffs.push({pool:'selfAliases',was:[...sa],now:[...sb],changed:[],removed:[],added:[]})
- if(!diffs.length)return
- const work=c.type.startsWith('d-')?(c.id||s.dispatch?.work[0]?.id||''):''
- s.undo=[{id,on:d,type:c.type,label,task:task||'',work,diffs},...s.undo].slice(0,UNDO_KEEP)
+ // The company profile is one object: only the lines this step changed are kept, so later edits of other lines do not block it.
+ const pa=before.company?.profile||{},pb=s.company?.profile||{},lines=Object.keys(pb).filter(k=>(pa[k]||'')!==(pb[k]||'')),only=p=>Object.fromEntries(lines.map(k=>[k,p[k]||'']))
+ if(lines.length)diffs.push({pool:'profile',was:only(pa),now:only(pb),changed:[],removed:[],added:[]})
+ // The list of phases as a whole, with whose it is; no list at all is a value too.
+ if(JSON.stringify(phaseList(before))!==JSON.stringify(phaseList(s)))diffs.push({pool:'phases',was:phaseList(before),now:phaseList(s),changed:[],removed:[],added:[]})
+ return diffs.length?{id,on,type,label,task,work,diffs}:null
+}
+function keepUndo(before,s,c,d,id,label,task){
+ const e=stepOf(before,s,{type:c.type,on:d,id,label,task:task||'',work:c.type.startsWith('d-')?(c.id||s.dispatch?.work[0]?.id||''):''})
+ if(e)s.undo=[e,...s.undo].slice(0,UNDO_KEEP)
 }
 function undoBlocker(s,e){
  // Colleagues this step puts back in post (undoing 离岗): their old tasks may go back to them.
  const back=new Set(e.diffs.filter(y=>y.pool==='people').flatMap(y=>y.changed.map(v=>v.rec)).filter(r=>!r.left).map(r=>r.id))
  for(const x of e.diffs){
   if(x.pool==='selfAliases'){if(JSON.stringify(s.selfAliases||[])!==JSON.stringify(x.now))return '这件事后来有了新进展，请打开查看';continue}
-  const arr=undoPools[x.pool](s)||[]
-  for(const r of [...x.changed.map(v=>[v.rec.id,v.sig]),...x.added.map(v=>[v.id,v.sig])]){
-   const cur=arr.find(v=>v.id===r[0])
+  if(x.pool==='profile'){if(Object.keys(x.now).some(k=>(s.company?.profile?.[k]||'')!==x.now[k]))return '这几项公司档案后来又改过，请打开查看';continue}
+  if(x.pool==='phases'){if(JSON.stringify(phaseList(s))!==JSON.stringify(x.now))return '阶段后来又改过，请打开公司档案查看';continue}
+  const arr=undoPools[x.pool](s)||[],touched=[...x.changed.map(v=>[v.rec.id,v.sig]),...x.added.map(v=>[v.id,v.sig])]
+  // An imported table touches hundreds of records in a list of thousands: look those up by id instead of searching.
+  const index=touched.length>20?new Map(arr.map(v=>[v.id,v])):null
+  for(const r of touched){
+   const cur=index?index.get(r[0]):arr.find(v=>v.id===r[0])
    if(!cur||recordSig(x.pool,cur)!==r[1])return '这件事后来有了新进展，请打开查看'
   }
   for(const r of x.removed)if(arr.some(v=>v.id===r.rec.id))return '这件事后来有了新进展，请打开查看'
@@ -1062,6 +1118,17 @@ function undoBlocker(s,e){
    if(r.owner&&r.owner!=='self'&&!back.has(r.owner)&&s.people.find(p=>p.id===r.owner)?.left)return '原负责人已离岗，请重新安排'
   if(x.pool==='assets')for(const a of x.added)
    if(s.projects.some(p=>p.refs?.includes(a.id))||s.assets.some(v=>v.prev===a.id)||s.jobs.some(j=>j.packet?.sources?.some(v=>v.id===a.id)))return '这份资料已被引用，先取消引用再撤回'
+  // A ledger that has been written in since, a name that is taken again, a column that is no longer there.
+  if(x.pool==='ledgers')for(const a of x.added){const own=new Set((e.diffs.find(y=>y.pool==='entries')?.added||[]).map(v=>v.id));if((s.company?.entries||[]).some(r=>r.ledger===a.id&&!own.has(r.id)))return '这个台账里后来又记了内容，先撤回后面那几步'}
+  // A column or an option this step brought in, which later entries use: taking it back would hide what they hold.
+  if(x.pool==='ledgers'){const own=e.diffs.find(y=>y.pool==='entries'),same=new Set(own?[...own.changed.map(v=>v.rec.id),...own.added.map(v=>v.id)]:[]);for(const r of x.changed){const why=Company.strands(s,r.rec,same);if(why)return why}}
+  // An imported event that came in again since would appear twice.
+  if(x.pool==='events')for(const r of x.removed){const why=Company.cannotReturn(s,x.pool,r.rec);if(why)return why}
+  if(['ledgers','agents','entries'].includes(x.pool)){
+   // Records restored together with their ledger are checked against the ledger as it was, which is how it comes back.
+   const home=e.diffs.find(y=>y.pool==='ledgers'),back=new Set(home?[...home.changed,...home.removed].map(v=>v.rec.id):[])
+   for(const r of [...x.changed,...x.removed].map(v=>v.rec)){const why=x.pool==='entries'&&back.has(r.ledger)?'':Company.cannotReturn(s,x.pool,r);if(why)return why}
+  }
   // A project or colleague added by this step that later records point at cannot simply disappear (DAT-1).
   if(x.pool==='projects'||x.pool==='people'){
    const own=new Set(e.diffs.flatMap(y=>y.added.map(v=>y.pool+':'+v.id)))
@@ -1076,8 +1143,9 @@ function usedBy(s,pool,id,own){
  const list=(k,arr,test)=>(arr||[]).some(r=>!mine(k,r)&&test(r))
  if(pool==='projects')return list('tasks',s.tasks,r=>r.project===id)||list('voided',s.voided,r=>r.project===id)||list('assets',s.assets,r=>r.project===id)||list('notes',s.notes,r=>r.project===id)||(s.jobs||[]).some(r=>r.project===id)
   ||list('work',s.dispatch?.work,r=>r.project===id)||list('dnotes',s.dispatch?.notes,r=>r.project===id)||list('jots',s.office?.jots,r=>r.project===id)||list('cases',s.practice?.cases,r=>r.project===id)||list('lessons',s.practice?.lessons,r=>r.project===id)||(s.practice?.skills||[]).some(f=>f.project===id)||(s.practice?.exams||[]).some(r=>r.project===id)
+  ||list('events',s.company?.events,r=>r.project===id)||list('entries',s.company?.entries,r=>Object.values(r.values||{}).includes(id))
  return list('tasks',s.tasks,r=>r.owner===id)||list('voided',s.voided,r=>r.owner===id)||list('projects',s.projects,r=>r.owner===id)||list('work',s.dispatch?.work,r=>r.owner===id||r.submission?.owner===id||(r.history||[]).some(h=>h.submission?.owner===id))
-  ||list('cases',s.practice?.cases,r=>r.who===id)||list('people',s.people,r=>r.transferTo===id||r.lead===id)
+  ||list('cases',s.practice?.cases,r=>r.who===id)||list('people',s.people,r=>r.transferTo===id||r.lead===id)||list('entries',s.company?.entries,r=>Object.values(r.values||{}).includes(id))
 }
 // Links that must hold after any undo; the same rules the backup check applies (verify.mjs auditState), without files.
 export function brokenLink(s){
@@ -1089,24 +1157,32 @@ export function brokenLink(s){
  if((s.jobs||[]).some(j=>!P.has(j.project)||!(j.packet?.sources||[]).every(v=>A.has(v.id))))return '设计任务引用缺失'
  if((s.practice?.cases||[]).some(c=>!P.has(c.project)||!who(c.who)))return '经验来源缺失'
  if((s.practice?.skills||[]).some(f=>f.project&&!P.has(f.project)))return '技能适用项目缺失'
- if((s.dispatch?.work||[]).some(x=>!U.has(x.owner)||x.project&&!P.has(x.project)||x.task&&!s.tasks.some(t=>t.id===x.task)))return '派活关联缺失'
- return ''
+ // 等对方 may wait for somebody outside the company: no staff record, the name is in wait.who (same rule as verify.mjs).
+ const outside=x=>!x.owner&&typeof x.wait?.who==='string'&&!!x.wait.who.trim()
+ if((s.dispatch?.work||[]).some(x=>!U.has(x.owner)&&!outside(x)||x.project&&!P.has(x.project)||x.task&&!s.tasks.some(t=>t.id===x.task)))return '派活关联缺失'
+ return Company.broken(s)
 }
 export function undoList(s,filter={}){
  return (s.undo||[]).filter(e=>(!filter.task||e.task===filter.task||e.diffs.some(x=>['tasks','voided'].includes(x.pool)&&[...x.changed.map(v=>v.rec.id),...x.removed.map(v=>v.rec.id),...x.added.map(v=>v.id)].includes(filter.task)))&&(!filter.work||e.work===filter.work))
   .map(e=>{const why=undoBlocker(s,e);return {id:e.id,on:e.on,type:e.type,label:e.label,task:e.task,work:e.work,can:!why,why}})
 }
-function undoStep(s,c,d){
+function undoStep(s,c,d,steps=[]){
  const key=c.key
  ensure(typeof key==='string'&&key,'请选择要撤回的操作')
  const i=s.undo.findIndex(e=>e.id===key)
- ensure(i>=0,'这一步已经撤回过，或者时间太久，没法撤回了')
- const e=s.undo[i]
+ const e=s.undo[i]||steps.find(e=>e.id===key)
+ ensure(e,'这一步已经撤回过，或者时间太久，没法撤回了')
  if(c.type==='o-undo')ensure(undoList({undo:[e]},{task:c.id}).length,'这一步不属于这件事')
  const why=undoBlocker(s,e);ensure(!why,why)
  const before=brokenLink(s),files=[]
  for(const x of e.diffs){
   if(x.pool==='selfAliases'){s.selfAliases=[...x.was];continue}
+  if(x.pool==='profile'){Object.assign(s.company.profile,x.was);continue}
+  if(x.pool==='phases'){
+   delete s.company.phases;delete s.company.phasesPack
+   if(x.was.list){s.company.phases=[...x.was.list];if(x.was.pack)s.company.phasesPack=x.was.pack}
+   continue
+  }
   const arr=undoPools[x.pool](s)
   for(const v of x.added){
    const at=arr.findIndex(r=>r.id===v.id)
@@ -1119,26 +1195,43 @@ function undoStep(s,c,d){
  // Backstop: an undo never leaves records pointing at nothing (that would make every later backup fail).
  const after=before?'':brokenLink(s)
  ensure(!after,'撤回后会有记录对不上（'+after+'），先撤回后面那几步')
- s.undo.splice(i,1)
+ if(i>=0)s.undo.splice(i,1)
  const t=e.task&&s.tasks.find(x=>x.id===e.task)
  return {msg:'已撤回「'+e.label+'」',pid:t?.project||'',doc:t?.id||'',who:t?.owner||'',settled:'',files}
 }
-export function change(state,c,d,id,via='老板登记'){
+// agreed: the boss allowed this program to write tasks; only the server sets it, never a command.
+export function change(state,c,d,id,via='老板登记',steps=[],agreed=false){
  ensure(isDate(d)&&typeof id==='string'&&/^[a-zA-Z0-9_-]+$/.test(id),'操作标识无效')
  ensure(c&&typeof c==='object'&&typeof c.type==='string','未知操作')
  const s=fill(structuredClone(state))
  Practice.init(s,d);Dispatch.init(s,d)
  let undone=null
- if(c.type==='undo'||c.type==='o-undo'){ensure(!via||via==='老板登记','这一步需要老板本人确认');undone=undoStep(s,c,d)}
- const {msg,pid,doc,who,settled,files,about}=undone||runCommand(s,c,d,id,via)
+ if(c.type==='undo'||c.type==='o-undo'){ensure(!via||via==='老板登记','这一步需要老板本人确认');undone=undoStep(s,c,d,steps)}
+ const {msg,pid,doc,who,settled,files,about}=undone||runCommand(s,c,d,id,via,agreed)
  if(!c.type.startsWith('d-'))Dispatch.sync(s,c,d,id)
  if(pid)byId(s.projects,pid).updated=d
- if(!undone&&(!via||via==='老板登记')&&!noUndo.has(c.type)&&!c.type.startsWith('sk-'))keepUndo(state,s,c,d,id,msg,doc)
+ if(!undone&&(!via||via==='老板登记')&&!noUndo.has(c.type)&&(!c.type.startsWith('sk-')||lessonSteps.has(c.type)))keepUndo(state,s,c,d,id,msg,doc)
  s.rev++
  s.changes.unshift({id,on:d,msg,project:pid,task:doc,owner:who,...(settled?{settled}:{}),...(about?{about}:{}),...(files?.length?{files}:{}),...(via&&via!=='老板登记'?{via:String(via).slice(0,60)}:{})})
  return s
 }
-function runCommand(s,c,d,id,via){
+// Know-how that comes with an industry pack. A lesson the company already has (same slug, also when the boss switched it
+// off) or already wrote in the same words is left alone.
+const packLessons=(s,d,id,via)=>(items,pack)=>{
+ let n=0
+ for(const [i,x] of items.entries()){
+  ensure(x&&typeof x==='object'&&!Array.isArray(x),'行业包里的经验写法不对')
+  const line=v=>typeof v==='string'?v:'',slug=(line(x.slug)||line(x.id)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-+$/,'')
+  if(slug&&s.practice.lessons.some(v=>v.slug===slug))continue
+  const c={type:'sk-note',text:x.text,source:{kind:'pack',ref:pack.id,name:pack.name}}
+  for(const k of ['title','kind','when','do','dont','checklist','example','tags','ptype'])if(x[k]!==undefined)c[k]=x[k]
+  if(slug)c.slug=slug
+  try{Practice.apply(s,c,d,id+'_s'+i,via);n++}
+  catch(e){ensure(e.message==='已经记过这条经验','行业包里的经验「'+(line(x.title)||line(x.text)).slice(0,30)+'」有问题：'+(/^[\u4e00-\u9fff「]/.test(e.message)?e.message:'写法不对'))}
+ }
+ return n
+}
+function runCommand(s,c,d,id,via,agreed=false){
  const p=pid=>byId(s.projects,pid),u=uid=>byId(s.people,uid)
  const live=pid=>{const item=p(pid);ensure(!item.closed,'项目已经交付，请先重新打开');return item}
  const owner=uid=>{if(uid==='self')return uid;const a=u(uid);ensure(!a.left,'请选择在岗成员');return a.id}
@@ -1146,24 +1239,29 @@ function runCommand(s,c,d,id,via){
  const time=v=>{ensure(!v||isDate(v),'日期无效');return v||''}
  const art=v=>{ensure(Number.isInteger(v)&&v>=0&&v<=5,'封面索引错误');return v}
  const boss=()=>ensure(!via||via==='老板登记','这一步需要老板本人确认')
- if(c.type.startsWith('d-'))({msg,pid,doc,who,settled}=Dispatch.apply(s,c,d,id,via))
- else if(c.type.startsWith('o-'))({msg,pid,doc,who,settled}=Owner.apply(s,c,d,id))
+ if(c.type.startsWith('d-'))({msg,pid,doc,who,settled}=Dispatch.apply(s,c,d,id,via,agreed))
+ else if(c.type.startsWith('o-'))({msg,pid,doc,who,settled}=Owner.apply(s,c,d,id,{phase:phasesOf(s)[0]}))
  else if(c.type.startsWith('inbox-')||c.type.startsWith('memory-'))({msg,pid,doc,who,about}=pendingCommand(s,c,d,id,via,boss))
  else if(c.type==='ai-note')msg=aiNoteCommand(s,c,d,id,via)
  else if(c.type.startsWith('sk-'))msg=Practice.apply(s,c,d,id,via)
+ else if(c.type.startsWith('c-'))({msg,pid,doc,who,settled,about}=Company.apply(s,c,d,id,via,{lessons:packLessons(s,d,id,via)}))
  else switch(c.type){
  case 'past':{
   // closed: the day, or only the year (2024), or '' when the old list does not say (kept as 交付日期不详, not as today).
   const name=clean(c.name,65),year=/^\d{4}$/.test(c.closed??'')?c.closed:'',closed=year||time(c.closed)
   ensure(!c.closed||closed&&closed<=(year?d.slice(0,4):d),'请提供实际交付日期')
   ensure(!s.projects.some(a=>a.name===name),'已有同名项目，请选择现有记录','name')
-  s.projects.unshift({id,name,closed:closed||d,...(closed?{}:{closedUnknown:true}),created:d,updated:d,refs:[],type:clean(c.category,35),phase:'已交付',size:null,style:clean(c.style||'',80,true)||'风格待整理',palette:'',brief:'',summary:clean(c.summary||'',1600,true),owner:'self',next:'',art:art(c.art)})
-  pid=id;msg='已登记旧案，可以整理经验';break
+  s.projects.unshift({id,name,closed:closed||d,...(closed?{}:{closedUnknown:true}),created:d,updated:d,refs:[],type:clean(c.category,35),phase:'已交付',size:null,style:clean(c.style||'',80,true),palette:'',brief:'',summary:clean(c.summary||'',1600,true),owner:'self',next:'',art:art(c.art)})
+  pid=id;msg='已登记「'+name+'」，可以整理经验';break
  }
  case 'project':{
-  const a=c.id?live(c.id):{id,refs:[],closed:'',created:d}
-  ensure(c.size===null||Number.isFinite(c.size)&&c.size>0&&c.size<100000,'请确认项目面积')
-  Object.assign(a,{name:clean(c.name,65),type:clean(c.category,35),phase:choose(c.phase,phases),size:c.size,style:clean(c.style,80,true),palette:clean(c.palette,240,true),brief:clean(c.brief,1200,true),owner:owner(c.owner),next:clean(c.next,180,true),art:art(c.art)})
+  const a=c.id?live(c.id):{id,refs:[],closed:'',created:d},all=phasesOf(s)
+  // A page that does not ask for area, style and materials (only design firms have them) leaves them out: they stay as they are.
+  const keep=(k,none)=>c[k]===undefined?a[k]??none:c[k],size=keep('size',null)
+  ensure(size===null||Number.isFinite(size)&&size>0&&size<100000,'面积要写大于 0 的数字','size')
+  // The phase it is in stays valid after the company's list has changed.
+  const phase=c.phase||a.phase||all[0];ensure(all.includes(phase)||phase===a.phase,'阶段只能选：'+all.join('、'),'phase')
+  Object.assign(a,{name:clean(c.name,65),type:clean(c.category,35),phase,size,style:clean(keep('style',''),80,true),palette:clean(keep('palette',''),240,true),brief:clean(c.brief,20000,true),owner:owner(c.owner),next:clean(c.next,180,true),art:art(c.art)})
   if(c.client!==undefined){const v=clean(String(c.client??''),60,true);if(v)a.client=v;else delete a.client}
   if(c.cover){ensure(/^blob_[a-zA-Z0-9_-]+$/.test(c.cover),'封面标识有误');a.cover=c.cover;a.coverType=choose(c.coverType,['image/png','image/jpeg','image/webp'])}
   if(!c.id)s.projects.unshift(a)
@@ -1172,10 +1270,10 @@ function runCommand(s,c,d,id,via){
  case 'deliver':{
   const a=live(c.project)
   ensure(!s.tasks.some(t=>t.project===a.id&&!t.finished),'尚有未完成事项，请先处理')
-  a.summary=clean(c.summary,1600);a.closed=d;pid=a.id;msg='已交付并归档';break
+  a.summary=clean(c.summary,1600);a.closed=d;pid=a.id;msg=endedWord(s,'已交付并归档');break
  }
  case 'reopen':{
-  const a=p(c.project);ensure(a.closed,'此项目仍在进行');if(a.owner!=='self'&&u(a.owner).left)a.owner='self';a.closed='';delete a.closedUnknown;if(!phases.includes(a.phase))a.phase='需求沟通';pid=a.id;msg='已重新开展「'+a.name+'」';break
+  const a=p(c.project);ensure(a.closed,'此项目仍在进行');if(a.owner!=='self'&&u(a.owner).left)a.owner='self';a.closed='';delete a.closedUnknown;if(!a.phase||a.phase==='已交付')a.phase=phasesOf(s)[0];pid=a.id;msg='已重新开展「'+a.name+'」';break
  }
  case 'transfer':{
   const a=u(c.id);ensure(c.confirm===true,'请确认交接清单')
@@ -1231,7 +1329,7 @@ function runCommand(s,c,d,id,via){
   ensure(a.rights!==to,'复用范围没有变')
   if(to==='禁止复用')ensure(!s.projects.some(x=>x.id!==a.project&&x.refs.includes(a.id)),'还有其他项目在引用这份资料，先取消引用')
   a.scopeLog=[{on:d,from:a.rights,to},...(a.scopeLog||[])].slice(0,20)
-  a.rights=to;pid=a.project;msg='已改为「'+scopeLabels[to]+'」';break
+  a.rights=to;pid=a.project;msg='复用范围已改为'+scopeLabels[to].replace(/（(.*)）/,'，$1');break
  }
  case 'import':{
   ensure(Array.isArray(c.rows)&&c.rows.length&&c.rows.length<=1500,'请选择要导入的成员')
@@ -1249,14 +1347,14 @@ function runCommand(s,c,d,id,via){
  }
  case 'task':{
   const a=live(c.project)
-  const task={id,project:a.id,title:clean(c.title,140),owner:owner(c.owner),state:'待接单',description:clean(c.description,1500),assigned:d,finished:'',evidence:'',due:time(c.due),appt:time(c.appt)}
+  const task={id,project:a.id,title:clean(c.title,140),owner:owner(c.owner),state:'待接单',description:clean(c.description,20000),assigned:d,finished:'',evidence:'',due:time(c.due),appt:time(c.appt)}
   task.logs=[{on:d,body:task.description,state:task.state,owner:task.owner,due:task.due,appt:task.appt}]
   s.tasks.unshift(task);pid=a.id;doc=id;who=task.owner;msg='派工已登记，未外发';break
  }
  case 'book':{
   const t=byId(s.tasks,c.id);live(t.project)
   ensure(/联系|预约|约时间|确认.*时间|确认.*日期/.test(t.title)&&!t.parent&&!t.appt&&!t.finished&&t.state!=='待验收'&&c.confirm===true,'请核实当前联系状态')
-  const title=clean(c.next,140),note=clean(c.note,1200),appt=time(c.nextAppt),due=time(c.nextDue)
+  const title=clean(c.next,140),note=clean(c.note,20000),appt=time(c.nextAppt),due=time(c.nextDue)
   ensure(appt&&appt>=d&&(!due||due<=appt),'请核对约定和提醒日期')
   t.state='已完成';t.evidence=note;t.finished=d
   t.logs.unshift({on:d,body:note,state:t.state,owner:t.owner,due:t.due,appt:'',evidence:note})
@@ -1270,10 +1368,10 @@ function runCommand(s,c,d,id,via){
   const dest=choose(c.state,statuses),note=clean(c.note||'',1600,true)||(t.finished?'重新打开':'更新安排')
   ensure(!t.finished||dest==='进行中','已完成事项只可重新打开')
   if(dest==='已完成'){
-   ensure(t.state==='待验收'&&t.evidence&&c.confirm===true,'请先附交付依据，再由主理人确认')
+   ensure(t.state==='待验收'&&t.evidence&&c.confirm===true,'请先附交付依据，再由老板确认')
    t.finished=d;t.appt='';msg='已验收'
   }else{
-   if(dest==='待验收')t.evidence=clean(c.evidence,1200)
+   if(dest==='待验收')t.evidence=clean(c.evidence,20000)
    else if(t.state==='待验收'||t.finished)t.evidence=''
    const newOwner=owner(c.owner||t.owner)
    if(t.owner!==newOwner){t.assigned=d;t.owner=newOwner}
@@ -1309,7 +1407,7 @@ function runCommand(s,c,d,id,via){
   if(c.preview){ensure(/^blob_[a-zA-Z0-9_-]+$/.test(c.preview),'预览标识有误');choose(c.previewType,['image/png','image/jpeg','image/webp'])}
   const colors=clean(c.colors||'',160,true).split(/[ ,，、]+/).filter(Boolean)
   ensure(colors.length<=8&&colors.every(color=>/^#[0-9a-f]{6}$/i.test(color)),'最多 8 个六位色号，如 #D3BEA9，空格分开')
-  s.assets.unshift({id,project:a.id,kind,colors,preview:c.preview||'',previewType:c.previewType||'',room:clean(c.room,60),art:a.art,title,ver,body:clean(c.body,1800),avoid:clean(c.avoid,1000),rights:choose(c.rights,modes),path,file,filename:clean(c.filename||'',250,true),created:d,prev:c.prev||''})
+  s.assets.unshift({id,project:a.id,kind,colors,preview:c.preview||'',previewType:c.previewType||'',room:clean(c.room||'',60,true),art:a.art,title,ver,body:clean(c.body,1800),avoid:clean(c.avoid,1000),rights:choose(c.rights,modes),path,file,filename:clean(c.filename||'',250,true),created:d,prev:c.prev||''})
   pid=a.id;msg=previous?'已登记新版「'+title+'」v'+ver+'，旧引用不变':'已登记资料「'+title+'」';break
  }
  case 'link':{

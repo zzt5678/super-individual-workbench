@@ -65,6 +65,15 @@ test('验收只允许两条固定试题，用户正常聊天工具按需加载�
  assert.equal(pass.state().calls,2)
  assert.throws(()=>envelope(key,input({text:'新题',trial:1})),/invalid/)
 })
+test('旧工作台遇到新服务照旧能用：回答不超过它收得下的长度，也不超过模型写得了的；厂商要的参数名照样用',async t=>{
+ const env=v=>{for(const [k,x] of Object.entries(v)){process.env[k]=x;t.after(()=>{delete process.env[k]})}},sent=[]
+ const ask=q=>stream('mock',q,()=>{},new AbortController().signal,async(url,o)=>{sent.push(JSON.parse(o.body));return new Response(answer({content:'好'},'stop')+end)}),{style,...rest}=input(),agent=context=>({...rest,style,mode:'agent',agent:{active:['plan'],context,observations:[]}})
+ await ask(input());await ask(agent('短'));await ask(agent('长'.repeat(40000)));assert.deepEqual(sent.map(b=>b.max_tokens),[4096,4096,384000])
+ env({STUDIO_CHAT_MAX_OUTPUT:'2000',STUDIO_CHAT_TOKEN_PARAM:'max_completion_tokens'});await ask(agent('短'));assert.equal(sent[3].max_completion_tokens,2000);assert.equal('max_tokens' in sent[3],false)
+})
+test('没有预先配对的服务也办得完一件很多步的事',async()=>{
+ const pass=passage({peer,until:Date.now()+60000,provider:async()=>({finished:true})});for(let i=0;i<40;i++)await pass.run(peer,envelope(key,input()),()=>{},new AbortController().signal);assert.equal(pass.state().calls,40)
+})
 test('固定模型与服务器地址，返回严格限制，模拟接口不联网',async()=>{
  const out=[]
  await stream('mock',input(),u=>out.push(u),new AbortController().signal,async(url,opts)=>{

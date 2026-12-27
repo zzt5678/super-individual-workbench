@@ -1,12 +1,11 @@
 // Platform leftovers over HTTP: firm name on the server, deltas, home-screen manifest and icons,
-// page script policy, upload rules, self-check, multi-attachment replies, pictures for the platform AI
+// page script policy, upload rules, self-check, multi-attachment replies, pictures for the assistant
 // and for outside assistants (可看图), and who may call what (key / session / device / token).
 // Loopback only, synthetic data, a local fake model. Nothing leaves this computer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,createHash} from 'node:crypto'
 import {mkdtempSync,rmSync,readdirSync,readFileSync} from 'node:fs'
-import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {app} from '../src/server.mjs'
@@ -14,6 +13,7 @@ import {Delta} from '../src/delta.mjs'
 import {Dispatch as D} from '../src/dispatch.mjs'
 import {today,shift} from '../src/domain.mjs'
 import {iconPNG} from '../src/pwa.mjs'
+import {fakeModel} from './fake-model.mjs'
 
 const png=iconPNG(24)
 const jpg=Buffer.from([0xff,0xd8,0xff,0xe0,0,0x10,0x4a,0x46,0x49,0x46,0,1,1,0,0,1,0,1,0,0,0xff,0xd9])
@@ -49,7 +49,7 @@ test('所名存在工作台上：本机和手机看到同一份，只有本机�
  // Home-screen manifest: the firm name only for a signed-in caller; icons need no sign-in.
  const anon=await fetch(b.base+'/manifest.webmanifest')
  assert.equal(anon.status,200);assert.match(anon.headers.get('content-type'),/manifest\+json/)
- assert.equal((await anon.json()).name,'设计所工作台')
+ assert.equal((await anon.json()).name,'老板工作台')
  const mine=await (await fetch(b.base+'/manifest.webmanifest',{headers:{Authorization:'Bearer '+b.key}})).json()
  assert.equal(mine.name,'示例设计 · 工作台')
  for(const [path,size] of [['/icon-180.png',180],['/icon-512.png',512]]){
@@ -139,41 +139,20 @@ test('员工一次交回多个附件：每个都进文件库，验收时每个�
  assert.equal(made.length,3);assert.equal(made.find(a=>a.filename==='现场1.jpg').preview,r.files[0].thumb)
 })
 
-async function fakeModel(t){
- const seen=[]
- const server=createServer(async(req,res)=>{
-  let body='';for await(const c of req)body+=c
-  seen.push(JSON.parse(body||'{}'))
-  res.writeHead(200,{'Content-Type':'application/json'})
-  res.end(JSON.stringify({model:'fake',choices:[{message:{content:'{"answer":"看了图","refs":[]}'},finish_reason:'stop'}]}))
- })
- await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- t.after(()=>new Promise(ok=>{server.closeAllConnections();server.close(ok)}))
- return {seen,base:'http://127.0.0.1:'+server.address().port}
-}
 const imageParts=body=>(body.messages||[]).flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(p=>p.type==='image_url')
 
-test('平台 AI 看交回的图片：能看图的模型才发，超过数量只发前几张并说明；外部助手要打开「可看图」',async t=>{
- const b=await bench(t)
- const fake=await fakeModel(t)
+test('助手看交回的图片：超过数量只发前几张并说明；接入的 AI 要打开「可看图」',async t=>{
+ const fake=await fakeModel(['{"answer":"看了图","refs":[]}']);t.after(()=>fake.close())
+ const b=await bench(t,{brainOptions:{env:{STUDIO_CHAT_ENDPOINT:fake.endpoint,STUDIO_CHAT_MODEL:'fake',STUDIO_CHAT_VISION:'1'},options:{model:{backoff:1,retries:0},workshop:false}}})
  const ids=[]
  for(let i=0;i<5;i++)ids.push((await b.upload('现场'+i+'.png',iconPNG(20+i))).v.id)
  const pdf=(await b.upload('清单.pdf',Buffer.from('%PDF-1.4 fixture'))).v.id
  const x=(await b.change({type:'d-send',title:'现场照片',owner:'u1',kind:'task',project:'p1',body:'拍现场',due:shift(today(),1)})).v.state.dispatch.work[0]
  b.server.studio.store.apply('demo',{type:'d-reply',id:x.id,code:D.code(x),answers:{result:'拍好了'},files:[...ids.map((id,i)=>({id,name:'现场'+i+'.png'})),{id:pdf,name:'清单.pdf'}]},{on:today(),actor:'staff:青松鼠',via:'员工',label:'员工'})
- const seeing=(await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'custom',name:'看图模型',baseUrl:fake.base+'/v1',model:'fake-v',vision:true}})).v.model
- const blind=(await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'custom',name:'文字模型',baseUrl:fake.base+'/v1',model:'fake-t'}})).v.model
- await b.call('/api/v1/ai/routes',{method:'POST',body:{routes:{ask:seeing.id,review:blind.id}}})
  const ask=await b.call('/api/v1/ai/run',{method:'POST',body:{purpose:'ask',input:{text:'照片里灯具装好了吗',ref:'work:'+x.id},fresh:true}})
  assert.equal(ask.status,200,JSON.stringify(ask.v))
- assert.equal(imageParts(fake.seen.at(-1)).length,4,'最多 4 张')
+ assert.equal(imageParts(fake.seen.at(-1).body).length,4,'最多 4 张')
  assert.match(ask.v.notice||'',/一共 5 张图，这次只看了前 4 张/)
- const review=await b.call('/api/v1/ai/run',{method:'POST',body:{purpose:'review',input:{ref:'work:'+x.id},fresh:true}})
- assert.equal(review.status,200,JSON.stringify(review.v))
- assert.equal(imageParts(fake.seen.at(-1)).length,0,'不能看图的模型不发图')
- assert.match(review.v.notice||'',/看不了图/)
- // A command-line model name can never become an option.
- assert.equal((await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'cli-codex',name:'codex',model:'--yolo'}})).status,400)
 
  // Outside assistants: only a connection with 可看图 gets pictures; each look is in the audit list.
  const plain=(await b.call('/api/v1/gateway/tokens',{method:'POST',body:{name:'只能看'}})).v.token
@@ -196,16 +175,16 @@ test('平台 AI 看交回的图片：能看图的模型才发，超过数量只�
  assert(audit.some(r=>r.tool==='get_attachment_image'&&r.files.includes(ids[2])))
 })
 
-test('谁能调什么：接入码碰不到改动、设置、运维和模型配置；手机碰不到连接和模型密钥；接入码只在本机有效',async t=>{
- const b=await bench(t,{localSeat:true})
+test('谁能调什么：接入码碰不到改动、设置、运维和助手的开通；手机碰不到连接；模型密钥哪儿都看不到；接入码只在本机有效',async t=>{
  const SECRET='sk-PLUMB-'+randomBytes(10).toString('hex')
+ const b=await bench(t,{localSeat:true,brainOptions:{env:{STUDIO_CHAT_ENDPOINT:'http://127.0.0.1:9/v1/chat/completions',STUDIO_CHAT_MODEL:'m',STUDIO_CHAT_KEY:SECRET},options:{model:{backoff:1,retries:0},workshop:false}}})
  const tok=(await b.call('/api/v1/gateway/tokens',{method:'POST',body:{name:'提议助手',scope:'propose',vision:true}})).v.token
  const s=await b.state()
  const tokenDenied=[
   ['POST','/api/v1/change',{rev:s.rev,command:{type:'staff',name:'x',role:'y'}}],
   ['GET','/api/v1/state'],['GET','/api/v1/journal'],['POST','/api/v1/files',png],
   ['GET','/api/v1/ops/status'],['GET','/api/v1/ops/backups'],['GET','/api/v1/ops/diagnostics'],['POST','/api/v1/ops/lan',{enabled:true}],
-  ['GET','/api/v1/ai/models'],['POST','/api/v1/ai/models',{preset:'custom',name:'x',baseUrl:'http://127.0.0.1:1/v1',model:'x'}],['POST','/api/v1/ai/run',{purpose:'ask',input:'x'}],
+  ['GET','/api/v1/ai/usage'],['POST','/api/v1/brain/activate',{code:'x'}],['POST','/api/v1/brain/consent',{on:true}],['POST','/api/v1/ai/run',{purpose:'ask',input:'x'}],
   ['POST','/api/v1/brand',{name:'被改'}],['GET','/api/v1/gateway/tokens'],['POST','/api/v1/gateway/tokens',{name:'再来一个'}]
  ]
  for(const [method,path,body] of tokenDenied){
@@ -213,9 +192,6 @@ test('谁能调什么：接入码碰不到改动、设置、运维和模型配�
   assert([401,403].includes(r.status),method+' '+path+' → '+r.status)
  }
  assert.equal((await b.call('/api/v1/brand',{auth:tok})).status===200,false,'接入码也读不到设置')
- // The model key goes only to its 0600 file.
- const added=await b.call('/api/v1/ai/models',{method:'POST',body:{preset:'custom',name:'带密钥',baseUrl:'http://127.0.0.1:9/v1',model:'m',key:SECRET}})
- assert.equal(added.status,201)
  // A phone paired over the same network: business only.
  const lan=(await b.call('/api/v1/ops/lan',{method:'POST',body:{enabled:true}})).v
  const lanBase='http://127.0.0.1:'+lan.port
@@ -225,7 +201,7 @@ test('谁能调什么：接入码碰不到改动、设置、运维和模型配�
  const phone=(path,body,method)=>fetch(lanBase+path,{method:method||(body?'POST':'GET'),headers:{Cookie:jar,'X-Studio-Local':'owner-ui','X-Studio-Space':'demo',Origin:lanBase,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
  assert.equal((await phone('/api/v1/state')).status,200)
  assert.equal((await phone('/api/v1/brand')).status,200)
- const phoneDenied=[['/api/v1/gateway/tokens'],['/api/v1/gateway/tokens',{name:'手机建的'}],['/api/v1/gateway/audit'],['/api/v1/ai/models'],['/api/v1/ai/models',{preset:'custom',name:'x',baseUrl:'http://127.0.0.1:1/v1',model:'x'}],['/api/v1/ai/routes',{routes:{}}],['/api/v1/brand',{name:'手机改的'}],['/api/v1/ops/status']]
+ const phoneDenied=[['/api/v1/gateway/tokens'],['/api/v1/gateway/tokens',{name:'手机建的'}],['/api/v1/gateway/audit'],['/api/v1/ai/usage'],['/api/v1/brand',{name:'手机改的'}],['/api/v1/ops/status']]
  for(const [path,body] of phoneDenied)assert.equal((await phone(path,body)).status,403,path)
  // An access code is refused on the phone listener, even from this computer.
  const viaLan=await fetch(lanBase+'/api/v1/tools',{headers:{Authorization:'Bearer '+tok}})
@@ -233,11 +209,11 @@ test('谁能调什么：接入码碰不到改动、设置、运维和模型配�
  assert.equal((await fetch(b.base+'/api/v1/tools',{headers:{Authorization:'Bearer '+tok}})).status,200)
  // The key never shows up in answers, logs, diagnostics or backups.
  const texts=[]
- for(const p of ['/api/v1/ai/models','/api/v1/ops/status','/api/v1/state'])texts.push(JSON.stringify((await b.call(p)).v))
+ for(const p of ['/api/v1/ai/status','/api/v1/brain/status','/api/v1/ops/status','/api/v1/state'])texts.push(JSON.stringify((await b.call(p)).v))
  await b.call('/api/v1/ops/backups',{method:'POST'})
  const diag=(await b.call('/api/v1/ops/diagnostics')).v
  for(const t2 of texts)assert(!t2.includes(SECRET))
  assert(!diag.includes(Buffer.from(SECRET)))
  const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(dir,e.name)):[join(dir,e.name)])
- for(const f of walk(b.folder).filter(f=>!f.endsWith('ai-keys.json')))assert(!readFileSync(f).includes(Buffer.from(SECRET)),f)
+ for(const f of walk(b.folder))assert(!readFileSync(f).includes(Buffer.from(SECRET)),f)
 })

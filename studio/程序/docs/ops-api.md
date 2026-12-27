@@ -69,7 +69,7 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 - 业务命令用 `store.apply(space, command, {rev, on, actor, via, prepare, cid})`：总是在**最新状态**上执行 `change()`。客户端 `rev` 落后时直接重放；领域校验失败算冲突（错误对象带 `conflict:true`）。两个例外：
   - 整条记录一起写的编辑命令（`EDITS`：`project`、`staff`、`memory-edit`，按 `id`）从旧 `rev` 提交时，如果命令日志里这个 `rev` 之后有同类命令改过同一条记录，就算冲突（DAT-5），旧表单不会悄悄盖掉另一台设备刚改的内容。新增类命令照常重放。
   - `cid`（8–64 位字母、数字和 `_-`）是页面给每次保存的编号，记在 `journal.cid`。同一个 `cid` 再来一次直接返回当前状态和 `duplicate:true`，不再执行（DAT-7）；页面在超时或连接断开后重发同一条命令时沿用同一个编号。
-- `actor` 取值：`owner`、`staff:<姓名>`、`ai:<模型或用途>`（平台 AI）、`agent:<助手名>`（经「连接我的 AI」接入的外部助手）、`import`、`system`。`via` 是身份标签（如 `本机`、`设备:老板的手机`、`密钥`、`receipt`、`restore`）。
+- `actor` 取值：`owner`、`staff:<姓名>`、`ai:<用途>`（助手在对话以外起草的）、`agent:<助手名>`（经「连接我的 AI」接入的外部助手）、`import`、`system`。`via` 是身份标签（如 `本机`、`设备:老板的手机`、`密钥`、`receipt`、`restore`）。
 - 绕过 `commit()` 的旧写法（`practice-api.mjs` 的模型运行）由数据库触发器补记为 `system/direct`，服务端随后用 `store.claim()` 改成 `ai:<模型>`。新代码一律走 `commit()`。
 - 表结构：`journal(seq, space, rev, at 毫秒, actor, via, type, command JSON, cid)`，`(space, rev)` 唯一。附件只记 id，超过 1 MB 的命令只记类型。
 - 快照瘦身（SRV-4，`store.mjs` 的 `COMPACT`）：每次 `commit()` 都只留最近 300 条变更说明、200 条已处理的待确认（更早的移到 `archive(space, kind, id, at, data)` 表，去重键留在 `inboxSeen`，最多 5000 个）、撤回记录合计不超过 256 KB（最新一条总保留）。快照超过 8 MB 时日志里每小时记一次 `snapshot-size`，`ops/status` 与诊断包里能看到各空间大小。
@@ -96,7 +96,7 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 | POST /api/v1/session/end | — | `{ended:true}`，清掉本机会话 Cookie | |
 | POST /api/v1/run · exam · digest · extract · draft | 见 skill-contracts.md | 不变 | draft 不再比较 rev（它不写数据），总是用最新的任务内容；必须带与任务书一致的 `preview` |
 
-平台 AI（`/api/v1/ai/*`）见 [ai.md](ai.md)；外部 AI 接入（`/mcp`、`/api/v1/tools/*`、`/api/v1/openapi.json`、`/api/v1/gateway/*`）见 [gateway.md](gateway.md)。
+助手在对话以外做的事（`/api/v1/ai/*`）见 [ai.md](ai.md)；外部 AI 接入（`/mcp`、`/api/v1/tools/*`、`/api/v1/openapi.json`、`/api/v1/gateway/*`）见 [gateway.md](gateway.md)。
 
 常用命令里的附件写法（`POST /api/v1/change` 的 `command`）：先 `POST /api/v1/files` 上传（带 `X-File-Name`），拿到 `blob_…` 编号，再写进命令。
 - 交回一件任务 `{type:'o-result', id:<任务 id>, body:'交回了什么', file:'blob_…', filename:'平面图.pdf'}`：一次一个文件；写成 `files` 会被拒绝（「o-result 的附件写 file … 不认 files」）。派活单的交回用 `d-record {id, text, files:[{id:'blob_…', name:'文件名'}]}`。
@@ -125,7 +125,7 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 | POST /api/v1/ops/devices/:id/disable · enable · remove | — | `{items}`；停用立即生效 | 400「找不到这台设备」 |
 | GET /api/v1/watch | — | `{dirs:[{id, path, label, on, lastScan, files, pending, skipped:[{rel, why}]（最多 20 条）, skippedCount, settling, truncated?, error?}]}`。`files` 是能读的文件数，`pending` 是有新内容在等整理的，`settling` 是正在写、下次再看的 | |
 | POST /api/v1/watch | `{path, label?, dryRun?}` | `dryRun:true`：只检查、扫一遍、不保存，回应 `{dir, dryRun:true}`，`dir` 字段同上、`id` 为空；否则 201，保存并立即扫一次，回应 `{dir, dirs}` | 400 `{error, field:'path'}`：见 import.md 第 10.1 节的表 |
-| POST /api/v1/watch/scan | — | 现在读一次（全部打开的文件夹），`{dirs}`；内置 AI / 先不用 AI 方式下接着把新内容读进来 | |
+| POST /api/v1/watch/scan | — | 现在读一次（全部打开的文件夹），`{dirs}`；助手开通了、或没有任何 AI 时，接着把新内容读进来 | |
 | POST /api/v1/watch/:id | `{label?, on?}` | `{dir, dirs}` | 404「找不到这个文件夹，请刷新」 |
 | POST /api/v1/watch/:id/remove | — | `{dirs}`；这个文件夹的状态记录一起删掉，已经读进来的批次不动 | 404 |
 | GET /api/v1/ops/diagnostics | — | `studio-diagnostics.zip`：`info.json`（版本、系统、表行数、数据核对的计数、备份列表、设备数量）+ 近 14 天日志；不含业务正文、密钥、Cookie | |
@@ -139,7 +139,7 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 | GET /__enter?code= | 换取会话 Cookie 后 303 到 `/`；用过或过期给「这个打开链接已经用过了」页面 |
 | POST /__close | 需 Bearer 安装密钥，关闭服务 |
 | GET /pair · POST /pair | 手机配对页；POST `{code, name}`，成功 `{paired:true, id}` 并下发设备 Cookie；错误「配对码不对，请核对电脑上显示的 8 位数字」「配对码已过期，请在电脑上重新生成」「输错次数太多，这个配对码已作废，请在电脑上重新生成」 |
-| GET / | 双击版没有会话时显示「请从「打开设计所工作台」进入」；同一网络没有设备 Cookie 时 303 到 `/pair`。页面带 ETag、`Cache-Control: no-cache`、gzip |
+| GET / | 双击版没有会话时显示「请从「打开老板工作台」进入」；同一网络没有设备 Cookie 时 303 到 `/pair`。页面带 ETag、`Cache-Control: no-cache`、gzip |
 | GET /assets/*.png | ETag + `Cache-Control: private, max-age=86400` |
 | GET /manifest.webmanifest | 添加到主屏幕的清单（不需要登录；有会话或设备 Cookie 时名字用所名）。页面用 `crossorigin="use-credentials"` 引用，CSP `manifest-src 'self'` |
 | GET /icon-180.png · /icon-512.png | 主屏幕图标，底色跟主色；不需要登录 |
@@ -188,5 +188,5 @@ store.table({name:'model_audit',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS mode
 ## 13. 安装脚本
 
 - macOS 启动脚本使用本机运行时，缺少时可按提示从官方发行站获取并校验。
-- Windows：`打开设计所工作台.bat`、`关闭本机服务.bat` 调用 `程序/scripts/windows/studio.ps1`（UTF-8 带 BOM，用 `-ExecutionPolicy Bypass` 仅对本次进程生效）。逻辑与 macOS 相同，数据在 `%APPDATA%\StudioWorkbench`。**没有在 Windows 实机上运行过。**
+- Windows：`打开老板工作台.bat`、`关闭本机服务.bat` 调用 `程序/scripts/windows/studio.ps1`（UTF-8 带 BOM，用 `-ExecutionPolicy Bypass` 仅对本次进程生效）。逻辑与 macOS 相同，数据在 `%APPDATA%\StudioWorkbench`。**没有在 Windows 实机上运行过。**
 - 升级 Node 版本时，同时改两个脚本里的版本号和 SHA-256（取自对应版本的 `SHASUMS256.txt`）。

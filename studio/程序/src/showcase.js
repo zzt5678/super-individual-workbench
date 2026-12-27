@@ -1,12 +1,12 @@
 // Compiled only into the isolated, disposable public demonstration.
-// The 体验版 button: what this is, in one line, then one main road (the tour) and a few places to look around (BOSS-7, BOSS-19).
+// The 重看导览 button: what this is, in one line, then one main road (the tour) and a few places to look around (BOSS-7, BOSS-19).
 function showcaseGuide(){
- openBox('这是给设计所老板用的工作台','<p class="demoPitch">谁还欠你东西、什么等你处理，打开就能看到。交代一句话，收回来点一下验收，退回的原因会记成经验。</p>'+
+ openBox('这是给老板用的工作台','<p class="demoPitch">谁还欠你东西、什么等你处理，打开就能看到。交代一句话，收回来点一下验收，退回的原因会记成经验。</p>'+
  b('看 60 秒导览','obTour','hit','circle-arrow-right')+
  b('派一项工作，扮一回员工交回','txQueue:avail','hit','send')+
  b('看项目和交付过的案例','nav:1','hit','folder-kanban')+
- b('看所里的经验和做法','slLibrary','hit','sparkles')+
- hint('这里的人名、项目都是编的，随便点。刷新页面就恢复原样，请不要填真实客户的资料。正式使用时，工作台装在你们所自己的电脑上。')+
+ b('看公司的经验和做法','slLibrary','hit','message-circle')+
+ hint('示例是一家虚构的设计所，人名、项目都是编的，随便点。刷新页面就恢复原样，请不要填真实客户的资料。正式使用时，工作台装在你自己的电脑上，还会有一位内置助手替你查和办。')+
  toolsBar(b('恢复成刚打开的样子','demoReset','plain','refresh-cw')))
 }
 // 60-second tour on real elements of the demo home page. Each step points at something the visitor can click afterwards.
@@ -17,16 +17,16 @@ function showcaseTour(){
  const chat=()=>typeof ChatImport!=='undefined'&&typeof ChatImport.open==='function'
  Onboarding.tour([
   {before:toHome,title:'60 秒看懂这个工作台',text:'这是一家虚构设计所的首页。下面带你看老板每天最常做的几件事，指到的都是页面上真的按钮，看完可以自己点。',nextLabel:'开始'},
-  {before:toHome,find:()=>find('.owedPanel','.focusList'),title:'谁还欠我东西',text:'派出去还没交回的活都在这里，聊天里别人答应了还没给的也在（等对方）：谁、哪件事、过了几天。点「催一下」会帮你写好催的话，你复制了自己发。'},
-  {before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'一句话交代',text:'写一句「灰鲸明天把光影庭院的餐厅图给我」，人、项目、日期会自动认出来，再生成一段发给他的消息。',
+  {before:toHome,find:()=>find('.dyFollowLink[data-act="oList:owed"]','.dyFocus'),title:'谁还欠我东西',text:'「等交回」里是派出去还没交回的活，聊天里别人答应了还没给的也在：谁、哪件事、过了几天。点进去按「催一下」会帮你写好催的话，你复制了自己发。'},
+  {before:toHome,find:()=>find('.dyActions [data-act="oEntry"]'),title:'一句话交代',text:'写一句「灰鲸明天把光影庭院的餐厅图给我」，人、项目、日期会自动认出来，再生成一段发给他的消息。',
    actions:[{label:'试一句',run:()=>captureOne('','','','灰鲸明天把光影庭院的餐厅图给我')}]},
-  {before:toHome,find:()=>find('.focusList .ownerItem.olive','.focusList .ownerItem'),title:'交回与验收',text:'员工交回来的东西排在最上面。看一眼，点「验收通过」就记进项目和他的记录；点错了可以撤回。'},
-  {before:toHome,find:()=>find('.focusList .ownerItem.olive [data-act^="oReturn:"]','.focusList .ownerItem.olive','.focusList .ownerItem'),title:'退回，就是在攒经验',text:'不满意就退回，写一句哪里要改。改好验收后，「上次为什么改」会自动记成一条经验，下次派类似的活会提醒。'},
-  {when:chat,before:toHome,find:()=>find('.fab','.welcomeActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把聊天工具里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',
+  {before:toHome,find:()=>find('.dyFocusList .dyRow:has(.isReview)','.dyFocusList .dyRow'),title:'交回与验收',text:'员工交回来的东西标着「待验收」。点开看一眼，按「验收通过」就记进项目和他的记录；点错了可以撤回。'},
+  {before:toHome,find:()=>find('.dyFocusList .dyRow:has(.isReview)','.dyFocusList .dyRow'),title:'退回，就是在攒经验',text:'不满意就退回，写一句哪里要改。改好验收后，「上次为什么改」会自动记成一条经验，下次派类似的活会提醒。'},
+  {when:chat,before:toHome,find:()=>find('.dyActions [data-act="oEntry"]'),title:'粘贴一段聊天记录',text:'把聊天工具里的一段聊天贴进来，工作台会找出里面交代的事、别人答应你的事，先放进「待确认」，不会直接改任何记录。',
    actions:[{label:'试一段示例聊天',run:()=>ChatImport.open(showcaseChat)}]},
-  {when:()=>!!find('.inboxCard'),before:toHome,find:()=>find('.inboxCard'),title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议都排在这里。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
-  {when:()=>!find('.inboxCard'),before:toHome,title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议，会在首页顶上出现一张「有几条待你确认」的卡片。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
-  {before:toHome,title:'就这些',text:'这些都是编的例子，可以随便点。正式使用时，工作台装在你们所自己的电脑上，资料只放在那里。想重看，点右上角「体验版」。',endLabel:'自己点点看'}
+  {when:()=>!!find('.dyBanner'),before:toHome,find:()=>find('.dyBanner'),title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议都排在这里。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
+  {when:()=>!find('.dyBanner'),before:toHome,title:'待确认',text:'从聊天记录、AI 和你接入的助手那里整理出来的提议，会在首页的「待我处理」里出现一行「有几条提议待确认」。每条写清楚将会发生什么、原话是什么，你点确认才生效。'},
+  {before:toHome,title:'就这些',text:'这些都是编的例子，可以随便点。正式使用时，工作台装在你自己的电脑上，还会有一位内置助手替你查和办，资料只放在那里。想重看，到「设置」里点「重看导览」。',endLabel:'自己点点看'}
  ])
 }
 // First visit only (kept in this browser when it allows); a browser without storage shows it on every visit.

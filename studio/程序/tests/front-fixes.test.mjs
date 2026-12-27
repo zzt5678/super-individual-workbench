@@ -3,7 +3,9 @@
 // lesson advice in dispatch messages, a fill-in page for a task already sent, and the attachment path in OpenAPI.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
+import {openPages} from './page-fixture.mjs'
+import {build} from '../build.mjs'
 import {change,demoData,inboxGroups,inboxPreview,shift} from '../src/domain.mjs'
 import {Owner} from '../src/owner.mjs'
 import {Dispatch} from '../src/dispatch.mjs'
@@ -167,7 +169,7 @@ test('PRO-4 可看图的连接：接口说明里有取图片原件的地址',()=
 test('JRN-1 新装第一次打开进自己的所；只有明确选过示例才进示例',()=>{
  const app=read('app.js')
  assert.match(app,/space=localStorage\.getItem\('owner\.space'\)==='demo'\?'demo':'private'/)
- assert.match(read('onboarding.js'),/先看看示例','swap'/)
+ assert.match(read('onboarding.js'),/先看看示例[^']*','swap'/)
 })
 
 test('弹层里的勾选行（导入聊天记录「记住这些对应」「换成代号再发」）整行可点，至少 44px 高',()=>{
@@ -184,9 +186,9 @@ test('手机上待确认每条的四个按钮各占一行字，不折成两行',
 })
 
 test('交互与文案细节：称呼增删、搜索键盘导航、筛选清空、设置导航高亮与反馈带对象名',()=>{
- const app=read('app.js'),mgr=read('manager.js'),crew=read('crew.js'),board=read('board.js'),set=read('settings.js'),mgd=read('managed-ui.js')
+ const app=read('app.js'),mgr=read('manager.js'),crew=read('crew.js'),board=read('board.js'),set=read('settings.js')
  // 不假设启动图标在桌面、不在设置里写 localStorage、不混用「演示数据/文字台账」
- assert.doesNotMatch(app+mgr+set,/桌面上的「打开设计所工作台」|localStorage 里|文字台账|切换工作空间/)
+ assert.doesNotMatch(app+mgr+set,/桌面上的「打开老板工作台」|localStorage 里|文字台账|切换工作空间/)
  // 全局搜索支持上下键与回车直达，空闲按 / 直达搜索框，筛选空状态可一键清空
  assert.match(app,/e\.key==='ArrowDown'\|\|e\.key==='ArrowUp'/)
  assert.match(app,/e\.key==='\x2f'&&s&&!sheetShown\(\)/)
@@ -194,11 +196,71 @@ test('交互与文案细节：称呼增删、搜索键盘导航、筛选清空�
  // 同事称呼可管理并支持一键去掉，一句话交代支持直接展开选项目或负责人
  assert.match(mgr,/oAliasDel:/);assert.match(mgr,/oEntryPicks/);assert.match(crew,/管理称呼/)
  // 设置页导航带 aria-current 同步，授权到期日固定中文年月日
- assert.match(set,/aria-current="true"/);assert.doesNotMatch(mgd,/toLocaleDateString/)
+ assert.match(set,/aria-current="true"/);assert.doesNotMatch(set,/toLocaleDateString/)
  // 领域层反馈带具体名称，方便在「最近操作」与提示条里看清改了哪项
  let s=demoData(d)
  s=change(s,{type:'staff',name:'金燕',role:'助理设计'},d,'ux1')
  assert.equal(s.changes[0].msg,'已添加同事「金燕」')
  s=change(s,{type:'project',id:'p0',name:'光影庭院',category:'庭院住宅',phase:'设计深化',size:240,style:'自然现代',palette:'',brief:'',owner:'u0',next:'',art:0},d,'ux2')
  assert.equal(s.changes[0].msg,'已更新「光影庭院」')
+})
+
+// ---------- the round after the old assistant was taken out ----------
+// A page script run with only the globals it is given; `from` … `to` is the piece of the file that is wanted.
+const piece=(file,from,to,env)=>{const t=read(file),a=t.indexOf(from),z=t.indexOf(to,a);assert(a>=0&&z>a,file+' '+from);return new Function(...Object.keys(env),t.slice(a,z)+'\nreturn '+/(?:function|const|let) (\w+)/.exec(from)[1])(...Object.values(env))}
+
+test('工作简报按最新的一条记录算：示例里已经办完的不再算「未完成」；受阻的事写的是真正的原因',async()=>{
+ const s=demoData(d),p=openPages(s,{day:d,space:'demo'});await p.act('dayNow');const html=p.page(4),open=+/(\d+) 件未完成/.exec(html)[1]
+ assert.equal(open,s.tasks.filter(t=>!t.finished).length)
+ const last=piece('app.js','const lastLog=','\n',{}),t={logs:[{on:'2026-12-01',body:'早的'},{on:'2026-12-09',body:'晚的'},{on:'2026-12-10',body:'撤回的',undone:true}]}
+ assert.equal(last(t).body,'晚的');assert.equal(last({logs:[...t.logs].reverse()}).body,'晚的','记录从新到旧、从旧到新都一样');assert.equal(last(t,'2026-12-05').body,'早的')
+ assert.equal(last({logs:[]})?.body,undefined)
+})
+test('员工页每件工作的状态只说一次',()=>{
+ const p=openPages(demoData(d),{day:d,space:'demo'}),html=p.page(3)
+ const rows=html.split('class="workLine').slice(1);assert(rows.length>1)
+ for(const row of rows)assert((row.slice(0,900).match(/还没发/g)||[]).length<=1,row.slice(0,300))
+ assert.doesNotMatch(html,/heroScene|lineArt|<picture/)
+})
+test('资料的复用范围：点已经选着的那个，不报错也不多记一笔',async()=>{
+ const text=read('manager.js'),line=text.slice(text.indexOf("case 'oScope':"),text.indexOf("\n",text.indexOf("case 'oScope':"))),saved=[]
+ const run=new Function('kind','a','z','byId','s','save','assetInfo','return (async()=>{switch(kind){'+line+'}})()'),go=z=>run('oScope','a1',z,(l,id)=>l.find(x=>x.id===id),{assets:[{id:'a1',rights:'仅限本项目'}]},async c=>saved.push(c.rights),()=>'open')
+ assert.equal(await go('仅限本项目'),'open');assert.deepEqual(saved,[]);await go('禁止复用');assert.deepEqual(saved,['禁止复用'])
+})
+test('「交代工作」贴得下一整段聊天；别的格子放不下时说清楚少了多少字，不悄悄截掉',async()=>{
+ assert.match(await openPages(demoData(d),{day:d,space:'demo'}).act('oEntry'),/name="body" maxlength="60000"/)
+ const said=[],cut=piece('app.js','function cutPaste','\ndocument.addEventListener',{notice:t=>said.push(t)}),paste=(target,text)=>cut({target,clipboardData:{getData:()=>text}})
+ paste({maxLength:1200,value:'已有十个字的一句话啊',selectionStart:10,selectionEnd:10},'字'.repeat(1500));assert.deepEqual(said,['这一格最多 1200 字，最后 310 字没有放进来'])
+ paste({maxLength:1200,value:'字'.repeat(1200),selectionStart:0,selectionEnd:1200},'换\r\n成新的');paste({maxLength:-1,value:''},'字'.repeat(9999));paste({},'x');assert.equal(said.length,1)
+})
+test('从外面点进来：要开通助手就打开设置里的「助手」；记录换成备份的事每个浏览器只说一次',()=>{
+ const calls=[],at={href:'http://127.0.0.1/?assistant=settings#',search:''}
+ piece('app.js','function openAsked','\nasync function submitForm',{location:at,history:{replaceState(){}},BossChat:{open:()=>calls.push('chat')},Settings:{open:x=>calls.push(x)}})();assert.deepEqual(calls,['assistant'])
+ const text=read('app.js'),from=text.indexOf('let rescuedInfo=null'),to=text.indexOf('\n// Links from outside',from),mem={},boxes=[]
+ const make=info=>new Function('localStorage','openBox','viewActions','hint','b','setWhen',text.slice(from,to).replace('rescuedInfo=null','rescuedInfo='+JSON.stringify(info))+';return sayRescued')({getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v}},(t,html)=>boxes.push(t+html),()=>{},t=>t,l=>l,v=>v)
+ make(null)();assert.equal(boxes.length,0)
+ const info={at:'2026-12-20T01:00:00Z',from:'2026-12-19T01:00:00Z',backup:'x',aside:'studio.sqlite.damaged-1'};make(info)();make(info)()
+ assert.equal(boxes.length,1);assert.match(boxes[0],/已经换成备份.*2026-12-19T01:00:00Z 的备份.*studio\.sqlite\.damaged-1/)
+ make({...info,at:'2026-12-21T01:00:00Z',aside:''})();assert.match(boxes[1],/^记录文件不见了/);assert.doesNotMatch(boxes[1],/坏的文件/)
+ make({...info,at:'2026-12-22T01:00:00Z',lost:['操作日志']})();assert.match(boxes[2],/操作日志里有几处读不出来，那几处停在备份那一刻.*其余的.*是最新的/);make({...info,at:'2026-12-23T01:00:00Z',lost:[]})();assert.match(boxes[3],/没有少东西/)
+ make({...info,at:'2026-12-24T01:00:00Z',backup:'',from:'',lost:['附件原件']})();assert.match(boxes[4],/^记录文件坏了一处，已经修好.*没有找到备份.*附件原件里有几处读不出来，那几处没有了/)
+})
+
+// ---------- docs/ui-contracts.md §0 ----------
+const sheets=readdirSync(new URL('../src/',import.meta.url)).filter(f=>f.endsWith('.css')).map(f=>[f,read(f)]),rules=css=>[...css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2]])
+test('白底、黑字、细线：渐变只画下拉箭头和收起的一截，圆头只给开关和小点，页面不垫米色',()=>{
+ for(const [f,css] of sheets)for(const [sel,body] of rules(css)){
+  if(/gradient\(/.test(body))assert(/mask-image:/.test(body)||/select/.test(sel)&&/45deg/.test(body),f+' '+sel+' 用了渐变')
+  if(/border-radius:var\(--r-pill\)/.test(body))assert(!/\bbutton\b|Btn|Chip|chDown/.test(sel),f+' '+sel+' 是胶囊按钮')
+  if(/#gwConnect .setSection$|personHero$/.test(sel))assert(!/background/.test(body),f+' '+sel+' 垫了底色')
+ }
+ assert.doesNotMatch(sheets.map(x=>x[1]).join(''),/heroScene|lineArt|\.(?:copyWe|lineCopy) svg[^{]*\{color:var\(--ok\)/)
+ assert.match(build(true),/<meta name="theme-color" content="#ffffff">/);assert.doesNotMatch(read('server.mjs')+build(true).replace(/<svg[\s\S]*?<\/svg>/g,''),/#faf9f6|#fbfaf7|#2f3b33/i)
+})
+test('平板的菜单条放得下全部入口：公司名会缩，数字不占位；手机页脚的「设置」不折成两行',()=>{
+ const css=read('owner-day.css').replace(/\s+/g,''),ui=read('ui.css').replace(/\s+/g,'')
+ const tablet=css.slice(css.indexOf('@media(max-width:1080px)'));assert.match(tablet,/\.dyCap\.brand\{[^}]*max-width:132px[^}]*min-width:21px/);assert.match(tablet,/\.dyCap\.navbtn\.pip\{position:static/)
+ assert.match(css,/@media\(pointer:coarse\)\{\.dyCap\{gap:12px\}/)
+ assert.match(css.slice(css.indexOf('@media(max-width:720px)')),/\.dyCap\.navbtn\.pip\{position:absolute/,'手机上数字还在图标角上')
+ assert.match(ui,/#foot>button\{flex:none;white-space:nowrap\}/)
 })

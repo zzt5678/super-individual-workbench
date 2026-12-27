@@ -3,7 +3,6 @@
 // never in the snapshot. Proposals only ever enter the inbox through `inbox-add`; nothing here changes business data.
 import {randomBytes,randomUUID} from 'node:crypto'
 import {ChatParse} from './chat-parse.mjs'
-import {createAI} from './ai.mjs'
 import {fail} from './http.mjs'
 import {ensure,today,inboxKinds,knownName} from './domain.mjs'
 import {AIPrompt} from './ai-prompt.mjs'
@@ -11,8 +10,8 @@ const SOURCES=['chat','table','prose','raw']
 const TYPES=['staff','self','client','ignore']
 const MAX_TEXT=32*1024*1024
 const PART_CHARS=12000
-// A local Ollama model usually has a small context: smaller parts keep the rules and the data inside it.
-const OLLAMA_PART_CHARS=4000
+// A model on this computer usually has a small context: smaller parts keep the rules and the data inside it.
+const LOCAL_PART_CHARS=4000
 // Text whose format was not recognised (SPEC3 1.3): smaller parts, the AI has to work out who said what.
 const RAW_PART_CHARS=6000
 // Where a part came from, for AIPrompt.material: {kind, name, ref} as before, plus the folder path of a file from a
@@ -22,7 +21,8 @@ export function sourceOf(name,ref,path=''){
  Object.defineProperty(v,'toString',{value(){return this.path||this.name},enumerable:false})
  return v
 }
-export function registerChatImport(routes,{store,logger=null,engine=null,ai=null,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+// ai: createAI's result (server.mjs passes the one it made); without it only the rules and the boss's own AI sort.
+export function registerChatImport(routes,{store,logger=null,engine=null,ai=null,now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  const db=store.db
  store.table({name:'chat_batches',kind:'content',sql:"CREATE TABLE IF NOT EXISTS chat_batches(id TEXT PRIMARY KEY,space TEXT NOT NULL,name TEXT NOT NULL,at INTEGER NOT NULL,day TEXT NOT NULL,source TEXT NOT NULL,format TEXT NOT NULL,count INTEGER NOT NULL,range TEXT NOT NULL,speakers TEXT NOT NULL,status TEXT NOT NULL,stats TEXT NOT NULL,meta TEXT NOT NULL,error TEXT NOT NULL DEFAULT '')",after:['CREATE INDEX IF NOT EXISTS chat_batches_space ON chat_batches(space,at)']})
  store.table({name:'chat_messages',kind:'content',sql:'CREATE TABLE IF NOT EXISTS chat_messages(batch TEXT NOT NULL,n INTEGER NOT NULL,space TEXT NOT NULL,hash TEXT NOT NULL,dup INTEGER NOT NULL DEFAULT 0,speaker TEXT NOT NULL,time TEXT NOT NULL,approx INTEGER NOT NULL DEFAULT 0,kind TEXT NOT NULL,text TEXT NOT NULL,PRIMARY KEY(batch,n))',after:['CREATE INDEX IF NOT EXISTS chat_messages_hash ON chat_messages(space,hash)']})
@@ -31,8 +31,6 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
  // A job cannot survive a restart in the middle of a model call: it waits for the owner to press 继续.
  db.prepare("UPDATE chat_parts SET status='queued' WHERE status='running'").run()
  db.prepare("UPDATE chat_batches SET status='paused',error='工作台重启过，点「继续」接着整理' WHERE status='running'").run()
- let model=ai
- const aiOf=()=>{if(!model)model=createAI({store,log:logger});else model.reload?.();return model}
  const J=v=>JSON.stringify(v)
  const P=(v,d)=>{try{return JSON.parse(v)}catch{return d}}
  const row=(space,id)=>db.prepare('SELECT * FROM chat_batches WHERE id=? AND space=?').get(String(id||''),space)
@@ -43,17 +41,10 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
    ai:parts.length?{parts:parts.length,done:n('done'),failed:n('failed'),queued:n('queued')+n('running'),skipped:n('skipped')}:null,mask:!!P(b.meta,{}).mask,mine:!!P(b.meta,{}).mine||b.status==='waiting',...(P(b.meta,{}).raw?{raw:true}:{}),...(P(b.meta,{}).path?{path:P(b.meta,{}).path}:{})}
  }
  function aiInfo(){
-  try{
-   const a=aiOf(),st=a.status(),x=st.purposes?.extract
-   return {available:!!st.available&&!!x,model:x?.model||'',kind:x?.kind||'',host:x?.host||'',local:!!x?.local,consented:!!x?.consented}
-  }catch{return {available:false,model:'',host:'',local:false,consented:false}}
+  try{const a=ai.status();return {available:!!a.available,state:a.state,host:a.host,local:!!a.local,...(a.why?{why:a.why}:{})}}
+  catch{return {available:false,state:'unset',host:'',local:false}}
  }
- function gate(){
-  const x=aiInfo()
-  if(!x.available)throw fail(400,'接上 AI 后才能让 AI 再整理一遍，现在可以先按规则放进待确认',{code:'none'})
-  if(!x.consented)throw fail(409,'第一次把内容发到 '+x.host+' 之前，需要你在电脑上同意一次',{code:'consent',needConsent:{host:x.host,model:x.model}})
-  return x
- }
+ const gate=space=>{if(!ai)throw fail(409,'助手还没有激活，现在可以先按规则放进待确认',{code:'none'});ai.gate(space);return aiInfo()}
  const busy=space=>engine?.lock?.has?.(space)
  // Proposals go in 200 at a time; the inbox skips anything it has already seen (same key).
  async function addItems(space,items,day,{actor='import',label='聊天导入',by=''}={}){
@@ -89,14 +80,8 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
   const r=await importText(ctx.space,ctx.day,v)
   ctx.send(201,r)
  }
- // Who整理 the parts: 'builtin' (the built-in model, now), 'mine' (the boss's own AI, via 待处理) or '' (rules only).
- function routeOf(v,src){
-  if(src==='table')return ''
-  if(v.ai?.on===true)return 'builtin'
-  if(v.ai?.mine===true)return 'mine'
-  if(v.ai?.mine!==false&&aiOf().mode?.().set==='mine')return 'mine'
-  return ''
- }
+ // Who sorts the parts: 'builtin' (the assistant, now), 'mine' (an AI the boss connected, via 待处理) or '' (rules only).
+ const routeOf=(v,src)=>src==='table'?'':v.ai?.on===true?'builtin':v.ai?.mine===true?'mine':''
  // One import: raw text in, batch out. Used by the page (create) and by 待处理 for files in the 收件夹.
  async function importText(space,day,v,{route:forced,messageKeys=null}={}){
   ensure(v&&typeof v==='object','请求内容格式不对')
@@ -144,7 +129,7 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
   const how=src==='table'?'':forced!==undefined?forced:routeOf(v,src)
   // Raw text has no rule findings: with no AI at all its parts still wait in 待处理 (「格式没认出来，要 AI 来整理」).
   const wantAI=how==='builtin',mine=how==='mine'||src==='raw'&&!wantAI
-  const route=wantAI?gate():null
+  const route=wantAI?gate(space):null
   if(busy(space))throw fail(409,'模型正在处理当前版本，请稍后再导入')
   const id='cb_'+randomBytes(6).toString('hex')
   const name=str(v.name,60)||(src==='table'?(table?.label||'表格'):src==='prose'?'往年资料':'聊天记录')
@@ -164,9 +149,9 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
   const speakers=[...counts].map(([n,c])=>({name:n,count:c})).sort((a,b)=>b.count-a.count).slice(0,200)
   const days=messages.map(m=>String(m.time).slice(0,10)).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort()
   const stats={messages:messages.length,ignored:totalRead-messages.length,fresh:fresh.length,duplicate:dup.size,rules:items.length,byKind:ChatParse.summary(items),added:0,skipped:0,aiItems:0,warnings}
-  const parts=wantAI||mine?ChatParse.parts(fresh,route?.kind==='ollama'?OLLAMA_PART_CHARS:src==='raw'?RAW_PART_CHARS:PART_CHARS):[]
+  const parts=wantAI||mine?ChatParse.parts(fresh,route?.local?LOCAL_PART_CHARS:src==='raw'?RAW_PART_CHARS:PART_CHARS):[]
   const path=typeof v.path==='string'?v.path.slice(0,300):''
-  const meta={map,me,project,mask:wantAI&&v.ai?.mask===true,names:speakers.map(x=>x.name).slice(0,200),tableKind:table?.kind||'',...(mine?{mine:true}:{}),...(typeof v.file==='string'?{file:v.file.slice(0,170)}:{}),...(src==='raw'?{raw:true}:{}),...(path?{path}:{})}
+  const meta={map,me,project,mask:wantAI&&v.ai?.mask===true,names:speakers.map(x=>x.name).slice(0,200),tableKind:table?.kind||'',...(mine?{mine:true}:{}),...(how==='mine'&&v.ai?.mine===true?{own:true}:{}),...(typeof v.file==='string'?{file:v.file.slice(0,170)}:{}),...(src==='raw'?{raw:true}:{}),...(path?{path}:{})}
   // A file read again every day (聊天记录文件夹): only the messages never seen before are stored, so a log that
   // grows day by day does not pile up copies of itself. Dedupe still works: the old ones are stored in earlier batches.
   const keep=v.freshOnly===true?fresh:messages
@@ -290,6 +275,23 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
  }
  // ---------- the model job: one part at a time, results straight into the inbox ----------
  const running=new Map()
+ // Parts that lay waiting because no assistant was there (or it could not work just then) go on by themselves once it can.
+ // Not the ones the boss gave to his own AI, nor what somebody has taken from 待处理. Out of quota: tried again after ten minutes.
+ function pickUp(space){
+  if(!ai?.ready?.())return 0
+  try{ai.gate(space)}catch{return 0}
+  let n=0
+  for(const b of db.prepare("SELECT id,status,meta FROM chat_batches WHERE space=? AND status IN ('waiting','paused') ORDER BY at").all(space)){
+   const m=P(b.meta,{}),go=b.status==='waiting'?!m.own:m.hold>0&&now()-m.hold>=600000
+   if(!go||running.has(b.id)||taken(space,b.id))continue
+   if(!db.prepare("SELECT 1 FROM chat_parts WHERE batch=? AND status='queued' LIMIT 1").get(b.id))continue
+   const {mine:_,hold:__,...meta}=m
+   setBatch(b.id,{status:'running',error:'',meta:J(meta)});kick(space,b.id);n++
+  }
+  return n
+ }
+ // A part of this import somebody has on lease from 待处理 (queue.mjs keeps the leases; the table may not be there yet).
+ const taken=(space,id)=>{try{return !!db.prepare('SELECT 1 FROM queue_leases WHERE space=? AND substr(id,1,?)=? AND until>? LIMIT 1').get(space,('extract:'+id+'#').length,'extract:'+id+'#',now())}catch{return false}}
  function kick(space,id){
   if(running.has(id))return running.get(id)
   const job=loop(space,id).catch(e=>logger?.warn('chat-job',{msg:String(e?.message||'').slice(0,200)})).finally(()=>running.delete(id))
@@ -320,13 +322,14 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
    let out
    try{
     const unknown=meta.raw?[]:unknownNames(space,id,store.get(space,b.day))
-    out=await aiOf().run(space,{purpose:'extract',input:{text:ChatParse.transcript(msgs).slice(0,40000),source:sourceOf(b.name,ChatParse.refOf(id,part.from_n),meta.path),me:meta.me||[],...(meta.raw?{raw:true}:{}),...(unknown.length?{unknown}:{})},mask:!!meta.mask,names:meta.mask?meta.names||[]:[]},{day:b.day})
+    out=await ai.run(space,{purpose:'extract',input:{text:ChatParse.transcript(msgs).slice(0,40000),source:sourceOf(b.name,ChatParse.refOf(id,part.from_n),meta.path),me:meta.me||[],...(meta.raw?{raw:true}:{}),...(unknown.length?{unknown}:{})},mask:!!meta.mask,names:meta.mask?meta.names||[]:[]},{day:b.day})
    }catch(e){
     const code=e?.extra?.code||e?.code||''
     if(!row(space,id))return
-    if(['consent','none','limit'].includes(code)){
+    // Nothing is wrong with this part: the assistant cannot work just now. The rest waits and goes on by itself (pickUp).
+    if(['consent','none','limit','quota'].includes(code)){
      setPart(id,part.i,{status:'queued',error:''})
-     setBatch(id,{status:'paused',error:code==='consent'?'要先在电脑上同意把内容发到 '+(e.extra?.needConsent?.host||'模型服务')+'，然后点「继续」':String(e.message||'').slice(0,200)})
+     setBatch(id,{status:'paused',error:String(e.message||'').slice(0,200),meta:J({...meta,hold:code==='quota'?now():1})})
      return
     }
     setPart(id,part.i,{status:'failed',error:String(e?.message||'这一批没有整理成').slice(0,200)})
@@ -334,7 +337,7 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
    }
    if(!row(space,id))return
    const merged=ChatParse.merge(rules,Array.isArray(out?.data)?out.data:[],msgs,{batch:id,name:b.name})
-   const res=await addItems(space,merged,b.day,{actor:'ai:聊天导入',label:'内置 AI · 聊天导入'})
+   const res=await addItems(space,merged,b.day,{actor:'ai:聊天导入',label:'助手 · 聊天导入'})
    setPart(id,part.i,{status:'done',items:res.added})
    bump(id,res,(out?.data||[]).length)
   }
@@ -371,7 +374,7 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
    next.inbox=next.inbox.filter(x=>!ids.has(x.id))
    next.inboxSeen=[...new Set([...gone.map(x=>x.key).filter(Boolean),...(next.inboxSeen||[])])].slice(0,5000)
    // Undo records keep before-copies of proposals; drop the ones from this import.
-   next.undo=(next.undo||[]).map(e=>({...e,diffs:(e.diffs||[]).map(d=>d.pool!=='inbox'?d:{...d,changed:d.changed.filter(v=>!ids.has(v.rec?.id)),removed:d.removed.filter(v=>!ids.has(v.rec?.id)),added:d.added.filter(v=>!ids.has(v.id))}).filter(d=>d.changed.length||d.removed.length||d.added.length)})).filter(e=>e.diffs.length)
+   next.undo=(next.undo||[]).map(e=>({...e,diffs:(e.diffs||[]).map(d=>d.pool!=='inbox'||!d.changed?d:{...d,changed:d.changed.filter(v=>!ids.has(v.rec?.id)),removed:d.removed.filter(v=>!ids.has(v.rec?.id)),added:d.added.filter(v=>!ids.has(v.id))}).filter(d=>d.changed?.length||d.removed?.length||d.added?.length||d.was!==undefined)})).filter(e=>e.diffs.length)
    next.rev=cur.rev+1
    next.changes=[{id:'i'+randomUUID(),on,msg:'删除了导入「'+b.name+'」，去掉了 '+gone.length+' 条没确认的提议'},...(next.changes||[])]
    try{store.commit(space,cur,next,{actor:'owner',via,command:{type:'chat-batch-delete',batch:id,rejected:open,removed:gone.length}});rejected=open;break}
@@ -396,7 +399,7 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
  }
  // ---------- routes (business scope: the owner's page) ----------
  const B=(m,p,h)=>routes.add(m,p,{need:'business',space:true},h)
- B('GET','/api/v1/chat/batches',ctx=>ctx.send(200,{items:db.prepare('SELECT * FROM chat_batches WHERE space=? ORDER BY at DESC LIMIT 200').all(ctx.space).map(pub),ai:aiInfo(),names:names(ctx.space)}))
+ B('GET','/api/v1/chat/batches',ctx=>{pickUp(ctx.space);ctx.send(200,{items:db.prepare('SELECT * FROM chat_batches WHERE space=? ORDER BY at DESC LIMIT 200').all(ctx.space).map(pub),ai:aiInfo(),names:names(ctx.space)})})
  B('POST','/api/v1/chat/batches',create)
  B('POST','/api/v1/chat/check',async ctx=>{
   const v=await ctx.json(8*1024*1024)
@@ -421,22 +424,23 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
   const v=await ctx.json(4096).catch(()=>null)
   const b=row(ctx.space,ctx.params.id);ensure(b,'找不到这次导入，请刷新')
   ensure(partsOf(b.id).length,'这次导入只用了规则，没有要继续的')
-  gate()
+  gate(ctx.space)
   if(v&&Number.isInteger(v.part))db.prepare("UPDATE chat_parts SET status='queued',error='' WHERE batch=? AND i=? AND status='failed'").run(b.id,v.part)
   else if(v?.failed)db.prepare("UPDATE chat_parts SET status='queued',error='' WHERE batch=? AND status='failed'").run(b.id)
   ensure(db.prepare("SELECT COUNT(*) AS n FROM chat_parts WHERE batch=? AND status='queued'").get(b.id).n,'没有要继续整理的部分了')
-  setBatch(b.id,{status:'running',error:''})
+  const {hold:_,own:__,mine:___,...meta}=P(b.meta,{})
+  setBatch(b.id,{status:'running',error:'',meta:J(meta)})
   kick(ctx.space,b.id)
   ctx.send(200,{batch:pub(row(ctx.space,b.id))})
  })
- // Hand the parts that are still to do to the boss's own AI (待处理) instead of the built-in model.
+ // Hand the parts that are still to do to the boss's own AI (待处理) instead of the assistant.
  B('POST','/api/v1/chat/batches/:id/mine',ctx=>{
   const b=row(ctx.space,ctx.params.id);ensure(b,'找不到这次导入，请刷新')
   ensure(partsOf(b.id).length,'这次导入只用了规则，没有要整理的部分')
-  ensure(b.status!=='running','内置 AI 正在整理，先点「暂停」')
+  ensure(b.status!=='running','助手正在整理，先点「暂停」')
   db.prepare("UPDATE chat_parts SET status='queued',error='' WHERE batch=? AND status IN ('failed','running')").run(b.id)
   ensure(db.prepare("SELECT COUNT(*) AS n FROM chat_parts WHERE batch=? AND status='queued'").get(b.id).n,'没有要整理的部分了')
-  setBatch(b.id,{status:'waiting',error:''})
+  setBatch(b.id,{status:'waiting',error:'',meta:J({...P(b.meta,{}),mine:true,own:true})})
   ctx.send(200,{batch:pub(row(ctx.space,b.id))})
  })
  B('POST','/api/v1/chat/batches/:id/rules',async ctx=>{
@@ -446,5 +450,5 @@ export function registerChatImport(routes,{store,logger=null,engine=null,ai=null
  B('DELETE','/api/v1/chat/batches/:id',ctx=>ctx.send(200,remove(ctx.space,ctx.params.id,ctx.identity?.label||'')))
  B('GET','/api/v1/chat/source',ctx=>ctx.send(200,source(ctx.space,ctx.url.searchParams.get('ref'),ctx.url.searchParams.get('around'))))
  B('GET','/api/v1/chat/names',ctx=>ctx.send(200,{names:names(ctx.space)}))
- return {kick,running,pub,row,remove,source,rulesOnly,aiInfo,importText,waitingParts,partMaterial,finishPart,unknownNames}
+ return {kick,pickUp,running,pub,row,remove,source,rulesOnly,aiInfo,importText,waitingParts,partMaterial,finishPart,unknownNames}
 }

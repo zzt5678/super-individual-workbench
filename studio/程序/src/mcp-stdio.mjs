@@ -23,7 +23,7 @@ export function options(argv=process.argv.slice(2),env=process.env){
  try{u=new URL(url)}catch{}
  if(!u||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))problem='工作台地址只能是本机地址（http://127.0.0.1:端口/mcp）或 https 地址'
  else if(token.startsWith('swh_')&&(!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||u.username||u.password||u.pathname!=='/mcp'||u.search||u.hash))problem='交接连接只用于这台电脑的工作台'
- else if(!token)problem=problem||'没有令牌：请在工作台「设置 → 连接我的 AI」里新建连接，把令牌放进 STUDIO_TOKEN 环境变量'
+ else if(!token)problem=problem||'没有令牌：请在工作台「设置 → 接入我自己的 AI」里新建连接，把令牌放进 STUDIO_TOKEN 环境变量'
  else if(!/^sw[th]_[A-Za-z0-9_-]{20,80}$/.test(token))problem='令牌格式不对，请从工作台重新复制'
  return {url,token,problem}
 }
@@ -41,7 +41,7 @@ export function bridge({url,token,problem='',fetchImpl=fetch,log=m=>process.stde
  function down(e,id){
   const why=[e?.cause?.code,e?.cause?.message,e?.message].filter(Boolean).join(' ')
   const off=/ECONNREFUSED|ECONNRESET|ENOTFOUND|EHOSTUNREACH|EADDRNOTAVAIL/i.test(why)
-  const text=off?'连不上 '+url+'：设计所工作台没有启动，或者不在这个地址。请先双击「打开设计所工作台」再重试；工作台换了端口时，把 STUDIO_URL 环境变量（或 --url）改成「设置 → 连接我的 AI」里给的地址。':e?.name==='TimeoutError'?'工作台 60 秒内没有回应，请稍后再试':'连不上工作台：'+why.slice(0,120)
+  const text=off?'连不上 '+url+'：老板工作台没有启动，或者不在这个地址。请先双击「打开老板工作台」再重试；工作台换了端口时，把 STUDIO_URL 环境变量（或 --url）改成「设置 → 接入我自己的 AI」里给的地址。':e?.name==='TimeoutError'?'工作台 60 秒内没有回应，请稍后再试':'连不上工作台：'+why.slice(0,120)
   if(!warned||!off){log(text+'（'+url+'）');warned=true}
   return err(id,-32000,text)
  }

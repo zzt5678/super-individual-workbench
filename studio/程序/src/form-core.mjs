@@ -6,27 +6,25 @@ export const studioFieldCSS=String.raw`
 :root{
  color-scheme:light;
  --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","DengXian","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
- --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC","Microsoft YaHei UI","Microsoft YaHei",serif;
- --num:"Iowan Old Style",Charter,"Bitstream Charter",Cambria,"Noto Serif",serif;
  --mono:"SF Mono",SFMono-Regular,Consolas,Menlo,"Liberation Mono",monospace;
  --w-regular:400;--w-medium:500;--w-strong:600;--w-bold:700;
- --fs-xs:12px;--fs-sm:13px;--fs-base:14px;--fs-md:16px;--fs-lg:18px;--fs-xl:22px;--fs-2xl:28px;--fs-3xl:34px;
+ --fs-xs:12px;--fs-sm:13px;--fs-base:14px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;--fs-2xl:24px;--fs-3xl:26px;
  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;--s-7:48px;
- --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;--r-pill:999px;
- --sh-1:0 1px 2px #3a2f1f0d;--sh-2:0 5px 15px #3c352912;--sh-3:0 28px 90px #271f1330,0 5px 20px #2d211415;
+ --r-sm:4px;--r-md:6px;--r-lg:8px;--r-xl:12px;--r-pill:999px;
+ --sh-1:0 0 0 #0000;--sh-2:0 2px 10px #1214171a;--sh-3:0 24px 72px #12141733,0 2px 8px #12141714;
  --t-quick:120ms;--t-base:200ms;--t-enter:260ms;--stagger:35ms;
  --ease-out:cubic-bezier(.2,.75,.28,1);--ease-in:cubic-bezier(.4,0,1,1);
- --bg:#fbfaf7;--paper:#fffefa;--wash:#f3f0e9;--wash-2:#ebe7df;
- --ink:#272622;--ink-2:#4a4840;--dim:#655f57;--on-ink:#fffefa;
- --line:#e4e0d8;--line-strong:#d6d1c8;--edge:#8a857b;
- --accent:#9f4526;--on-accent:#ffffff;
- --accent-strong:#81371d;--accent-wash:#f8efe8;--accent-tint:#f3e2d9;--accent-line:#e4c2b4;--focus:#b56a52;--accent-ring:#9f452629;
- --ok:#456140;--ok-strong:#374334;--ok-wash:#eaf0e5;--ok-line:#cbdac5;
- --warn:#84501f;--warn-wash:#faf1e6;--warn-line:#f0dfcb;--warn-fill:#a87a28;
- --danger:#a3301f;--danger-wash:#fcf1ec;--danger-line:#edd4cb;
- --info:#445c66;--info-wash:#e7edf0;
- --plum:#725577;--plum-wash:#efe7ee;
- --overlay:#2b261f52;--press:#27262212;--meter-off:#8a857b;
+ --bg:#ffffff;--paper:#ffffff;--wash:#f6f6f5;--wash-2:#eeeeec;
+ --ink:#1a1b1c;--ink-2:#44474a;--dim:#66696d;--on-ink:#ffffff;
+ --line:#e7e7e5;--line-strong:#d3d4d3;--edge:#85888c;
+ --accent:#1f2123;--on-accent:#ffffff;
+ --accent-strong:#17191b;--accent-wash:#f2f2f3;--accent-tint:#e6e6e6;--accent-line:#c3c4c4;--focus:#454749;--accent-ring:#1f21231f;
+ --ok:#2c6a48;--ok-strong:#1f4d34;--ok-wash:#eaf3ed;--ok-line:#c4dccd;
+ --warn:#8a5412;--warn-wash:#faf2e4;--warn-line:#ecd9b8;--warn-fill:#a97a1f;
+ --danger:#b3271d;--danger-wash:#fbeeec;--danger-line:#eecbc7;
+ --info:#34597c;--info-wash:#eaf0f6;
+ --plum:#6a4f7b;--plum-wash:#f1ecf4;
+ --overlay:#15171a59;--press:#1a1b1c0f;--meter-off:#85888c;
  --inner:min(1240px,90vw);--kb:0px;--nav-h:calc(62px + env(safe-area-inset-bottom));
  --rust:var(--accent);--soft:var(--wash);--olive:var(--ok);--thread:var(--line);--ease:var(--ease-out);
  --wf-paper:var(--paper);--wf-ink:var(--ink);--wf-muted:var(--dim);--wf-edge:var(--edge);--wf-rule:var(--line);--wf-sage:var(--ok);--wf-leaf:var(--ok-wash);
@@ -37,11 +35,11 @@ export const studioFieldCSS=String.raw`
 @supports (color:color-mix(in oklab,red,blue)){
  :root{
   --accent-strong:color-mix(in oklab,var(--accent) 86%,#000);
-  --accent-wash:color-mix(in oklab,var(--accent) 8%,var(--paper));
-  --accent-tint:color-mix(in oklab,var(--accent) 15%,var(--paper));
-  --accent-line:color-mix(in oklab,var(--accent) 32%,var(--paper));
+  --accent-wash:color-mix(in oklab,var(--accent) 5%,var(--paper));
+  --accent-tint:color-mix(in oklab,var(--accent) 10%,var(--paper));
+  --accent-line:color-mix(in oklab,var(--accent) 24%,var(--paper));
   --focus:color-mix(in oklab,var(--accent) 80%,#fff);
-  --accent-ring:color-mix(in srgb,var(--accent) 16%,transparent)
+  --accent-ring:color-mix(in srgb,var(--accent) 12%,transparent)
  }
 }
 @media(max-width:1080px){:root{--inner:calc(100% - 48px)}}
@@ -183,7 +181,7 @@ export function setupFields(form,options={}){
   const textish=!json&&accepts.length>0&&accepts.every(x=>/^\.(?:txt|csv|tsv|md|html?|json)$|^(?:text\/[a-z]+|application\/json)$/.test(x))
   const many=el.multiple?Math.max(1,+el.dataset.maxFiles||9):1,total=+el.dataset.maxTotal||0
   const max=each?sizeText(each):n==='groupFile'?'5 MB':n==='caseFile'?'2 MB':n==='reply'?'32 KB':Math.round(limit/1048576)+' MB'
-  const text=json?'JSON 文件':textish?accepts.filter(x=>x.startsWith('.')&&x!=='.htm'&&x!=='.tsv').map(x=>x.slice(1)).join(' / ')+' 文件':photos?'JPG、PNG 或 WebP':matchMedia('(max-width:450px)').matches?'图纸、图片或文档':'图片、文档或设计文件'
+  const text=json?'.json 文件':textish?accepts.filter(x=>x.startsWith('.')&&x!=='.htm'&&x!=='.tsv').map(x=>x.slice(1)).join(' / ')+' 文件':photos?'JPG、PNG 或 WebP':matchMedia('(max-width:450px)').matches?'图片或文档':'图片、文档或其他文件'
   const label=el.dataset.maxLabel||''
   return {limit,max,label,many,total,json,photos,text,anyImage:el.accept.includes('image/*'),extensions:el.accept.toLowerCase().split(',').map(x=>x.trim()).filter(x=>x.startsWith('.'))}
  }
@@ -286,9 +284,9 @@ export function setupFields(form,options={}){
    shell.dataset.ready='1';last=sign
    shell.classList.toggle('wPicked',!!file)
    cta.hidden=!!file;clear.hidden=!file
-   title.textContent=file?.name||(avatar?'上传员工头像':spec.photos?'选择图片或拖到这里':spec.json?'选择回单或名单文件':'选择文件或拖到这里')
-   if(spec.json&&!file)title.textContent='选择 JSON 文件或拖到这里'
-   if(matchMedia('(max-width:720px)').matches&&!file)title.textContent=avatar?'添加头像（选填）':spec.photos?'选择相册图片':spec.json?'选择 JSON 文件':'从设备中选取文件'
+   title.textContent=file?.name||(avatar?'上传头像':spec.photos?'选择图片或拖到这里':spec.json?'选择回单或名单文件':'选择文件或拖到这里')
+   if(spec.json&&!file)title.textContent='选择文件（.json）或拖到这里'
+   if(matchMedia('(max-width:720px)').matches&&!file)title.textContent=avatar?'添加头像（选填）':spec.photos?'选择相册图片':spec.json?'选择文件（.json）':'从设备中选取文件'
    if(files.length>1)title.textContent='已选 '+files.length+' 个文件'
    title.title=files.map(f=>f.name).join('、')
    subtitle.textContent=file?sizeText(files.reduce((n,f)=>n+f.size,0))+(settable?' · 点击可再添加':files.length>1?' · 点击可重选':' · 点击可替换'):spec.text+' · '+(spec.label||'最多 '+spec.max.replace(' ','\u00a0'))
@@ -446,7 +444,7 @@ export function tokenContrast(a,b){
  return Math.round((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100)/100
 }
 // Mirrors the color-mix(in oklab, …) formulas in studioFieldCSS so tests and settings can predict the derived shades.
-export function accentShades(accent,paper='#fffefa'){
+export function accentShades(accent,paper='#ffffff'){
  const toLab=hex=>{
   const v=String(hex).trim().replace('#','')
   if(!/^[0-9a-f]{6}$/i.test(v))throw Error('颜色格式应为 #RRGGBB')
@@ -460,10 +458,10 @@ export function accentShades(accent,paper='#fffefa'){
   return '#'+rgb.map(c=>{c=Math.min(1,Math.max(0,c));c=c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055;return Math.round(c*255).toString(16).padStart(2,'0')}).join('')
  }
  const a=toLab(accent),mix=(other,p)=>{const o=toLab(other);return toHex(a.map((v,i)=>v*p+o[i]*(1-p)))}
- return {accent:toHex(a),strong:mix('#000000',.86),wash:mix(paper,.08),tint:mix(paper,.15),line:mix(paper,.32),focus:mix('#ffffff',.8)}
+ return {accent:toHex(a),strong:mix('#000000',.86),wash:mix(paper,.05),tint:mix(paper,.1),line:mix(paper,.24),focus:mix('#ffffff',.8)}
 }
 // An accent is usable when white text on it, the accent on the page and the hover shade all stay readable.
-export function accentReadable(accent,bg='#fbfaf7'){
+export function accentReadable(accent,bg='#ffffff'){
  const s=accentShades(accent)
  const checks={onAccent:tokenContrast('#ffffff',s.accent),onPage:tokenContrast(s.accent,bg),strongOnWash:tokenContrast(s.strong,s.wash),focus:tokenContrast(s.focus,bg)}
  return {ok:checks.onAccent>=4.5&&checks.onPage>=4.5&&checks.strongOnWash>=4.5&&checks.focus>=3,checks}

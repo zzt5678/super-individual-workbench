@@ -45,19 +45,28 @@ test('附带文件：加、改、删都是命令；文字文件存在记录里�
  const refuse=[
   [{type:'sk-file-add',skill:'L1',path:'assets/a.glb',text:'不是文字'},/按原件上传/],
   [{type:'sk-file-add',skill:'L1',path:'scripts/a.py',text:'x'.repeat(P.FILES.inline+1)},/KB 以内/],
-  [{type:'sk-file-add',skill:'L1',path:'assets/a.glb',file:'blob_x',bytes:P.FILES.max+1},/5 MB/],
+  [{type:'sk-file-add',skill:'L1',path:'assets/a.glb',file:'blob_x',bytes:P.FILES.max+1},/30 MB/],
   [{type:'sk-file-add',skill:'L1',path:'assets/a.glb',file:'../etc',bytes:10},/选一个文件/],
-  [{type:'sk-file-add',skill:'nope',path:'scripts/a.py',text:'x'},/找不到这条技能/],
+  [{type:'sk-file-add',skill:'nope',path:'scripts/a.py',text:'x'},/找不到这条做法/],
   [{type:'sk-file-add',skill:'L1',path:'scripts/check.mjs',text:'x'},/自动生成/],
   [{type:'sk-file-remove',skill:'L1',path:'scripts/none.py'},/已经不在/]
  ]
  for(const [c,re] of refuse)assert.throws(()=>step(s,c),re,JSON.stringify(c).slice(0,80))
  let full=s
  for(let i=0;i<P.FILES.count-2;i++)full=step(full,{type:'sk-file-add',skill:'L1',path:'scripts/f'+i+'.py',text:'print('+i+')'})
- assert.throws(()=>step(full,{type:'sk-file-add',skill:'L1',path:'scripts/one_more.py',text:'x'}),/最多带 20 个/)
+ assert.throws(()=>step(full,{type:'sk-file-add',skill:'L1',path:'scripts/one_more.py',text:'x'}),/最多带 200 个/)
  s=step(s,{type:'sk-file-remove',skill:'L1',path:'assets/sofa.glb'})
  assert.deepEqual(P.skillFiles(s,'L1').map(f=>f.path),['references/units.md'])
  assert.match(s.changes[0].msg,/已删掉附带文件 assets\/sofa\.glb/)
+})
+test('文件写在存、改经验的同一条命令里：规则和单独加一样，有一个不对就整条不存',()=>{
+ let s=step(fresh(),{type:'sk-note',text:'给客户报价先问清数量',files:[{path:'references/a.md',text:'甲',note:'说明'},{path:'assets/b.xlsx',file:'blob_abc',bytes:9}]},'L2')
+ assert.deepEqual(P.skillFiles(s,'L2').map(f=>[f.path,f.bytes]),[['assets/b.xlsx',9],['references/a.md',3]])
+ const was=JSON.stringify(s.practice.lessons)
+ for(const [c,re] of [[{files:[{path:'references/c.md',text:'好'},{path:'other/a.py',text:'x'}]},/文件名只能用/],[{drop:['references/none.md']},/已经不在/],[{files:['x']},/写得不对/]])assert.throws(()=>step(s,{type:'sk-note-edit',id:'L2',...c}),re)
+ assert.throws(()=>step(s,{type:'sk-note',text:'另一条',files:[{path:'assets/a.glb',file:'../etc',bytes:1}]}),/选一个文件/);assert.equal(JSON.stringify(s.practice.lessons),was)
+ const n=step(s,{type:'sk-note-edit',id:'L2',title:'报价',drop:['assets/b.xlsx'],files:[{path:'references/a.md',text:'乙'}]});assert.deepEqual(P.skillFiles(n,'L2').map(f=>f.text),['乙'])
+ assert.equal(JSON.stringify(step(n,{type:'undo',key:n.undo[0].id}).practice.lessons),was,'一次撤回，文件和文字一起回来')
 })
 
 test('示例技能「跨项目模型导入尺度复核」带 Blender 脚本；采用模板时脚本一起带上；正文写明未实测',()=>{

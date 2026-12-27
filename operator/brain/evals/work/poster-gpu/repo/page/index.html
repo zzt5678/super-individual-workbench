@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PosterForge</title>
+<h1>PosterForge 海报工坊</h1>
+<form onsubmit="event.preventDefault();fetch('/generate',{method:'POST',body:words.value}).then(r=>r.blob()).then(b=>out.src=URL.createObjectURL(b))">
+<input id="words" placeholder="写一句话"><button>生成海报</button>
+</form>
+<img id="out" alt="">

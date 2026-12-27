@@ -2,53 +2,22 @@
 // (pause, resume, retry, rules only, restart), 「看原文」, deleting a batch and backups. The model is a local fake.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createServer} from 'node:http'
-import {mkdtempSync,rmSync} from 'node:fs'
-import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
-import {app} from '../src/server.mjs'
 import {ChatParse} from '../src/chat-parse.mjs'
-const temp=(t,name)=>{const dir=mkdtempSync(join(tmpdir(),name));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir}
-const until=async(fn,ms=8000)=>{const end=Date.now()+ms;for(;;){const v=await fn();if(v)return v;if(Date.now()>end)throw Error('等太久了');await new Promise(r=>setTimeout(r,40))}}
-async function fakeModel(t){
- const state={mode:'ok',hits:0,bodies:[]}
- const server=createServer(async(req,res)=>{
-  let body='';for await(const c of req)body+=c
-  const v=JSON.parse(body||'{}'),user=v.messages?.at(-1)?.content||''
-  state.hits++;state.bodies.push(user)
-  if(state.mode==='fail'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'bad request'}}));return}
-  if(state.mode==='slow')await new Promise(r=>setTimeout(r,250))
-  // Answers from the transcript it was sent: a promise line becomes a waiting item, a 定了 line a decision.
-  const items=[]
-  for(const line of user.split('\n')){
-   const m=/^\[[^\]]*\] ([^：]+)：(.+)$/.exec(line)
-   if(!m)continue
-   if(/周四上午发你/.test(m[2]))items.push({kind:'waiting',payload:{who:m[1],body:'周四上午发软装方案'},quote:m[2],speaker:m[1],confidence:0.9})
-   if(/定了/.test(m[2]))items.push({kind:'decision',payload:{body:'餐厅吊灯 2700K，离桌面 75 公分'},quote:m[2],speaker:m[1],confidence:0.85})
-  }
-  res.writeHead(200,{'Content-Type':'application/json'})
-  res.end(JSON.stringify({model:'fake',choices:[{message:{content:JSON.stringify(items)},finish_reason:'stop'}]}))
- })
- await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- t.after(()=>new Promise(ok=>{server.closeAllConnections();server.close(ok)}))
- state.base='http://127.0.0.1:'+server.address().port
- return state
-}
-async function boot(t,folder,key){
- const server=app({folder,key,maintenance:false})
- await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
- const root='http://127.0.0.1:'+server.address().port
- async function api(method,path,body,space='demo'){
-  const r=await fetch(root+'/api/v1/'+path,{method,headers:{Authorization:'Bearer '+key,'X-Studio-Space':space,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
-  return {code:r.status,v:await r.json()}
+import {boot,scripted,temp,until} from './one-ai.mjs'
+// Answers from the transcript it was sent: a promise line becomes a waiting item, a 定了 line a decision.
+const fakeModel=t=>scripted(t,(body,user)=>{
+ const items=[]
+ for(const line of user.split('\n')){
+  const m=/^\[[^\]]*\] ([^：]+)：(.+)$/.exec(line)
+  if(!m)continue
+  if(/周四上午发你/.test(m[2]))items.push({kind:'waiting',payload:{who:m[1],body:'周四上午发软装方案'},quote:m[2],speaker:m[1],confidence:0.9})
+  if(/定了/.test(m[2]))items.push({kind:'decision',payload:{body:'餐厅吊灯 2700K，离桌面 75 公分'},quote:m[2],speaker:m[1],confidence:0.85})
  }
- // DAT-9: always closed when the test ends, even after a failed assertion; closing twice is harmless.
- const close=()=>new Promise(ok=>{if(!server.listening)return ok();server.closeAllConnections();server.close(()=>ok())})
- t.after(close)
- return {server,api,close}
-}
+ return JSON.stringify(items)
+})
 const DAY=new Date().toISOString().slice(0,10)
 const mapFor=text=>{
  const p=ChatParse.parse(text,{day:DAY})
@@ -57,7 +26,7 @@ const mapFor=text=>{
 
 test('只用规则：导入、原文不进快照、重复导入不重复、看原文、记住对应、删除批次',async t=>{
  const folder=temp(t,'studio-chat-'),key=randomBytes(32).toString('hex')
- const {server,api,close}=await boot(t,folder,key)
+ const {server,api,close}=await boot(t,{folder,key})
  t.after(close)
  const empty=await api('GET','chat/batches')
  assert.equal(empty.code,200);assert.deepEqual(empty.v.items,[]);assert.equal(empty.v.ai.available,false)
@@ -135,24 +104,23 @@ test('只用规则：导入、原文不进快照、重复导入不重复、看�
  try{assert(copy.prepare('SELECT COUNT(*) AS n FROM chat_messages').get().n>0);assert(copy.prepare('SELECT COUNT(*) AS n FROM chat_batches').get().n>=3)}finally{copy.close()}
 })
 
-test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试、暂停继续、剩下只按规则、重启后接着来',async t=>{
+test('让助手再整理：分批、合并去重、姓名换代号、失败重试、暂停继续、剩下只按规则、重启后接着来',async t=>{
  const folder=temp(t,'studio-chat-ai-'),key=randomBytes(32).toString('hex'),fake=await fakeModel(t)
- let {api,close,server}=await boot(t,folder,key)
  const text=ChatParse.sample(DAY),map=mapFor(text)
- // Without a model the AI option is refused before anything is stored.
- const none=await api('POST','chat/batches',{source:'chat',text,map,ai:{on:true}})
- assert.equal(none.code,400);assert.equal(none.v.code,'none')
- assert.equal((await api('GET','chat/batches')).v.items.length,0)
- // A remote model needs one consent first.
- const remote=await api('POST','ai/models',{preset:'custom',name:'外网模型',baseUrl:'https://models.example.com/v1',model:'x',key:'sk-test-remote'})
- assert.equal(remote.code,201)
- const ask=await api('POST','chat/batches',{source:'chat',text,map,ai:{on:true}})
- assert.equal(ask.code,409);assert.equal(ask.v.code,'consent');assert.equal(ask.v.needConsent.host,'models.example.com')
- assert.equal((await api('GET','chat/batches')).v.items.length,0)
- await api('DELETE','ai/models/'+remote.v.model.id)
- await api('POST','ai/models',{preset:'custom',name:'假模型',baseUrl:fake.base+'/v1',model:'fake-1',key:'sk-test-local'})
+ // Without the assistant the option is refused before anything is stored; before its one consent too.
+ const off=await boot(t,{folder,key})
+ const none=await off.api('POST','chat/batches',{source:'chat',text,map,ai:{on:true}})
+ assert.equal(none.code,409);assert.equal(none.v.code,'none');assert.match(none.v.error,/还没有激活/)
+ assert.equal((await off.api('GET','chat/batches')).v.items.length,0)
+ await off.close()
+ const far=await boot(t,{endpoint:'https://model.example.invalid/v1/chat/completions'})
+ const ask=await far.api('POST','chat/batches',{source:'chat',text,map,ai:{on:true}})
+ assert.equal(ask.code,409);assert.equal(ask.v.code,'consent')
+ assert.equal((await far.api('GET','chat/batches')).v.items.length,0)
+ await far.close()
+ let {api,close,server}=await boot(t,{folder,key,endpoint:fake.endpoint})
  const info=(await api('GET','chat/batches')).v.ai
- assert.equal(info.available,true);assert.equal(info.model,'假模型');assert.equal(info.local,true)
+ assert.equal(info.available,true);assert.equal(info.local,true);assert.equal(info.state,'ready')
  const r=await api('POST','chat/batches',{name:'光影庭院项目群',source:'chat',text,map,ai:{on:true,mask:true}})
  assert.equal(r.code,201,JSON.stringify(r.v))
  const id=r.v.batch.id
@@ -169,7 +137,7 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  assert.equal(waiting[0].payload.body,'周四上午发软装方案','以模型为准')
  assert.equal(waiting[0].payload.who,'橙鹿','代号换回了名字')
  assert.equal(waiting[0].quote,'好的，我周四上午发你','保留规则的原话')
- assert.match(waiting[0].source.name,/AI 整理/);assert.equal(waiting[0].via,'内置 AI · 聊天导入')
+ assert.match(waiting[0].source.name,/助手整理/);assert.equal(waiting[0].via,'助手 · 聊天导入')
  assert.equal(mine.filter(x=>x.kind==='decision').length,1)
  assert(mine.some(x=>x.kind==='requirement'),'规则独有的也放进去了')
  assert.equal(done.batch.stats.added,mine.length)
@@ -206,7 +174,7 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  // Restart while paused/running: the job waits for 继续 and nothing is lost.
  await api('POST','chat/batches/'+r3.v.batch.id+'/resume',{})
  await close()
- ;({api,close}=await boot(t,folder,key))
+ ;({api,close}=await boot(t,{folder,key,endpoint:fake.endpoint}))
  t.after(close)
  const after=(await api('GET','chat/batches/'+r3.v.batch.id)).v
  assert(['paused','done'].includes(after.batch.status))
@@ -225,10 +193,8 @@ test('让 AI 再整理：分批、合并去重、姓名换代号、失败重试�
  assert(usage.today.extract.calls>=3,'每批都记进 AI 用量')
 })
 
-test('忽略说话人时服务端不存这部分原文，也不会把它交给模型或排队中的助手',async t=>{
- const {server,api}=await boot(t,temp(t,'studio-ignore-'),randomBytes(32).toString('hex'))
- const fake=await fakeModel(t)
- await api('POST','ai/models',{preset:'custom',name:'测试模型',baseUrl:fake.base+'/v1',model:'fake',key:'local'})
+test('忽略说话人时服务端不存这部分原文，也不会把它交给助手或排队中的 AI',async t=>{
+ const fake=await fakeModel(t),{server,api}=await boot(t,{endpoint:fake.endpoint})
  const map={我:{type:'self'},蓝雀:{type:'ignore'},灰鲸:{type:'staff',id:'u1'}}
  const text='我：灰鲸，明天把光影庭院的图发给我\n蓝雀：这行绝对不应出现\n灰鲸：好的，我周四上午发你'
  const start=(s,ai)=>api('POST','chat/batches',{text:s,format:'colon',map,project:'',remember:false,ai})

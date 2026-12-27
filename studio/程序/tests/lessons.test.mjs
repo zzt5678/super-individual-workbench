@@ -6,6 +6,7 @@ import {SkillHints} from '../src/skill-hints.mjs'
 import {DailySkills} from '../src/daily-skills.mjs'
 import {change,emptyState,inboxPreview,undoList} from '../src/domain.mjs'
 import {archive} from '../src/resources.mjs'
+import {Dispatch as D} from '../src/dispatch.mjs'
 import {fresh,day,step,job} from './practice-fixtures.mjs'
 const shift=(x,n)=>new Date(Date.parse(x+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
 const notes=[
@@ -105,7 +106,7 @@ test('默认版本里经验会被自动带上：任务书附上相符的经验�
  s=step(s,{...job,skill:'auto',goal:'复核餐桌落位，比较开柜冲突'},'j1')
  const packet=s.jobs[0].packet
  assert.equal(packet.skill.mode,'auto');assert.equal(packet.skill.strict,false)
- assert.equal(packet.lessons[0].id,'n1');assert.match(packet.rendered,/所里的经验.*\n.*餐厅复尺时先量柜门/)
+ assert.equal(packet.lessons[0].id,'n1');assert.match(packet.rendered,/公司的经验.*\n.*餐厅复尺时先量柜门/)
  assert.equal(s.practice.lessons[0].use.hint,1);assert.equal(P.read(s,'dining').use.hint,1)
  const none=step(s,{...job,skill:'none',goal:'复核餐桌落位，比较开柜冲突'},'j2')
  assert(!none.jobs[0].packet.lessons&&!none.jobs[0].packet.skill)
@@ -201,7 +202,7 @@ test('行业模板一键采用成自己的经验，可改；重复采用提示',
  assert.equal(s.practice.lessons[0].title,'我们所的开柜复核')
  assert.equal(top(s,'椅子拉开会不会顶到餐边柜的门','')?.id,'t1')
 })
-test('设计所常用做法（行业经验模板）：采用后原样成为本所经验，来源记为行业模板，重复采用提示；与 examples 里的样例一致',async()=>{
+test('行业常用做法（行业经验模板）：采用后原样成为本公司经验，来源记为行业模板，重复采用提示；与 examples 里的样例一致',async()=>{
  const {IndustryLessons}=await import('../src/starter.mjs')
  const {readFileSync}=await import('node:fs')
  const file=JSON.parse(readFileSync(new URL('../examples/行业经验模板.json',import.meta.url),'utf8'))
@@ -216,7 +217,7 @@ test('设计所常用做法（行业经验模板）：采用后原样成为本�
  }
  assert.throws(()=>step(emptyState(),{type:'sk-adopt',pattern:'no-such'}),/不存在/)
 })
-test('所里的家底：经验条数、被用上次数、资料份数、最近新增与久未用上',()=>{
+test('公司的家底：经验条数、被用上次数、资料份数、最近新增与久未用上',()=>{
  let s=library()
  s=step(s,{type:'sk-use',ref:'lesson:L1',how:'up'})
  s=step(s,{type:'sk-use',refs:['lesson:L2','skill:dining'],how:'cite'})
@@ -242,7 +243,7 @@ test('整库导出：每条经验一份 SKILL.md，外加 AGENTS.md 目录；名
   assert.doesNotMatch(f.text,/case_|青松鼠|A17/)
  }
  assert(names.includes('studio-dining'))
- assert.match(files[0].text,/共 13 条经验/);assert.match(files[0].text,/所里的规矩与偏好\n\n- 报价单一律发 PDF/)
+ assert.match(files[0].text,/共 13 条经验/);assert.match(files[0].text,/公司的规矩与偏好\n\n- 报价单一律发 PDF/)
  for(const name of names)assert(files[0].text.includes(name+'/SKILL.md'))
  assert(files.some(f=>f.path==='studio-dining/scripts/check.mjs'))
  const garden=skills.find(f=>f.path.startsWith('studio-garden/'))
@@ -270,4 +271,13 @@ test('日常说法带上人名、项目名、日期也能命中经验，闲事�
   const got=P.findLessons(s,{text:q},day)[0]?.e
   assert.equal(got?.ref||'',want,q+' → '+(got?.title||'无'))
  }
+})
+test('没挂项目的活退回过，改好验收以后也会提醒；这条写成经验以后不再说两遍',()=>{
+ let s=fresh();const who='u0'
+ s=step(s,{type:'d-send',owner:who,kind:'feedback',title:'做一份打印机报价单',body:'三家比价',due:shift(day,2)},'w1')
+ const id=s.dispatch.work[0].id,code=()=>D.code(s.dispatch.work.find(x=>x.id===id)),hit=()=>SkillHints.forWork(s,{text:'做一份复印机报价单'},day).find(x=>x.id==='return:'+id)
+ s=step(s,{type:'d-reply',id,code:code(),answers:{result:'做好了',next:'等看'}},'w2');s=step(s,{type:'d-back',id,body:'要写明有效期'},'w3');assert.equal(hit(),undefined,'还没改好不算')
+ s=step(s,{type:'d-reply',id,code:code(),answers:{result:'补上了',next:'等看'}},'w4');s=step(s,{type:'d-accept',id},'w5')
+ assert.deepEqual(hit()?.checklist,['要写明有效期'])
+ s=step(s,{type:'sk-note',text:'报价单要写明有效期',source:{kind:'work',ref:'work:'+id}},'w6');assert.equal(hit(),undefined)
 })

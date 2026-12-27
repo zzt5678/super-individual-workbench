@@ -16,25 +16,7 @@ const fieldExamples={
  'asset.path':'只登记位置，不读取外部目录','asset.room':'例如，客厅','asset.title':'例如，双柱胡桃木长桌','asset.body':'写下可以借鉴的设计决定和理由。','asset.avoid':'哪些条件变化后需要重新确认？','asset.colors':'例如 #E1D2B9 #5A473B','asset.ver':'例如 03',
  'answer.answer':'粘贴 AI 的完整回复，保存后仍可核对。','note.body':'例如，客户已确认哑光样板，现场复核时间另约。','skVerify.verified':'填写实际核实人的姓名','skVerify.verifiedResult':'写下已经核实的实际结果。','task.title':'一句话说明这次交付','task.description':'说明要求、参考和完成标准。'
 }
-const visualKind=(title,key)=>{
- if(/^(?:staff|members|groups|skTransfer)$/.test(key)||!key&&/员工|成员|离岗|岗位/.test(title))return 'users-round'
- if(/^(?:txAssign|task|oEntry|txTransfer)$/.test(key)||!key&&/交给|派活消息|发给/.test(title))return 'send'
- if(/(?:Feedback|Comment|Quick|Reply)/.test(key)||/反馈|意见/.test(title))return 'notebook-pen'
- if(/^(?:oAsset|asset|link|bundle|unlink)/.test(key)||!key&&/资料|原件|图纸/.test(title))return 'folder-open'
- if(/^(?:project|oProject|skPast|deliver|reopen)$/.test(key)||!key&&/项目/.test(title))return 'folder-kanban'
- if(/^(?:job|oBrief|model|answer|sl|sk)/.test(key)||!key&&/技能|试用|做法/.test(title))return 'sparkles'
- if(/撤回|移除|停用|暂停|删除/.test(title))return 'circle-alert'
- if(/设置|工具|接入/.test(title))return 'settings-2'
- if(/搜索/.test(title))return 'search'
- if(/回单|验收|交付|核对|修改/.test(title))return 'clipboard-check'
- if(/每日|约定|日期|跟进/.test(title))return 'calendar-days'
- return 'file-text'
-}
-function formHeading(title,key){
- const glyph=visualKind(title,key)
- const tone=/users-round|folder-kanban|clipboard-check/.test(glyph)?'sage':/file-text|folder-open|calendar-days/.test(glyph)?'slate':'earth'
- return '<div class="dialogHeading"><span class="dialogGlyph '+tone+'">'+ic(glyph)+'</span><h2>'+h(title)+'</h2></div>'
-}
+function formHeading(title){return '<div class="dialogHeading"><h2>'+h(title)+'</h2></div>'}
 function commitValue(el,value){
  if(el.value===value)return
  el.value=value
@@ -82,19 +64,21 @@ function dateOptions(el,ctx,make){
  el.addEventListener('change',update)
  queueMicrotask(update)
 }
-// General workspaces share the form renderer. Use a business example only in
-// the assistant edition so design studios and historical data keep their vocabulary.
+// Every trade shares the form renderer. Design firms keep the examples above, everyone else gets everyday ones.
 function fieldExample(key){
- const prefs=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs
- if(!prefs||prefs.library==='设计库')return fieldExamples[key]
- if(key==='oProject.name'||key==='project.name')return prefs.project==='工单'?'例如，周一到店检查':prefs.project==='订单'?'例如，周五客户补货':'例如，新店开业'
- return ({
-  'oProject.brief':'客户的要求、时间和交付标准','project.brief':'客户要求和现场情况','project.next':'例如，周五前确认报价',
-  'staff.role':'例如，店长、客户经理','oAsset.body':'写下内容或注意事项','oAsset.room':'例如，前台','oAsset.avoid':'例如，更换客户前先确认使用范围',
+ if(designs())return fieldExamples[key]
+ const word=deskTerms().project
+ if(key==='oProject.name'||key==='project.name')return word==='工单'?'例如，周一到店检查':word==='订单'?'例如，周五客户补货':word==='项目'?'例如，新店开业':'起个一看就懂的名字'
+ const own=({
+  'oProject.brief':'客户的要求、时间和交付标准','project.brief':'客户要求和要留意的地方','project.next':'例如，周五前确认报价',
+  'staff.role':'例如，店长、仓管','oAsset.body':'写下内容或注意事项','oAsset.room':'例如，前台','oAsset.avoid':'例如，更换客户前先确认使用范围',
   'oResult.body':'写下本次处理结果，也可以只附文件。','oBrief.goal':'这次需要解决什么问题？',
   'skQuick.fix':'写下有效做法和仍需改进的地方','skCreate.title':'例如，客户回访','skCreate.match':'回访、售后','skCreate.exclude':'例如，已取消的订单',
-  'skPast.name':'例如，春节前备货','note.body':'例如，客户已确认报价，周五再联系。'
- })[key]??fieldExamples[key]
+  'skPast.name':'例如，春节前备货','note.body':'例如，客户已确认报价，周五再联系。',
+  'asset.title':'例如，春季价格表','asset.room':'例如，前台','asset.body':'写下里面有什么、什么时候用得上。','asset.avoid':'例如，价格变了以后要重新确认。',
+  'skRecord.edge':'例如，客户要得急的时候另外商量。','skRecord.locator':'例如，验收单 A17 / 第 3 页'
+ })[key]
+ return own??deskSay(fieldExamples[key]||'')
 }
 function decorateField(el,ctx,make,icon){
  const form=el.form,key=form.dataset.form?.split(':')[0]||'',name=el.name
@@ -146,7 +130,7 @@ const studioPicker=(()=>{
   const abort=new AbortController(),signal=abort.signal
   const panel=document.createElement('div');panel.className='optionPanel'
   const isPerson=['owner','who'].includes(el.name)&&!!el.options.length
-  const searchLabel=isPerson?'搜索员工姓名或岗位':['project','target','pid'].includes(el.name)?'搜索项目名称':'搜索选项'
+  const searchLabel=isPerson?deskSay('搜索员工姓名或岗位'):['project','target','pid'].includes(el.name)?deskSay('搜索项目名称'):'搜索选项'
   const searchable=el.options.length>=6||(['owner','project','target','who','pid'].includes(el.name)&&el.options.length>=4)
   const listId=el.id+'-choices'
   panel.innerHTML=(searchable?'<div class="pickerSearch">'+ic('search')+'<input type="search" autocomplete="off" placeholder="'+h(searchLabel)+'" aria-label="'+h(searchLabel)+'"></div>':'')+'<div class="optionList" role="listbox" id="'+h(listId)+'" aria-label="'+h(ctx.caption)+'"></div>'
@@ -289,12 +273,13 @@ function styleDialog(form){
  if(sectionTail?.querySelector('[required]'))sectionTail.classList.add('acknowledge')
  requestAnimationFrame(()=>{if(form.isConnected&&$('dlg').open){ctx.scan();form.querySelectorAll('.wDate input').forEach(el=>ctx.entry(el)?.syncDate?.())}})
 }
-// field: named by the rule that failed (preferred). The wording match below is only for older rules without one.
-function formInlineError(message,field=''){
+// field: named by the rule that failed (preferred). The wording match below is only for older rules without one; it reads
+// the rule's own words (raw), not the company's word for 项目 or 员工.
+function formInlineError(message,field='',raw=message){
  const form=$('form'),kit=form?.studioFields
  if(!kit)return false
  const key=form.dataset.form.split(':')[0]
- const names=field?[field]:/同名项目|名称.*重复/.test(message)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(message)?['owner','who']:/头像|图片无法|预览图/.test(message)?['picture']:/请选择.*项目|项目名称/.test(message)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(message)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(message)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(message)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(message)?['reply']:/选一下这句话/.test(message)?['which']:/没有.*匹配|技能的使用条件/.test(message)?['goal']:key==='slComment'&&/反馈人/.test(message)?['who']:[]
+ const names=field?[field]:/同名项目|名称.*重复/.test(raw)?['name','title']:/至少选择一|请选择.*员工|负责人|在岗成员/.test(raw)?['owner','who']:/头像|图片无法|预览图/.test(raw)?['picture']:/请选择.*项目|项目名称/.test(raw)?['project','name']:/截止时间|截止日|日期无效|时间范围/.test(raw)?['due','closed','follow']:/写一句|请补充|选一份文件或|请填写内容/.test(raw)?['body','fix','reason']:/文件格式|请选.*文件|大于|附件过大|不符合要求的文件/.test(raw)?['binary','receipt','picture','caseFile']:/请粘贴员工回复|对应的待收回单|回复没有编号/.test(raw)?['reply']:/选一下这句话/.test(raw)?['which']:/没有.*匹配|技能的使用条件/.test(raw)?['goal']:key==='slComment'&&/反馈人/.test(raw)?['who']:[]
  for(const name of names){
   const el=form.elements.namedItem(name)
   if(el&&el.nodeType===1&&!el.closest('[hidden]')&&kit.feedback(el,message))return true
@@ -406,11 +391,11 @@ function setupLiveFields(){
 function arrangeSections(form){
  const key=form.dataset.form.split(':')[0],body=form.querySelector('.dcontent')
  const layouts={
-  skCreate:[['.origin','适用范围','layers'],['title','触发条件','sliders-horizontal'],['trigger','专业做法','notebook-pen'],['guard','边界与验证','clipboard-check']],
+  skCreate:[['.origin','适用范围','layers'],['title','什么时候用','sliders-horizontal'],['trigger','怎么做','notebook-pen'],['guard','边界与验证','clipboard-check']],
   skRecord:[['.origin','项目信息','folder-kanban'],['problem','处理经过','notebook-pen'],['result','结果与依据','clipboard-check']],
   skVerify:[['verified','核实信息','users-round'],['outcome','实际结果','clipboard-check'],['batch','复用范围','layers']],
   skExam:[['.origin','测试项目','folder-kanban'],['goal','任务条件','sliders-horizontal'],['criteria','评判依据','clipboard-check']],
-  job:[['.origin','设计目标','notebook-pen'],['#optionsSkill','使用技能','sparkles'],['.sect','项目参考','layers']],
+  job:[['.origin',designs()?'设计目标':'要做什么','notebook-pen'],['#optionsSkill','带上哪条做法','message-circle'],['.sect','项目参考','layers']],
   slApply:[['.origin','项目和目标','folder-kanban'],['#skillTrace','核对尺寸','sliders-horizontal']],
   skQuote:[['project','资料来源','folder-input'],['text','原文摘录','file-text']],
   task:[['.origin','项目与人员','users-round'],['title','任务内容','clipboard-check'],['due','时间安排','calendar-days']]
@@ -418,7 +403,8 @@ function arrangeSections(form){
  const groups=layouts[key]
  if(!groups||!body||body.querySelector('.formSection'))return
  const nodes=[...body.children].filter(el=>el.id!=='alert'),points=[]
- for(const [anchor,title,icon]of groups){
+ for(const [anchor,name,icon]of groups){
+  const title=deskSay(name)
   let node=anchor==='.origin'?nodes[0]:anchor.startsWith('.')||anchor.startsWith('#')?body.querySelector(anchor):form.elements.namedItem(anchor)
   if(!node||!node.parentElement)continue
   while(node.parentElement&&node.parentElement!==body)node=node.parentElement

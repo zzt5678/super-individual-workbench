@@ -2,17 +2,11 @@
 .obWrap{max-width:720px;margin:clamp(8px,3vw,32px) auto var(--s-7)}
 .obHead h1{font-size:clamp(24px,2.6vw,34px);line-height:1.45;margin:4px 0 0}
 .obHead p{margin:10px 0 var(--s-5);color:var(--dim);font-size:var(--fs-md);line-height:1.8}
-.obSteps{margin-bottom:var(--s-4)}
 .obCard{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(18px,3vw,28px);box-shadow:var(--sh-1)}
 .obCard h2{font-size:var(--fs-xl);margin:4px 0 var(--s-4)}
-.obNo{color:var(--dim);font-size:var(--fs-sm)}
 .obField{display:flex;flex-direction:column;gap:6px;margin:0 0 var(--s-4);font-size:var(--fs-base);color:var(--ink-2)}
 .obField input,.obField textarea{width:100%}
 .obField textarea{min-height:110px;resize:vertical}
-.obAfter{display:flex;gap:10px;align-items:flex-start;margin:var(--s-4) 0;padding:12px 14px;background:var(--accent-wash);border-radius:var(--r-md);color:var(--ink);font-size:var(--fs-base);line-height:1.7}
-.obAfter svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--accent-strong)}
-.obAfter b{font-weight:var(--w-strong)}
-.obAfter.quiet{background:var(--wash)}
 .obBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center;margin-top:var(--s-4)}
 .obBtns .link:first-child{margin-right:auto}
 .obFoot{display:flex;justify-content:center;margin-top:var(--s-4)}
@@ -20,7 +14,7 @@
 .obNextHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .obNextHead h2{font-size:var(--fs-lg);margin:0}
 .obNextList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.obTry{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink);font-size:var(--fs-base);line-height:1.6}
+.obTry{display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:left;width:100%;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink);font-size:var(--fs-base);line-height:1.6}
 .obTry svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--accent-strong)}
 .obTry b{display:block;font-weight:var(--w-strong)}
 .obTry small{display:block;color:var(--dim);font-size:var(--fs-sm)}

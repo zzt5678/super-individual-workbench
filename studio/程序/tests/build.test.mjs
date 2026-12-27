@@ -66,7 +66,8 @@ test('构建：跨包约定的全局名都在、没有重名的顶层函数，Ch
  for(const m of code.matchAll(/^(?:async )?function\*? ?([\w$]+)/gm))seen.set(m[1],(seen.get(m[1])||0)+1)
  assert.deepEqual([...seen].filter(([,n])=>n>1),[])
  // Settings sections from the other packages take their reserved places.
- assert.match(code,/Settings\.register\(\{id:'ai',title:'AI',order:20,/)
+ // One AI: no second model form.
+ assert.doesNotMatch(code,/id:'ai',title:'AI'/)
  assert.match(code,/Settings\.register\(\{id:'connect',title:'连接我的 AI',order:30,/)
  assert.match(code,/Settings\.register\(\{id:'import',title:'导入聊天记录与资料',order:35,/)
 })

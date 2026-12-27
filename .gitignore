@@ -29,12 +29,31 @@ models.json
 设计任务-*.json
 内部设计任务-*.zip
 
+# Packages for one customer (they hold his activation) and evaluation reports (they name the service)
+*.app/
+*.dmg
+*.zip
+*改前.json
+*改后.json
+
 # Per-installation state and operator service configuration
 managed-service.json
 managed-device.pem
 ai-config.json
 ai-keys.json
+brain-model.json
+brain-model.local.json
+brain-calendars.json
+workshop-secrets.json
+machine-key
+machine-key.pub
+machine-hosts
+conversation.json
+public.json
+*激活码*.txt
+*.crt
 *.secret
 *.log
 .studio-operator/
+.studio-brain/
 studio-client/

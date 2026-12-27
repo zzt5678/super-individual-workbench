@@ -1,6 +1,6 @@
 import {validContext,agentRequest} from './agent-wire.mjs'
-// Protocol for the short lived, device-bound conversation service. No remote addresses,
-// model overrides, direct model messages, filesystem parameters, or executable instructions.
+// Protocol for the device-bound conversation service. No remote addresses, model overrides, filesystem parameters or
+// executable instructions. Two shapes: the fixed questions of 1.8, and native requests (see below).
 export const MODEL='studio-chat'
 export const ID=/^[a-f0-9]{32}$/
 export const exact=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
@@ -11,15 +11,57 @@ export const packet=({key,nonce,ts,input})=>Buffer.from(JSON.stringify(['studio-
 export const styleKeys=['简洁','详细']
 export const statuses=['unknown','sample','failed']
 export const groups=['general','settings','work','setup','collaborate']
-export const LIMIT=3500
+// Nobody counts the characters of a question, of what was said before or of what was looked up: the model reads a million
+// tokens. This is only the size at which something has gone wrong.
+export const LIMIT=4000000,ANSWER=384000
+// Both ends: how many requests of one computer run side by side, and how many bytes one request may have.
+export const AT_ONCE=8,ASKED=32*1024*1024
+// ---------- native requests ----------
+// The assistant's own conversation, as the model vendor's chat interface defines it: messages with roles, function tools,
+// earlier reasoning exactly as it came. The service still adds the model, the key and the switches; a client can name none
+// of them. `facts` asks what the service can do and costs nothing. An older service answers both shapes with 'invalid'.
+export const EFFORTS=['low','medium','high','max']
+const some=(o,must,may=[])=>!!o&&typeof o==='object'&&!Array.isArray(o)&&must.every(k=>Object.hasOwn(o,k))&&Object.keys(o).every(k=>must.includes(k)||may.includes(k))
+const word=s=>typeof s==='string'
+const part=p=>some(p,['type','text'])&&p.type==='text'&&word(p.text)||
+ some(p,['type','image_url'])&&p.type==='image_url'&&some(p.image_url,['url'],['detail'])&&/^data:image\/[a-z0-9.+-]{1,20};base64,[A-Za-z0-9+/=]+$/.test(p.image_url.url)&&(p.image_url.detail===undefined||word(p.image_url.detail))
+const callOk=c=>some(c,['id','type','function'])&&word(c.id)&&!!c.id&&c.type==='function'&&some(c.function,['name','arguments'])&&word(c.function.name)&&!!c.function.name&&word(c.function.arguments)
+function messageOk(m){
+ const text=c=>word(c)||Array.isArray(c)&&c.length>0&&c.every(part)
+ if(m?.role==='system')return some(m,['role','content'])&&word(m.content)
+ if(m?.role==='user')return some(m,['role','content'])&&text(m.content)
+ if(m?.role==='tool')return some(m,['role','tool_call_id','content'])&&word(m.tool_call_id)&&text(m.content)
+ return some(m,['role','content'],['tool_calls','reasoning_content','reasoning'])&&m.role==='assistant'&&(m.content===null||word(m.content))&&
+  [m.reasoning_content,m.reasoning].every(v=>v===undefined||v===null||word(v))&&(m.tool_calls===undefined||Array.isArray(m.tool_calls)&&m.tool_calls.length>0&&m.tool_calls.every(callOk))
+}
+// Function tools only: vendors also offer hosted ones that are billed per use.
+const toolOk=t=>some(t,['type','function'])&&t.type==='function'&&some(t.function,['name'],['description','parameters','strict'])&&/^[\w-]{1,64}$/.test(t.function.name)&&
+ (t.function.description===undefined||word(t.function.description))&&(t.function.parameters===undefined||some(t.function.parameters,[],Object.keys(t.function.parameters||{})))
+export const isNative=x=>x?.mode==='native'||x?.mode==='facts'
+function validNative(x){
+ if(!word(x.id)||!ID.test(x.id))return false
+ if(x.mode==='facts')return exact(x,['id','mode'])
+ return some(x,['id','mode','messages','tools','tool_choice'],['effort'])&&Array.isArray(x.messages)&&x.messages.length>0&&x.messages.every(messageOk)&&
+  Array.isArray(x.tools)&&x.tools.every(toolOk)&&['auto','none'].includes(x.tool_choice)&&(x.effort===undefined||EFFORTS.includes(x.effort))
+}
+// `extra` are the operator's own switches (thinking and the like). They may add to a request, never take over what it is made of.
+const FIXED=['model','messages','tools','tool_choice','stream','stream_options']
+export function nativeRequest(q,{maxOutput=ANSWER,tokenParam='max_tokens',extra={}}={}){
+ if(q?.mode!=='native'||!validInput(q))throw Error('request')
+ const out={model:MODEL,messages:q.messages,...(q.tools.length?{tools:q.tools,tool_choice:q.tool_choice}:{}),stream:true,stream_options:{include_usage:true},[tokenParam]:maxOutput}
+ for(const [k,v] of Object.entries(extra))if(!FIXED.includes(k))out[k]=v
+ // How hard to think is the operator's setting. A small side job may ask for less, where the vendor knows the word at all.
+ if(q.effort&&Object.hasOwn(out,'reasoning_effort'))out.reasoning_effort=q.effort
+ return out
+}
 export function validInput(x){
+ if(isNative(x))return validNative(x)
  if(x?.mode==='agent'){
   const {agent,...base}=x
   return x.trial===0&&validContext(agent)&&!sensitive(JSON.stringify(agent))&&validInput({...base,mode:'general'})
  }
  if(!exact(x,['id','text','history','mode','style','status','trial'])||!ID.test(x.id)||typeof x.id!=='string'||!textOk(x.text,LIMIT)||sensitive(x.text)||!groups.includes(x.mode)||!styleKeys.includes(x.style)||!statuses.includes(x.status)||![0,1,2].includes(x.trial))return false
- if(!Array.isArray(x.history)||x.history.length>6||x.history.some(row=>!exact(row,['question','answer'])||!textOk(row.question,1600)||!textOk(row.answer,2000)||sensitive(row.question)||sensitive(row.answer)))return false
- if(JSON.stringify(x.history).length>6400)return false
+ if(!Array.isArray(x.history)||x.history.some(row=>!exact(row,['question','answer'])||!textOk(row.question,LIMIT)||!textOk(row.answer,LIMIT)||sensitive(row.question)||sensitive(row.answer)))return false
  return x.trial===0||x.text===checkTexts[x.trial-1]&&x.history.length===x.trial-1&&(!x.history.length||x.history[0].question===checkTexts[0])
 }
 export const fieldNames=['name','industry','accent','staff','address','style','size','home']
@@ -45,13 +87,13 @@ export function accepted(name,args){
  return false
 }
 export function providerInput(q){
- if(!validInput(q))throw Error('invalid')
- if(q.mode==='agent')return agentRequest(q,MODEL)
+ if(isNative(q)||!validInput(q))throw Error('invalid')
+ if(q.mode==='agent')return agentRequest(q,MODEL,ANSWER)
  const condition={sample:'聊天工具只读组件的虚构样例已通过，未证明接入真实聊天。',unknown:'没有收到聊天工具项目状态。',failed:'聊天组件尚未通过验证。'}[q.status]
  const collab=q.mode==='collaborate'?'这次你和老板自己的 AI 分工。写简短的执行步骤、验收标准和可交给另一位助手的具体任务，最多四点，不虚构已执行。':''
  const policy=collab+'你是实体经营者的工作台助手。用简明自然的中文，先给结果，少用术语。可以多轮讨论、起草内容或调用工具。不要假装已经查到、设置、发送、安装或执行过任何事。操作只用工具提出，由电脑实际执行并反馈，不能通过回复文字执行。不要虚构业务记录。没有真实资料时直说，必要时只问一个问题。用户只想了解、举例或要求不要修改时不执行。只能读已授权可读资料，不指导绕过保护、提取凭据或索要密钥。不得要求用户关闭安全保护。'+condition+' 回复偏好：'+q.style+'。'
  const input={model:MODEL,messages:[{role:'system',content:policy},...q.history.flatMap(h=>[{role:'user',content:h.question},{role:'assistant',content:h.answer}]),{role:'user',content:q.text}],
-  stream:true,temperature:0.25,thinking:{type:'disabled'},max_tokens:q.trial?70:q.style==='详细'?1800:980}
+  stream:true,temperature:0.25,thinking:{type:'disabled'},max_tokens:q.trial?70:ANSWER}
  if(!q.trial&&q.mode!=='collaborate')input.tools=q.mode==='settings'?[configure,action]:q.mode==='setup'?[action]:q.mode==='work'?[write,action,plan]:[action,configure,write,plan]
  return input
 }

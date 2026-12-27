@@ -54,14 +54,28 @@ test('不是本机版时只给「复制给 AI」和经验包',()=>{
  assert(html.includes('复制给 AI')&&html.includes('下载经验包')&&!html.includes('创建连接'))
 })
 
-test('桌面对话版连接未读回时不报零，常规权限和审计默认折叠',async()=>{
- const {ctx}=load({deskUI:()=>true,api:async()=>({items:[{name:'纯交接',scope:'handoff',space:'private',projects:[],id:'tok_test',calls:1}],recent:[{name:'纯交接',tool:'get_queue',ok:true}],setup:{}})})
- assert.match(ctx.ConnectUI.inner(),/正在读取连接/)
- assert.doesNotMatch(ctx.ConnectUI.inner(),/还没有连接/)
+test('连接未读回时不报零；旧版本留下的专用连接说清已经不能用，只剩删除；最近的调用默认折叠',async()=>{
+ const {ctx}=load({api:async()=>({items:[{name:'纯交接',scope:'handoff',space:'private',projects:[],id:'tok_test',calls:1}],recent:[{name:'纯交接',tool:'get_queue',ok:true}],setup:{}})})
+ assert.match(ctx.ConnectUI.inner(),/正在读取连接/);assert.doesNotMatch(ctx.ConnectUI.inner(),/还没有连接/)
  await ctx.ConnectUI.load()
  const html=ctx.ConnectUI.inner()
- assert.match(html,/只接我交的事/)
+ assert.match(html,/已经不能用/);assert.doesNotMatch(html,/data-gw="level"/)
  assert.match(html,/class="setSection gwQuick"/)
  assert.match(html,/<details><summary>最近的调用/)
- assert.match(html,/<details><summary>更多权限和导入工具/)
+
+ // Work that waits for the connected AI is one row with a way in; without a connection there is no such row.
+ const my=n=>({connected:()=>n>0,count:()=>n,SAY:'处理工作台',queue:async()=>null})
+ const has=load({MyAI:my(2)}).ctx.ConnectUI.inner();assert.match(has,/有 2 件事在等你的 AI/);assert.match(has,/data-my="list"/)
+ assert.doesNotMatch(load({MyAI:my(0)}).ctx.ConnectUI.inner(),/在等你的 AI/)
+})
+
+test('已有的连接能改级别；改成直接办事要先说清楚，不同意就不改；专用连接不给改',async()=>{
+ const calls=[],asked=[];let yes=false
+ const items=[{id:'tok_1',name:'我的 Claude',scope:'propose',projects:[],space:'private',lastUsedAt:'',calls:0},{id:'tok_2',name:'纯交接',scope:'handoff',projects:[],space:'private',lastUsedAt:'',calls:0},{id:'tok_3',name:'单项目',scope:'read',projects:['p0'],space:'private',lastUsedAt:'',calls:0}]
+ const {ctx}=load({askSure:async t=>{asked.push(t);return yes},api:async(p,b)=>{calls.push([p,b]);return {items,recent:[{name:'我的 Claude',tool:'query_ledger',title:'查台账',ok:true,at:new Date().toISOString()}],setup:{}}}})
+ await ctx.ConnectUI.load();const html=ctx.ConnectUI.inner()
+ assert.equal(html.match(/data-gw="level"/g).length,2);assert.equal(html.match(/<option value="direct"/g).length,1);assert.match(html,/查台账/)
+ const el={value:'direct',dataset:{id:'tok_1'}},before=calls.length
+ await ctx.ConnectUI.act('level',el);assert.equal(calls.length,before);assert.match(asked[0],/整个公司的数据/)
+ yes=true;await ctx.ConnectUI.act('level',el);assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))),['gateway/tokens/tok_1/flags',{scope:'direct'}])
 })

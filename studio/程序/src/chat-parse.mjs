@@ -618,7 +618,7 @@ export const ChatParse=(()=>{
  // Who said it always comes from the transcript; the model's speaker is used only when the line has none.
  function merge(rules,ai,messages,{batch='local',name='聊天记录'}={}){
   const out=[],used=new Set()
-  const src=n=>({kind:'chat',name:cut(name+' · AI 整理',60),ref:refOf(batch,n)})
+  const src=n=>({kind:'chat',name:cut(name+' · 助手整理',60),ref:refOf(batch,n)})
   for(const x of ai||[]){
    if(!x||!kindNames[x.kind])continue
    // A quote that is not in the transcript gets no position match (it would take over an unrelated rule item there).
@@ -658,14 +658,16 @@ export const ChatParse=(()=>{
  }
  // ---------- old records: tables and documents ----------
  const SENSITIVE=/电话|手机|联系方式|社交账号|聊天账号|邮箱|身份证|银行|账号|卡号|密码|地址/
+ // The column that says what a row belongs to, in the words of different trades.
+ const FOR=/项目|订单|工单|服务单|班级/
  const tableKinds={
-  project:{label:'项目清单',name:/^(?:项目|项目名|项目名称|工程|工程名称|楼盘|项目简称)$/,extra:/客户|业主|面积|风格|状态|阶段|类型|开工|完工|交付|预算|造价|负责人|设计师|备注|户型/},
-  people:{label:'同事名单',name:/^(?:姓名|名字|员工|同事|员工姓名|成员)$/,extra:/岗位|职位|职务|角色|部门|称呼|昵称|别名|入职/},
+  project:{label:'项目清单',name:/^(?:项目|项目名|项目名称|工程|工程名称|楼盘|项目简称|(?:订单|工单|服务单|单子|班级|案子)(?:名|名称)?)$/,extra:/客户|业主|面积|风格|状态|阶段|类型|开工|完工|交付|预算|造价|负责人|设计师|备注|户型/},
+  people:{label:'同事名单',name:/^(?:姓名|名字|员工|同事|成员|(?:员工|老师|店员|技师|师傅)(?:姓名)?)$/,extra:/岗位|职位|职务|角色|部门|称呼|昵称|别名|入职/},
   client:{label:'客户名单',name:/^(?:客户|客户名|客户姓名|业主|甲方|客户名称)$/,extra:/来源|项目|需求|预算|备注|面积|风格|签约/},
   supplier:{label:'供应商',name:/^(?:供应商|厂家|厂商|品牌|商家|供货商|合作方|供应商名称)$/,extra:/品类|类别|主营|材料|联系人|评价|备注|账期|交货期|合作/},
-  price:{label:'报价与材料价格',name:/^(?:材料|品名|名称|产品|项目内容|物料|主材|材料名称|产品名称)$/,need:/单价|价格|报价|金额|费用|市场价|成本|售价/,extra:/规格|型号|单位|品牌|供应商|备注|数量|日期/},
+  price:{label:'报价与价格',name:/^(?:材料|品名|名称|产品|项目内容|物料|主材|材料名称|产品名称|(?:商品|货品|菜品|课程)(?:名|名称)?|菜名)$/,need:/单价|价格|报价|金额|费用|市场价|成本|售价/,extra:/规格|型号|单位|品牌|供应商|备注|数量|日期/},
   lesson:{label:'经验做法',name:/^(?:问题|教训|经验|事故|返工原因|踩坑|注意事项|情况|问题描述|坑)$/,extra:/做法|解决|改进|措施|对策|以后怎么做|处理|项目|原因|结果/},
-  asset:{label:'资料清单',name:/^(?:资料|资料名|资料名称|文件|文件名|图纸|图纸名称)$/,need:/项目/,extra:/路径|位置|类型|空间|版本|说明|备注/}
+  asset:{label:'资料清单',name:/^(?:资料|资料名|资料名称|文件|文件名|图纸|图纸名称)$/,need:FOR,extra:/路径|位置|类型|空间|版本|说明|备注/}
  }
  const kindLabel=k=>tableKinds[k]?.label||'其他表格'
  // Recognises a pasted table (tab text from Excel, or CSV). Returns null when the text is not tabular.
@@ -679,6 +681,8 @@ export const ChatParse=(()=>{
    const nameAt=headers.findIndex(h=>v.name.test(h.replace(/\s+/g,'')))
    if(nameAt<0)return [k,0,nameAt]
    if(v.need&&!headers.some(h=>v.need.test(h)))return [k,0,nameAt]
+   // 「学员、班级、备注」 lists the students: the class is only a column there.
+   if(k==='project'&&nameAt>0&&/^(?:学员|学生|孩子|家长|姓名|设备|(?:商品|货品|产品)(?:名|名称)?|品名)/.test(headers[0]))return [k,0,nameAt]
    return [k,1+headers.filter(h=>v.extra.test(h)).length+(v.need?1.5:0),nameAt]
   }).sort((a,b)=>b[1]-a[1])
   let [kind,score,nameAt]=scores[0]
@@ -715,7 +719,7 @@ export const ChatParse=(()=>{
  const tableMessages=t=>t.rows.map((r,i)=>({n:i+1,speaker:'',time:'',text:rowText(r),kind:'row'}))
  function tableItems(s,t,opts={}){
   const batch=opts.batch||'local',source={kind:'chat',name:cut(opts.name||t.label,60),doc:true}
-  const items=[],people=staff(s)
+  const items=[],people=staff(s),priced=/材料|主材|物料/.test(t.nameCol)?'材料价格':'价格'
   t.rows.forEach((row,i)=>{
    const n=i+1,name=String(row[t.nameCol]||'').trim()
    const add=(kind,payload,conf)=>{if(items.length<2000)items.push({source:{...source,ref:refOf(batch,n)},kind,payload,quote:cut(rowText(row),200),speaker:'',when:'',confidence:clamp(conf),key:'chat:'+batch+':'+n+':'+kind})}
@@ -743,13 +747,13 @@ export const ChatParse=(()=>{
    }else if(t.kind==='supplier'){
     if(name)add('memory',{text:cut('供应商 '+name+(restOf(row,[t.nameCol])?'：'+restOf(row,[t.nameCol]):''),500),tags:['供应商']},0.6)
    }else if(t.kind==='price'){
-    if(name)add('memory',{text:cut('材料价格：'+name+'（'+restOf(row,[t.nameCol])+'）',500),tags:['报价','材料价格']},0.6)
+    if(name)add('memory',{text:cut(priced+'：'+name+'（'+restOf(row,[t.nameCol])+'）',500),tags:['报价',priced]},0.6)
    }else if(t.kind==='lesson'){
-    const problem=String(row[t.nameCol]||'').trim(),fix=pick(row,/做法|解决|改进|措施|对策|以后怎么做|处理/),project=pick(row,/项目/)
+    const problem=String(row[t.nameCol]||'').trim(),fix=pick(row,/做法|解决|改进|措施|对策|以后怎么做|处理/),project=pick(row,FOR)
     const pid=(s.projects||[]).find(p=>p.name===project)?.id
     if(problem)add('lesson',{problem:cut(problem,600),...(fix?{fix:cut(fix,600)}:{}),...(pid?{project}:{})},0.65)
    }else if(t.kind==='asset'){
-    const project=pick(row,/项目/),pid=(s.projects||[]).find(p=>p.name===project)?.id
+    const project=pick(row,FOR),pid=(s.projects||[]).find(p=>p.name===project)?.id
     if(name&&pid)add('asset',{project,title:cut(name,120),body:cut(restOf(row,[t.nameCol]),1500)||cut(name,120),...(pick(row,/路径|位置/)?{path:cut(pick(row,/路径|位置/),300)}:{})},0.6)
     else if(name)add('memory',{text:cut('资料：'+rowText(row),500),tags:['资料']},0.4)
    }else{
@@ -827,9 +831,11 @@ export const ChatParse=(()=>{
   if(u8[0]===0xd0&&u8[1]===0xcf&&u8[2]===0x11&&u8[3]===0xe0)return '旧版办公文件'
   return ''
  }
- // A fictional group chat for the 「试试示例」 button (people and projects match the demo data).
- function sample(day){
+ // A fictional group chat for the 「试试示例」 button (people and projects match the demo data). plain: the same kind of
+ // talk in a trading firm, for everybody who does not design rooms.
+ function sample(day,plain=false){
   const d=isDay(day)?day:new Date().toISOString().slice(0,10),a=addDays(d,-2),b=addDays(d,-1)
+  if(plain)return ['—————  '+a+'  —————','我  09:12','@小林 街口火锅店周五的货，周四前把单子发我看一下','小林  09:15','好的，我周四上午发你','丙先生（街口火锅店）  10:40','这次希望牛油多两箱，毛肚不要太厚','我  10:52','牛油就按 12 箱配，价格跟上次一样，定了','老赵  14:20','街口火锅店的送货单又少写了一行，上次也是这样','我  14:31','以后装车前都照着单子核对一遍，两个人签字再走','—————  '+b+'  —————','小周  08:30','南门面馆的货明天送到，供应商的冻品报价 680 元一件','我  08:45','@小周 麻烦明天把签收单的照片发群里','小周  08:46','收到','小林  16:05','老板，中秋礼盒的价格表您确认一下','我  16:10','好的我明天给你答复','老赵  16:40','新到的样品我下周一带去给丙先生看','小林  17:22','[图片]','小林  17:23','介绍一下，这位是新来的小陈，负责仓库'].join('\n')
   return ['—————  '+a+'  —————','我  09:12','@橙鹿 光影庭院餐厅的软装方案，周四前发我看一下','橙鹿  09:15','好的，我周四上午发你','甲女士（光影庭院业主）  10:40','餐厅灯光希望暖一点，吊灯不要太低，孩子个子高','我  10:52','餐厅吊灯就按 2700K 来，离桌面 75 公分，定了','灰鲸  14:20','光影庭院的餐厅立面又漏了插座位置，上次也是这样','我  14:31','以后都在立面图上标插座和开关，交图前自己核一遍','—————  '+b+'  —————','蓝雀  08:30','原木公寓木工明天进场，甲方建材的岩板报价 680 元一平，色号 YB-203','我  08:45','@蓝雀 麻烦明天把进场照片发群里','蓝雀  08:46','收到','紫兔  16:05','老板，书墙小宅的提案封面您确认一下','我  16:10','好的我明天给你答复','橙鹿  16:40','窗帘样品我下周一带去工地给甲女士看','青松鼠  17:22','[图片]','青松鼠  17:23','介绍一下，这位是新来的金燕，负责助理设计'].join('\n')
  }
  return {parse,formats,kinds,kindNames,kindOf,readStamp,context,hashes,digest,cleanName,guess,match,includeSpeakers,groupProject,extract,aliasItems,summary,locate,merge,transcript,parts,refOf,parseRef,csvRows,table,tableKinds,kindLabel,tableMessages,tableItems,tableStopped,rawSpeakers,paragraphs,proseMessages,rawMessages,proseItems,sniff,decode,unreadable,htmlText,sample,rules:R}

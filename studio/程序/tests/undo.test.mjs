@@ -28,7 +28,7 @@ test('撤回带文件的交付不留下孤儿资料；已被引用的资料先�
  let s=demoData(d),assets=s.assets.length
  s=act(s,{type:'o-result',id:'t3',body:'',file:'blob_board',filename:'意向板.png'})
  const key=last(s),asset=s.assets[0].id
- assert.equal(s.assets.length,assets+1);assert.equal(s.assets[0].rights,'内部复用');assert.match(s.changes[0].settled,/设计库/)
+ assert.equal(s.assets.length,assets+1);assert.equal(s.assets[0].rights,'内部复用');assert.match(s.changes[0].settled,/资料库/)
  const undone=act(s,{type:'o-undo',id:'t3',key})
  assert.equal(undone.assets.length,assets);assert.deepEqual(undone.changes[0].files,['blob_board'])
  assert.doesNotThrow(()=>auditState(undone,new Set()))
@@ -91,7 +91,7 @@ test('交付件默认所内可复用，可以改复用范围；有项目引用�
  let s=demoData(d)
  const a=s.assets.find(x=>x.rights==='禁止复用')
  s=act(s,{type:'asset-scope',id:a.id,rights:'内部复用'})
- assert.equal(s.assets.find(x=>x.id===a.id).rights,'内部复用');assert.match(s.changes[0].msg,/所内可复用/)
+ assert.equal(s.assets.find(x=>x.id===a.id).rights,'内部复用');assert.match(s.changes[0].msg,/公司内可复用/)
  assert.equal(scopeLabels['禁止复用'],'不外发（仅限本项目）')
  s=act(s,{type:'link',project:'p1',asset:a.id})
  assert.throws(()=>act(s,{type:'asset-scope',id:a.id,rights:'禁止复用'}),/引用/)

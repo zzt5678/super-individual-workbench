@@ -113,7 +113,7 @@ function hydrate(scope){
 function recommendations(id){
  const picks=suggestions(s,id)
  if(!picks.length)return ''
- return bar('可借鉴的旧案',b('查看设计库','pick:'+id,'link','arrow-right'))+hint('按风格、空间与设计说明匹配。只列已交付案例中允许内部复用的最新版本。')+
+ return bar(designs()?'可借鉴的旧案':'以前的资料，可以参考',b('打开'+deskTerms().library,'pick:'+id,'link','arrow-right'))+hint(designs()?ended('按风格、空间与设计说明匹配。只列已交付案例中允许内部复用的最新版本。'):'按说明里的字匹配。只列'+deskSay(ended('已交付的项目'))+'里允许公司内部复用的最新版本。')+
  picks.map(({asset:r,why})=>'<button class="rec" data-act="asset:'+r.id+'">'+thumb(r)+'<span><b>'+h(r.title)+'</b><small>'+h(p(r.project).name)+' · '+h(why)+'</small></span>'+ic('chevron-right')+'</button>').join('')
 }
 async function attachPicture(file){
@@ -141,12 +141,12 @@ async function exportPackage(id){
     name='resource-'+(list.length+1)+'.'+suffix
     files.push([name,new Uint8Array(await blob.arrayBuffer())])
    }else reason='未找到原件'
-  }else reason=a.path?'仅登记路径，需自行核对原件':'仅设计说明或未支持的格式'
+  }else reason=a.path?'仅登记路径，需自行核对原件':'只有文字说明，或格式不支持'
   list.push({id:r.id,title:r.title,version:r.version,filename:name,missing:reason})
  }
  ensure(current===space,'空间已切换')
  const manifest={...job.packet,files:list}
  files.push(['brief.json',JSON.stringify(manifest,null,2)],['brief.txt',instructions(job.packet)+'\n\n附件清单\n'+list.map(r=>r.title+'　'+(r.filename||r.missing)).join('\n')])
- download('内部设计任务-'+id+'.zip',archive(files))
+ download((designs()?'内部设计任务-':'内部任务-')+id+'.zip',archive(files))
  closeDialog();notice('已准备本地任务包，含 '+(files.length-2)+' 份原件')
 }

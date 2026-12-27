@@ -7,7 +7,7 @@
 .skOpen,.skRecord{width:100%;text-align:left;justify-content:start;gap:20px;min-width:0;overflow-wrap:anywhere}
 .skOpen>:is(.photo,.fileTile){width:clamp(90px,10.7vw,161px);height:112px;flex:none}
 .skOpen small,.skRecord small{font-size:12px;line-height:1.7}
-.skOpen b,.skRecord b{display:block;line-height:1.45;margin:5px 0;font-family:var(--serif);font-size:20px;letter-spacing:.02em}
+.skOpen b,.skRecord b{display:block;line-height:1.45;margin:5px 0;font-family:var(--font-sans);font-size:20px;letter-spacing:0}
 .skRecord b{font-size:16px;font-family:inherit}
 .skRecord>span:first-child{flex:1}
 .skRecord .chip{background:var(--accent-wash);color:var(--accent-strong);flex:none}
@@ -18,7 +18,7 @@
 .skillSample>.photo{aspect-ratio:2.65;height:auto;border-radius:0}
 .skillSample>div{padding:19px 22px 22px}
 .skillSample small{font-size:var(--fs-xs);letter-spacing:.035em;color:var(--accent-strong)}
-.skillSample h2{font:600 22px/1.55 var(--serif);margin:7px 0}
+.skillSample h2{font:600 22px/1.55 var(--font-sans);margin:7px 0}
 .skillSample p,.measure p{color:var(--ink-2);line-height:1.78;font-size:14px}
 .skillSample button{margin-top:16px;padding:7px 16px}
 .skillSample .plain{background:var(--paper)}

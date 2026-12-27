@@ -1,9 +1,10 @@
-// The same day view is used on the local Mac and in the explicitly marked sample.
+// The home page and the main menu of every edition.
 // All numbers are links into existing work, people, projects and knowledge records.
 const DayView=(()=>{
- const enabled=()=>typeof document!=='undefined'&&typeof document.querySelector==='function'&&!!document.querySelector('meta[name="studio-conversation"],meta[name="studio-day-preview"]')
- const prefs=()=>globalThis.deskPrefs||{project:'项目',library:'资料库'}
+ // Words of the installed industry pack; an answer without one of them falls back to the plain word.
+ const prefs=()=>{const v=globalThis.deskPrefs||{};return {project:v.project||'项目',library:v.library||'资料库',staff:v.staff||'员工'}}
  const title=()=>prefs().project
+ const chat=()=>typeof BossChat==='undefined'?null:BossChat
  const key=()=>space+'|'+d
  let cached=null,ui={key:''}
  function reset(){
@@ -22,33 +23,51 @@ const DayView=(()=>{
  const num=n=>'<span class="dyCount">'+n+'</span>'
  const label=(v,cls='')=>'<span class="dyStatus '+cls+'">'+h(v)+'</span>'
  const heading=(name,value,actions)=>'<div class="dyHeading"><h2>'+h(name)+(value===null?'':num(value))+'</h2><div class="dyTools">'+actions+'</div></div>'
- function plain(icon,headline,action,name){
-  return '<div class="dyZero"><span class="dyEmblem">'+ic(icon)+'</span><span>'+h(headline)+'</span>'+b(name,action,'dyAction','plus')+'</div>'
+ function plain(headline,action,name){
+  return '<div class="dyZero"><span>'+h(headline)+'</span>'+b(name,action,'dyAction','plus')+'</div>'
+ }
+ const shown=()=>!!(chat()?chat().visible():false)
+ // Which menu entry a page belongs to: the library is part of 公司资产, the two detail lists of the lessons stay under 经验库.
+ const pageOf=v=>v===2?14:v===5||v===10?9:v===6||v===7?1:v
+ const places=(terms=prefs())=>[[0,'今天','sun','nav:0'],[13,'日程','calendar-days','co:calendar'],[8,'派活','send','txQueue'],[1,terms.project,'folder-kanban','nav:1'],[3,terms.staff,'users-round','nav:3'],[14,'公司资产','archive','co:ledgers'],[9,'经验库','book-open','nav:9']]
+ function menu(){
+  const row=(icon,name,action,now)=>button(action,ic(icon)+'<span>'+h(name)+'</span>'+ic('chevron-right'),'dyMenuRow'+(now?' isHere':''),now?'aria-current="page"':'')
+  const here=project?1:pageOf(view)
+  openBox('更多','<div class="dyMenu">'+places().slice(3).map(([i,name,icon,action])=>row(icon,name,action,here===i)).join('')+'</div><div class="dyMenu">'+
+   row('search','搜索','search')+(space==='demo'&&showcase?'':row('layout-grid',space==='demo'?'返回我的工作台':'工作台与示例',space==='demo'?'swap':'oSpace'))+row('settings-2','设置','oSettings',view===11)+'</div>')
  }
  function mast(){
   const data=view===0&&!project?snapshot():null
   const count=(data?data.home:D.home(s,d)).badges.dispatch
   const terms=prefs()
-  const nav=[[0,'今天','sun','nav:0'],[8,'派活','send','txQueue'],[1,terms.project,'folder-kanban','nav:1'],[3,'员工','users-round','nav:3'],[2,terms.library,'library-big','nav:2'],[9,'经验库','book-open','nav:9']]
-  const items=nav.map(([i,name,icon,action])=>{
-   const chosen=project?i===1:view===i||i===9&&[5,10].includes(view)
+  const here=project?1:pageOf(view)
+  const entry=([i,name,icon,action],more='')=>{
+   const chosen=here===i
    const mark=i===8&&count?'<span class="count pip" aria-label="'+count+' 条要处理">'+count+'</span>':''
-   return button(action,ic(icon)+'<span class="dyNavName">'+h(name)+'</span>'+mark,'navbtn'+(chosen?' chosen':''),chosen?'aria-current="page"':'')
-  }).join('')
-  const real=deskUI()||showcase&&enabled()
-  const tools=ib('搜索（⌘K）','search','search')+(space==='demo'?b(showcase?'示例数据':'返回我的工作台',showcase?'demoReset':'swap','dyDemo',showcase?'refresh-cw':'arrow-left'):ib('工作台与示例','oSpace','layout-grid'))+
-   ib('设置','oSettings','settings-2')+
-   (real?button('day:help',ic('sparkles')+'<span>助手</span>','dyHelp','aria-label="打开助手" aria-controls="dayPanel" aria-expanded="'+SideDesk.visible()+'"'):'')
-  const name=brand.name||(space==='demo'?'示例参考':'老板工作台')
+   return button(action,ic(icon)+'<span class="dyNavName">'+h(name)+'</span>'+mark,'navbtn'+(chosen?' chosen':'')+more,chosen?'aria-current="page"':'')
+  }
+  // A phone holds five places: the rest of the menu is one tap further, and the assistant sits in the middle under the thumb.
+  const [today,plan,work,...rest]=places(terms)
+  const helper=button('day:help',(chat()?.icon||ic('message-circle'))+'<span class="dyNavName">助手</span>','navbtn dyThumb dyMidThumb'+(view===12?' chosen':''),'aria-label="打开助手" data-chat-door aria-expanded="'+shown()+'"')
+  const other=rest.some(([i])=>i===here)||view===11
+  const items=entry(today)+entry(plan)+helper+entry(work)+rest.map(x=>entry(x,' dyWide')).join('')+
+   button('day:menu',ic('layout-grid')+'<span class="dyNavName">更多</span>','navbtn dyThumb'+(other?' chosen':''),'aria-label="更多页面"'+(other?' aria-current="page"':''))
+  const mod=typeof submitKeys==='function'?submitKeys():'',keys=k=>mod?'（'+mod+(mod==='Ctrl'?'+':'')+k+'）':''
+  // On a wide screen the menu stands at the side and these carry their names; in the bar on top only the picture shows.
+  const tool=(name,action,icon,cls='',hint='',now=false)=>button(action,ic(icon)+'<span class="dyToolName">'+h(name)+'</span>'+(hint?'<kbd>'+h(hint)+'</kbd>':''),'icon dyTool '+cls+(now?' chosen':''),'aria-label="'+h(name)+'" title="'+h(name+(hint?'（'+hint+'）':''))+'"'+(now?' aria-current="page"':''))
+  const tools=tool('搜索','search','search','dySearch',mod?mod+(mod==='Ctrl'?'+':'')+'K':'')+(space==='demo'?b(showcase?'示例数据':'返回我的工作台',showcase?'oSpace':'swap','dyDemo',showcase?'info':'arrow-left'):tool('工作台与示例','oSpace','layout-grid','dySpace'))+
+   tool('设置','oSettings','settings-2','dySettings','',view===11)+
+   button('day:help',(chat()?.icon||ic('message-circle'))+'<span>助手</span>','dyHelp','aria-label="打开助手" title="助手'+keys('J')+'" data-chat-door aria-expanded="'+shown()+'"')
+  const name=space==='demo'?'示例公司':brand.name||'老板工作台'
   const logoMark=space==='demo'?logo:firmMark()
   return '<div class="cap dyCap">'+button('nav:0',logoMark+'<span>'+h(name)+'</span>','brand','title="'+h(name)+'"')+'<nav aria-label="主菜单">'+items+'</nav><div class="utils">'+tools+'</div></div>'
  }
  function top(x){
-  const when=fmt(d)+'  星期'+wday(d).slice(1)
-  const label=space==='private'&&globalThis.ownerAddress?globalThis.ownerAddress+'的工作台':'今日概览'
+  const when=fmt(d)+' 星期'+wday(d).slice(1)
+  const label=space==='private'&&globalThis.ownerAddress?globalThis.ownerAddress+'，今天的安排':'今天的安排'
   const actions=(x.empty&&!showcase?b('查看示例','swap','dyGhost','layout-grid'):b('今日简报','day:brief','dyGhost','file-text'))+
    (x.home.counts.waiting||x.home.counts.blocked?b('记交回','txImport','dyGhost','clipboard-check'):'')+
-   b('交代工作',deskUI()?'day:work':'oEntry','dyPrimary','plus')
+   b('交代工作','oEntry','dyPrimary','plus')
   return '<div class="dyTop"><div class="dyTitle"><h1>'+h(label)+'</h1><time datetime="'+h(d)+'">'+h(when)+'</time></div><div class="dyActions">'+actions+'</div></div>'
  }
  const separator=(parts)=>parts.filter(Boolean).map(h).join('<i aria-hidden="true">·</i>')
@@ -81,7 +100,7 @@ const DayView=(()=>{
   const head=heading('待我处理',c.title,(x.focus.length?ib('记个待办','day:note','plus','dyAdd'):'')+more('day:all','全部工作'))
   const intro=c.inbox?button('oInbox',ic('bell')+'<span>有 '+c.inbox+' 条提议待确认</span>'+ic('chevron-right'),'dyBanner'):''
   let body='<ul class="dyFocusList">'+shown.map(focusRow).join('')+'</ul>'
-  if(!list.length)body='<div class="dyClear">'+ic('circle-check')+'<strong>'+h(ui.tab!=='all'?'没有'+active[1]+'的事项':x.empty?'今天还没安排工作':x.doneToday.length?'今天已办完 '+x.doneToday.length+' 件事':'暂时没有需要处理的事')+'</strong>'+
+  if(!list.length)body='<div class="dyClear"><strong>'+h(ui.tab!=='all'?'没有'+active[1]+'的事项':x.empty?'今天还没安排工作':x.doneToday.length?'今天已办完 '+x.doneToday.length+' 件事':'暂时没有需要处理的事')+'</strong>'+
     (ui.tab!=='all'?b('查看全部','day:tab:all','dyAction'):b('记个待办','day:note','dyAction','notebook-pen'))+'</div>'
   if(list.length>4)body+=b(ui.more?'收起':'展开余下 '+(list.length-4)+' 件','day:more','dyExpand','chevron-down')
   const track=c.waiting?button('oList:owed','<span>等交回</span><b>'+c.waiting+'</b>'+(c.unsent?'<small>'+c.unsent+' 未发</small>':'')+(c.poke?'<small>'+c.poke+' 该催</small>':'')+ic('chevron-right'),'dyFollowLink'):''
@@ -100,10 +119,10 @@ const DayView=(()=>{
   if(!x.teamRisk.length)ui.team='all'
   const team=ui.team==='risk'?x.teamRisk:x.people
   const filter=x.teamRisk.length||ui.team==='risk'?button('day:risk','需跟进 '+x.teamRisk.length,'dyRiskFilter','aria-pressed="'+(ui.team==='risk')+'"'):''
-  const head=heading('员工状态',x.people.length,filter+more('nav:3'))
+  const head=heading(prefs().staff+'状态',x.people.length,filter+more('nav:3'))
   const rows='<div class="dyCrewHead"><span>在岗</span><span>进度</span><span class="dyGiven">今日新派</span><span>未完</span><span>近 30 天完成</span></div>'+team.slice(0,5).map(person).join('')
   const tail=team.length>5?b('查看全部 '+team.length+' 人','day:staff','dyExpand','users-round'):''
-  return '<section class="dyPanel dyCrew" aria-label="员工状态">'+head+(team.length?rows+tail:x.people.length?b('目前没有需要跟进的人 · 查看全部','day:risk','dyExpand'):plain('users-round','还没添加员工','oMates','添加员工'))+'</section>'
+  return '<section class="dyPanel dyCrew" aria-label="'+h(prefs().staff)+'状态">'+head+(team.length?rows+tail:x.people.length?b('目前没有需要跟进的人 · 查看全部','day:risk','dyExpand'):plain('还没添加'+prefs().staff,'oMates','添加'+prefs().staff))+'</section>'
  }
  const projectStatus=g=>g.block?label('受阻 '+g.block,'isRisk'):g.late?label('逾期 '+g.late,'isRisk'):g.review?label('待验收 '+g.review,'isReview'):g.today?label('今天到期','isSoon'):g.active.length?label('进行中','isNormal'):label('暂无待办')
  function projectRow(g,quiet){
@@ -117,15 +136,15 @@ const DayView=(()=>{
  function projects(x){
   const quiet=new Map(quietProjects(s,d).map(z=>[z.id,z.days]))
   const tools=ib('新建'+title(),'newProject','plus','dyAdd')+more('day:live','全部')
-  return '<section class="dyPanel dyProjects" aria-label="进行中的'+h(title())+'">'+heading('进行中的'+title(),x.projects.length,tools)+(x.projects.length?x.projects.slice(0,4).map(row=>projectRow(row,quiet.get(row.project.id))).join(''):plain('folder-kanban','还没有进行中的'+title(),'newProject','新建'+title()))+'</section>'
+  return '<section class="dyPanel dyProjects" aria-label="进行中的'+h(title())+'">'+heading('进行中的'+title(),x.projects.length,tools)+(x.projects.length?x.projects.slice(0,4).map(row=>projectRow(row,quiet.get(row.project.id))).join(''):plain('还没有进行中的'+title(),'newProject','新建'+title()))+'</section>'
  }
  function assets(x){
-  const rows={docs:[prefs().library,x.docs.length,'library-big','nav:2'],lessons:['经验库',x.skills.count,'book-open','slLibrary'],delivered:['已交付',x.finished.length,'archive','day:closed']}
+  const rows={docs:[prefs().library,x.docs.length,'library-big','nav:2'],lessons:['经验库',x.skills.count,'book-open','slLibrary'],delivered:[ended('已交付'),x.finished.length,'archive','day:closed']}
   const active=ui.assets
   const bar=Object.entries(rows).map(([k,[caption,n,icon]])=>button('day:asset:'+k,'<span>'+ic(icon)+h(caption)+'</span><b>'+n+'</b>','dyAssetTab','aria-pressed="'+(k===active)+'"')).join('')
-  const list=active==='docs'?x.docs.slice(0,2).map(a=>({name:a.title,meta:[a.kind,a.ver?'v'+a.ver:''].filter(Boolean).join(' · '),icon:a.kind==='模型'?'box':/图/.test(a.kind)?'file-image':'file-text',act:'asset:'+a.id})):
+  const list=active==='docs'?x.docs.slice(0,2).map(a=>({name:a.title,meta:[assetKind(s,a.kind),a.ver?'v'+a.ver:''].filter(Boolean).join(' · '),icon:a.kind==='模型'?'box':/图/.test(a.kind)?'file-image':'file-text',act:'asset:'+a.id})):
    active==='lessons'?x.skills.recent.map(e=>({name:e.title,meta:e.status,icon:'book-open',act:slOpenAct(e)})):
-   x.finished.slice(0,2).map(a=>({name:a.name,meta:a.closedUnknown?'已交付':String(a.closed).slice(0,10),icon:'archive',act:'project:'+a.id}))
+   x.finished.slice(0,2).map(a=>({name:a.name,meta:a.closedUnknown?ended('已交付'):String(a.closed).slice(0,10),icon:'archive',act:'project:'+a.id}))
   const add=active==='docs'?(s.projects.length?'assetNew':'slNote'):active==='lessons'?'slNote':'day:live'
   const action=active==='docs'?(s.projects.length?'添加资料':'记一条经验'):active==='lessons'?'记经验':'看进行中的'+title()
   const recent=list.slice(0,2).map(r=>button(r.act,ic(r.icon)+'<span>'+h(r.name)+'</span><small>'+h(r.meta)+'</small>'+ic('chevron-right'),'dyAssetRow','title="'+h(r.name)+'"')).join('')
@@ -142,22 +161,36 @@ const DayView=(()=>{
   const h=x.home.counts
   const due=dueCases()
   const row=(txt,k,act,icon)=>button(act,ic(icon)+'<span>'+txt+'</span><b>'+k+'</b>','dyMinor')
-  const actions=[row('随手记',x.notes.length,'day:notes','notebook-pen'),row('近期约定',x.day.next.length,'oList:next','calendar-days'),row('近 7 天办完',x.recently.length,'day:recent','check-check')]
+  const actions=[row('随手记',x.notes.length,'day:notes','notebook-pen'),row('近 7 天办完',x.recently.length,'day:recent','check-check')]
+  // Only what was agreed for a piece of work. The calendar has its own place, so an empty count here would deny it.
+  if(x.day.next.length)actions.push(row('近期约定',x.day.next.length,'oList:next','calendar-days'))
   if(x.upcoming.length)actions.push(row('接下来',x.upcoming.length,'day:upcoming','clock-3'))
   if(h.held)actions.push(row('明天再看',h.held,'oList:held','history'))
   if(due.length)actions.push(row('待回访',due.length,'day:follow','bell'))
   const history=undoList(s).slice(0,5)
-  return '<div class="dyTail">'+actions.join('')+b('详细日程','oLegacy','dyMinor','calendar-days')+'</div>'+(history.length?'<details class="dyHistory"><summary>最近操作</summary>'+recentOps(history,'').replace('<h2></h2>','')+'</details>':'')
+  return '<div class="dyTail">'+actions.join('')+b('详细日程','co:calendar','dyMinor','calendar-days')+'</div>'+(history.length?'<details class="dyHistory"><summary>最近操作</summary>'+recentOps(history,'').replace('<h2></h2>','')+'</details>':'')
  }
  function page(){
   const x=snapshot()
   if(!ui.pinned)ui.assets=x.docs.length?'docs':x.skills.count?'lessons':x.finished.length?'delivered':'docs'
-  return '<div class="ownerDay">'+top(x)+justDoneStrip()+'<div class="dyGrid">'+focus(x)+staff(x)+projects(x)+assets(x)+'</div>'+tail(x)+'</div>'
+  // The day and the box for the assistant on top. Below, his own work on the left; the calendar, what runs out, and the people on the right.
+  const co=typeof CompanyUI==='undefined'?null:CompanyUI
+  const day=[co?.homeAgenda?.(),co?.homeAlerts?.()].filter(Boolean).map(html=>'<div class="dyPanel dyAgenda">'+html+'</div>').join('')
+  return '<div class="ownerDay">'+top(x)+(chat()?chat().home():'')+justDoneStrip()+'<div class="dyGrid"><div class="dyMain">'+focus(x)+projects(x)+'</div><div class="dySide">'+day+staff(x)+assets(x)+'</div></div>'+tail(x)+'</div>'
  }
  function info(id){
   const item=Owner.summary(s,d).todos.find(t=>t.id===id)
   if(!item)return notice('待办已更新')
-  openBox('我的待办',row('内容',item.body)+row('截止',item.due?fmt(item.due):'未设置')+toolsBar(b('办完了','day:done:'+id,'mainBtn','check'),b('转成任务','oJot:'+id,'plain','plus')))
+  openBox('我的待办',row('内容',item.body)+row('截止',item.due?fmt(item.due):'未设置')+toolsBar(b('办完了','day:done:'+id,'mainBtn','check'),b('挪到明天','day:tomorrow:'+id,'plain','calendar-days'),b('改日期','day:date:'+id,'plain'),b('转成任务','oJot:'+id,'plain','plus')))
+ }
+ // Moving it writes the line again with the new day and closes the old one, as the assistant does; both can be undone.
+ function moved(id,due){
+  const item=Owner.summary(s,d).todos.find(t=>t.id===id);if(!item){notice('待办已更新');return null}
+  return {type:'o-entry',owner:'self',body:item.body,due:due||'',...(item.title?{title:item.title}:{}),...(item.project?{project:item.project}:{}),jot:id}
+ }
+ function dateBox(id){
+  const item=Owner.summary(s,d).todos.find(t=>t.id===id);if(!item)return notice('待办已更新')
+  openBox('改日期',row('内容',item.title||item.body)+field('哪天办（空着就是不限日期）','due',item.due||'','date',10,false),'dayMove:'+id,'改好了')
  }
  function personalRow(t,done=false){
   return button(done?'day:past:'+t.id:'day:todo:'+t.id,ic(done?'circle-check':'notebook-pen')+'<span>'+h(t.title||t.body)+'</span><small>'+h(done?relative(t.finished)+' 完成':date(t)||'没有截止日')+'</small>','dyPersonal')
@@ -188,6 +221,12 @@ const DayView=(()=>{
  function brief(){
   const x=snapshot(),c=x.home.counts
   const lines=[fmt(d)+' '+wday(d)+' · 工作简报','待我处理 '+c.title+' 件，等交回 '+c.waiting+' 件，今天办完 '+x.doneToday.length+' 件。']
+  if(typeof Company!=='undefined'){
+   const today=(Company.agenda(s,d,d,d)[0]?.items||[]).filter(e=>e.kind==='event'),near=Company.alerts(s,d,{once:true}).filter(e=>e.kind==='entry')
+   if(today.length)lines.push('','今天的日程',...today.map(e=>[e.start?e.start+(e.end?'-'+e.end:''):'全天',e.title,e.place].filter(Boolean).join(' / ')))
+   // He copies this into a chat with his people, so what a contract is worth stays out.
+   if(near.length)lines.push('','快到期',...near.slice(0,8).map(e=>e.plain),...(near.length>8?['还有 '+(near.length-8)+' 条，见公司资产']:[]))
+  }
   for(const [group,caption] of [['blocked','受阻或逾期'],['review','待验收'],['decide','我来办']]){
    const arr=x.focus.filter(t=>t.section===group)
    if(arr.length)lines.push('',caption+' · '+arr.length,...arr.map(t=>[t.title,t.who||s.people.find(u=>u.id===t.owner)?.name,t.projectName,date(t)].filter(Boolean).join(' / ')))
@@ -196,14 +235,15 @@ const DayView=(()=>{
   if(x.home.owed.length)lines.push('','等交回',...x.home.owed.map(t=>[t.ownerName,t.title,t.note].filter(Boolean).join(' / ')))
   if(x.doneToday.length)lines.push('','今天办完',...x.doneToday.map(t=>t.title))
   if(c.inbox)lines.push('','另有 '+c.inbox+' 条提议待确认')
-  openBox('今日简报','<pre class="dyBrief">'+h(lines.join('\n'))+'</pre>'+toolsBar(b('复制简报','oBriefCopy','mainBtn','copy')))
+  openBox('今日简报','<pre class="dyBrief">'+h(lines.join('\n'))+'</pre>'+toolsBar(b('复制简报','oBriefCopy','mainBtn','copy'))+briefExtra())
  }
  function act(which,arg){
   switch(which){
-   case 'work':return SideDesk.open('work')
-   case 'help':return SideDesk.open('chat')
-   case 'settings':return SideDesk.open('settings')
-   case 'project':return SideDesk.open('project',arg)
+   case 'work':return managerAction('oEntry')
+   case 'menu':return menu()
+   case 'help':return sheetShown()?BossChat.open({}):BossChat.toggle()
+   case 'settings':return Settings.open('look')
+   case 'project':return BossChat.open(arg?{focus:'project:'+arg}:{})
    case 'brief':return brief()
    case 'finished':case 'recent':case 'all':case 'notes':return list(which)
    case 'past':{
@@ -214,6 +254,8 @@ const DayView=(()=>{
    case 'reopen':return save({type:'o-tidy',id:arg})
    case 'note':return note()
    case 'todo':return info(arg)
+   case 'date':return dateBox(arg)
+   case 'tomorrow':{const c=moved(arg,shift(d,1));if(!c)return;closeDialog();return save(c)}
    case 'done':closeDialog();return managerAction('oTodo',arg)
    case 'person':return crewOpen(arg)
    case 'staff':crewGroup=ui.team;crewSearch='';return crewOpen('')
@@ -228,5 +270,5 @@ const DayView=(()=>{
   }
   draw()
  }
- return {enabled,reset,snapshot,mast,page,act}
+ return {reset,snapshot,mast,page,act,moved}
 })()

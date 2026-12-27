@@ -109,11 +109,20 @@ export const Owner=(()=>{
    const v=fri<d?d:fri
    return {kind:'guess',date:v,note:'「'+m[0]+'」没说周几，先按'+echo(v,d).replace(/（.+）/,'')+'算'}
   }],
+  // 3月底 / 明年3月初 / 十二月中旬
+  [new RegExp('(去年|今年|明年|后年|\\d{4}\\s*年)?\\s*'+NUM+'\\s*月(?:份)?\\s*(底|末|初|中旬)','g'),(m,d)=>{
+   const mo=cnNum(m[2]),y=Number(d.slice(0,4));if(!(mo>=1&&mo<=12))return null
+   const at=n=>m[3]==='初'?ymd(n,mo,5):m[3]==='中旬'?ymd(n,mo,15):ymd(n,mo,monthEnd(n,mo))
+   let v=at(!m[1]?y:/^\d/.test(m[1])?parseInt(m[1]):y+['去年','今年','明年','后年'].indexOf(m[1])-1)
+   if(!m[1]&&v<d&&soon(at(y+1),d))v=at(y+1)
+   if(v<d)return {kind:'past',note:'「'+m[0].trim()+'」已经过去，没当作截止日'}
+   return ['底','末'].includes(m[3])?{kind:'due',date:v}:{kind:'guess',date:v,note:'「'+m[0].trim()+'」先按'+echo(v,d).replace(/（.+）/,'')+'算'}
+  }],
   // 月底 / 下月底 / 月初 / 月中 / 年底
-  [/(下个?月|本月|这个?月)?\s*(月底|月末|底|末|月初|初|月中|中旬)|年底|年末/g,(m,d)=>{
+  [/(下个?月|本月|这个?月)?\s*(月底|月末|底|末|月初|初|月中|中旬)|(?:去年?|今年?|明年?|后年?)?(?:年底|年末)/g,(m,d)=>{
    if(!m[1]&&['底','末','初','中旬'].includes(m[2]))return null
    const y=Number(d.slice(0,4)),mo=Number(d.slice(5,7))
-   if(m[0]==='年底'||m[0]==='年末')return {kind:'due',date:ymd(y,12,31)}
+   if(/年[底末]$/.test(m[0])){const n=y+({去:-1,明:1,后:2}[m[0][0]]||0);return n<y?{kind:'past',note:'「'+m[0]+'」已经过去，没当作截止日'}:{kind:'due',date:ymd(n,12,31)}}
    const later=!!m[1]&&m[1].startsWith('下'),part=m[2].replace('月','')
    if(part==='底'||part==='末'){const [a,b]=nextMonth(y,mo,later?1:0);return {kind:'due',date:ymd(a,b,monthEnd(a,b))}}
    if(part==='初'){const [a,b]=nextMonth(y,mo,later||Number(d.slice(8))>=5?1:0),v=ymd(a,b,5);return {kind:'guess',date:v<d?d:v,note:'「'+m[0]+'」先按'+echo(v<d?d:v,d).replace(/（.+）/,'')+'算'}}
@@ -290,7 +299,8 @@ export const Owner=(()=>{
   const back=t.logs.filter(l=>l.action==='return'&&!l.undone).length
   return back?'已留下 1 条「上次为什么改」，项目经验里能看到，也会出现在待分派的复盘里':''
  }
- function apply(s,c,d,id){
+ // more.phase: the first phase of this company's projects (domain.mjs knows it; this file stands alone).
+ function apply(s,c,d,id,more={}){
   const panel=s.office||(s.office=memo(s))
   if(!panel.jots)panel.jots=[];if(!panel.later)panel.later={}
   let msg='',pid='',doc='',who='',settled=''
@@ -298,15 +308,15 @@ export const Owner=(()=>{
    t.logs.unshift({on:d,body,state:t.state,due:t.due,appt:t.appt,owner:t.owner,evidence:t.evidence,action,...m})
    delete panel.later[t.id]
   }
-  const project=k=>{const z=get(s.projects,k);ok(!z.closed,'项目已交付，请选择进行中的项目');return z}
+  const project=k=>{const z=get(s.projects,k);ok(!z.closed,'项目已经结束，请选择进行中的项目');return z}
   const staff=k=>{if(k==='self')return k;const v=get(s.people,k);ok(!v.left,'请选在岗员工');return v.id}
   if(c.type==='o-project'){
    const name=txt(c.name,65)
    ok(!s.projects.some(x=>x.name===name),'已经有同名项目，直接打开即可')
-   s.projects.unshift({id,name,owner:'self',refs:[],closed:'',created:d,updated:d,type:'其他',size:null,phase:'需求沟通',style:'',palette:'',brief:txt(c.brief||'',1200,true),next:'',art:s.projects.length%6})
+   s.projects.unshift({id,name,owner:'self',refs:[],closed:'',created:d,updated:d,type:'其他',size:null,phase:more.phase||'待开始',style:'',palette:'',brief:txt(c.brief||'',20000,true),next:'',art:s.projects.length%6})
    pid=id;msg='已建立「'+name+'」'
   }else if(c.type==='o-entry'){
-   const body=txt(c.body,1200),owner=c.owner||'',due=date(c.due||'')
+   const body=txt(c.body,20000),owner=c.owner||'',due=date(c.due||'')
    if(c.project)pid=project(c.project).id
    if(owner==='self'&&!pid){
     // The boss's own to-do without a project lives with the notes and can be ticked off with o-tidy.
@@ -328,6 +338,8 @@ export const Owner=(()=>{
    if(c.jot){
     const source=get(panel.jots,c.jot);ok(!source.closed&&owner,'原记录已处理，或尚未指定负责人')
     source.closed=d;source.link=id
+    // The same to-do with another day is not a new one.
+    if(source.todo&&owner==='self'&&!pid&&source.body===body)msg=due===source.due?'待办已更新':due?'改到 '+Number(due.slice(5,7))+'月'+Number(due.slice(8))+'日':'改成不限日期'
    }
   }else if(c.type==='o-tidy'){
    const entry=get(panel.jots,c.id);entry.closed=entry.closed?'':d
@@ -369,7 +381,7 @@ export const Owner=(()=>{
     // Title, request or project of an open task (what an assistant's 「改一件事」 proposal does once confirmed).
     const parts=[]
     if(c.title!==undefined){const v=txt(c.title,140);if(v!==t.title){parts.push('标题改为「'+v+'」');t.title=v}}
-    if(c.body!==undefined){const v=txt(c.body,1200);if(v!==(t.description||'')){parts.push('要求已改');t.description=v}}
+    if(c.body!==undefined){const v=txt(c.body,20000);if(v!==(t.description||'')){parts.push('要求已改');t.description=v}}
     if(c.project!==undefined&&c.project!==t.project){const z=project(c.project);parts.push('改挂到「'+z.name+'」');t.project=z.id;pid=z.id}
     ok(parts.length,'标题、要求和项目都没有变')
     note(t,parts.join('，'),'edit');msg=parts.join('，')
@@ -405,20 +417,20 @@ export const Owner=(()=>{
      if(c.file){
       ok(typeof c.file==='string'&&/^blob_[a-zA-Z0-9_-]+$/.test(c.file),'附件尚未保存')
       const filename=txt(c.filename,250),kind=/\.(?:obj|blend|fbx|glb|skp|3dm)$/i.test(filename)?'模型':/\.(?:jpg|jpeg|webp|png)$/i.test(filename)?'效果图':/\.(?:dxf|dwg|pdf)$/i.test(filename)?'设计图':'材料'
-      body=txt(c.body||'',1200,true)||'已提交 '+filename
+      body=txt(c.body||'',20000,true)||'已提交 '+filename
       const previous=t.logs.find(l=>l.fileId&&!l.undone)?.fileId
       const prev=s.assets.find(a=>a.id===previous&&a.kind===kind&&!s.assets.some(r=>r.prev===a.id))
       const v=t.logs.filter(l=>l.fileId).length+1
       t.proof='file_'+id
-      s.assets.unshift({id:t.proof,project:pid,art:project(pid).art,kind,colors:[],room:'交付记录',title:filename.slice(0,100),ver:String(v).padStart(2,'0'),body,avoid:'复用前核对当前项目的尺寸和条件。',rights:'内部复用',path:'',file:c.file,filename,created:d,prev:prev?.id||''})
-      settled='交付文件已存进设计库，所内可以复用'
-     }else{body=txt(c.body,1200);t.proof=''}
+      s.assets.unshift({id:t.proof,project:pid,art:project(pid).art,kind,colors:[],room:'交付记录',title:filename.slice(0,100),ver:String(v).padStart(2,'0'),body,avoid:'再次使用前，先核对尺寸、数量和条件是否一样。',rights:'内部复用',path:'',file:c.file,filename,created:d,prev:prev?.id||''})
+      settled='交付文件已存进资料库，以后可以复用'
+     }else{body=txt(c.body,20000);t.proof=''}
      t.evidence=body;t.state='待验收';msg='交付已记录，等待验收'
     }else if(c.type==='o-decide'){
      ok(t.owner==='self'&&t.state!=='待验收','请先核实负责人')
-     action='decide';body=txt(c.body,1200);t.evidence=body;t.state='已完成';t.finished=d;t.appt='';msg='已记下决定，这件事已办完'
+     action='decide';body=txt(c.body,20000);t.evidence=body;t.state='已完成';t.finished=d;t.appt='';msg='已记下决定，这件事已办完'
     }else if(c.type==='o-update'){
-     action='update';body=txt(c.body,1200);t.state=c.blocked?'受阻':'进行中';msg='进展已更新'
+     action='update';body=txt(c.body,20000);t.state=c.blocked?'受阻':'进行中';msg='进展已更新'
     }else throw Error('不支持此操作')
     note(t,body,action,{decision:id,previous:prior.evidence,previousFile:prior.proof,...(action==='submit'&&t.proof?{fileId:t.proof}:{})})
    }

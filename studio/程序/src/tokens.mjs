@@ -1,16 +1,15 @@
 // Access tokens for outside assistants (Claude Code, Claude desktop, Codex …) and their call audit.
 // A token is shown once when created; only its SHA-256 hash is stored. Scopes: 'read' (look only)
 // 'propose' (look and put proposals into 待确认) or 'process' (可以替我整理: also take jobs from 待处理, which means reading
-// imported chat text); any of them may add 'vision' (可看图: fetch reply and asset pictures) and 'files' (可取文件: fetch asset
+// imported chat text), 'direct' (可以直接办事: the built-in assistant's own tools, with receipts the boss can take back;
+// big or hard-to-undo steps still wait for the boss's click); any of them may add 'vision' (可看图: fetch reply and asset pictures) and 'files' (可取文件: fetch asset
 // files such as models and drawings). Tokens never get 'business' or 'admin', so they
 // cannot reach /api/v1/change, settings or ops routes. Audit rows live in their own table, never in
 // the business snapshot.
 import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {ensure} from './domain.mjs'
 export const TOKEN_PREFIX='swt_'
-// Separate prefix so older desktop builds cannot downgrade an unknown scope to general read access.
-const HANDOFF_PREFIX='swh_'
-export const TOKEN_SCOPES={handoff:['handoff'],read:['read'],propose:['read','propose'],process:['read','propose','process']}
+export const TOKEN_SCOPES={read:['read'],propose:['read','propose'],process:['read','propose','process'],direct:['read','propose','process','direct']}
 export const LIMITS={perMinute:60,perDay:5000,tokens:20,auditDays:90,auditRows:20000}
 const hash=v=>createHash('sha256').update(String(v)).digest('hex')
 export const tables=[
@@ -23,21 +22,22 @@ export function tokenInput(v,{spaces=['demo','private'],projects=null}={}){
  const name=typeof v.name==='string'?v.name.replace(/[\u0000-\u001f<>]/g,'').trim():''
  ensure(name.length>=1&&name.length<=30,'给这个助手起个名字，30 个字以内')
  const scope=v.scope||'read'
- ensure(Object.hasOwn(TOKEN_SCOPES,scope),'权限只能是「只接我交的事」「只能看」「可以提建议」或「可以替我整理」')
+ ensure(Object.hasOwn(TOKEN_SCOPES,scope),'权限只能是「只能看」「可以提建议」「可以替我整理」或「可以直接办事」')
  const list=v.projects==null?[]:v.projects
  ensure(Array.isArray(list)&&list.length<=50&&list.every(p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(p)),'限定的项目不对')
  if(projects)ensure(list.every(p=>projects.includes(p)),'限定的项目不存在')
  ensure(spaces.includes(v.space),'空间无效')
  ensure(v.vision==null||typeof v.vision==='boolean','「可看图」只能开或关')
  ensure(v.files==null||typeof v.files==='boolean','「可取文件」只能开或关')
- if(scope==='handoff')ensure(v.space==='private'&&!list.length&&!v.vision&&!v.files,'只接我交的事不需要项目、图片和文件权限')
+ // The direct tools work on the whole company, so a project limit would be a promise nobody keeps.
+ if(scope==='direct')ensure(!list.length,'「可以直接办事」会用到整个公司的数据，不能只限定几个项目')
  return {name,scope,projects:[...new Set(list)],space:v.space,vision:v.vision===true,files:v.files===true}
 }
 // Changing an existing connection: its level and its two switches. Pure, table-tested.
 export function tokenFlags(v){
  ensure(v&&typeof v==='object'&&!Array.isArray(v),'请求内容格式不对')
  const out={}
- if(v.scope!==undefined){ensure(Object.hasOwn(TOKEN_SCOPES,v.scope),'权限只能是「只接我交的事」「只能看」「可以提建议」或「可以替我整理」');out.scope=v.scope}
+ if(v.scope!==undefined){ensure(Object.hasOwn(TOKEN_SCOPES,v.scope),'权限只能是「只能看」「可以提建议」「可以替我整理」或「可以直接办事」');out.scope=v.scope}
  for(const k of ['vision','files'])if(v[k]!==undefined){ensure(typeof v[k]==='boolean','开关只能开或关');out[k]=v[k]}
  ensure(Object.keys(out).length,'没有要改的')
  return out
@@ -71,7 +71,7 @@ export function createTokens({store,now=()=>Date.now(),limits=LIMITS}){
  function create(input){
   ensure(db.prepare('SELECT COUNT(*) AS n FROM gateway_tokens').get().n<limits.tokens,'最多连接 '+limits.tokens+' 个助手，先删掉不用的')
   ensure(!db.prepare('SELECT 1 FROM gateway_tokens WHERE name=?').get(input.name),'已经有一个叫「'+input.name+'」的连接，换个名字')
-  const token=(input.scope==='handoff'?HANDOFF_PREFIX:TOKEN_PREFIX)+randomBytes(32).toString('base64url'),id='tok_'+randomUUID().slice(0,8)
+  const token=TOKEN_PREFIX+randomBytes(32).toString('base64url'),id='tok_'+randomUUID().slice(0,8)
   db.prepare('INSERT INTO gateway_tokens(id,hash,name,scope,projects,space,created,vision,files) VALUES(?,?,?,?,?,?,?,?,?)').run(id,hash(token),input.name,input.scope,JSON.stringify(input.projects),input.space,now(),input.vision?1:0,input.files?1:0)
   return {token,item:get(id)}
  }
@@ -81,20 +81,19 @@ export function createTokens({store,now=()=>Date.now(),limits=LIMITS}){
  function update(id,flags){
   const old=get(id)
   const f=tokenFlags(flags)
-  // Single-purpose connections can be suspended or removed, never widened in-place.
-  ensure(old.scope!=='handoff'&&f.scope!=='handoff','专用连接不能变更权限，请另建连接')
+  // A connection of a kind that no longer exists can be removed, never turned into one that works.
+  ensure(Object.hasOwn(TOKEN_SCOPES,old.scope),'这是旧版本留下的连接，已经不能用了。请删掉它，再新建一个')
+  ensure(f.scope!=='direct'||!old.projects.length,'这个连接限定了项目，不能改成「可以直接办事」。请另建一个不限项目的连接')
   for(const [k,v] of Object.entries(f))db.prepare('UPDATE gateway_tokens SET '+k+'=? WHERE id=?').run(k==='scope'?v:v?1:0,id)
   return get(id)
  }
  function remove(id){ensure(db.prepare('DELETE FROM gateway_tokens WHERE id=?').run(id).changes,'找不到这个连接')}
  // Identity resolver for access.resolver(): Authorization: Bearer swt_… on the loopback listener only.
  function resolve(req,{via}={}){
-  const m=/^Bearer (sw[th]_[A-Za-z0-9_-]{20,80})$/.exec(req.headers?.authorization||'')
+  const m=/^Bearer (swt_[A-Za-z0-9_-]{20,80})$/.exec(req.headers?.authorization||'')
   if(!m||via!=='loop')return null
   const r=db.prepare('SELECT * FROM gateway_tokens WHERE hash=?').get(hash(m[1]))
   if(!r||r.disabled||!Object.hasOwn(TOKEN_SCOPES,r.scope))return null
-  if(m[1].startsWith(HANDOFF_PREFIX)!==(r.scope==='handoff'))return null
-  if(r.scope==='handoff'&&(r.space!=='private'||r.vision||r.files||r.projects!=='[]'))return null
   if(now()-r.last_used>6e4)db.prepare('UPDATE gateway_tokens SET last_used=? WHERE id=?').run(now(),r.id)
   const t=row(r)
   return {kind:'token',id:t.id,label:'助手:'+t.name,scopes:[...TOKEN_SCOPES[t.scope],...(t.vision?['vision']:[]),...(t.files?['files']:[])],token:t}

@@ -28,19 +28,15 @@ async function brandWrite(next){
 function brandFromServer(v){
  if(!v||typeof v!=='object')return
  const clean=brandClean(v)
- if(!(typeof deskUI==='function'&&deskUI()&&space==='demo'))try{localStorage.setItem(brandKey,JSON.stringify(clean))}catch{}
+ try{localStorage.setItem(brandKey,JSON.stringify(clean))}catch{}
  brand=clean;applyBrand()
 }
-const firmName=()=>brand.name||'设计所工作台'
+const firmName=()=>brand.name||'老板工作台'
 const firmMark=()=>brand.logo?'<img class="emblem firmLogo" src="'+h(brand.logo)+'" alt="">':logo
-function brandNav(html){
- if(!brand.name&&!brand.logo)return html
- return html.replace(logo+'<span>设计所工作台</span>',firmMark()+'<span>'+h(firmName())+'</span>')
-}
 function applyBrand(){
  const root=document.documentElement
  let ok=false
  try{ok=!!brand.accent&&accentReadable(brand.accent).ok}catch{}
  if(ok)root.style.setProperty('--accent',brand.accent);else root.style.removeProperty('--accent')
- document.title=brand.name?brand.name+' · 工作台':'设计所工作台'+(showcase?' · 互动演示':'')
+ document.title=brand.name?brand.name+' · 工作台':'老板工作台'+(showcase?' · 互动演示':'')
 }

@@ -11,7 +11,7 @@ process.env.STUDIO_WATCH_SETTLE='0'
 const {app}=await import('../src/server.mjs')
 const {scanDir,chatAppDir,readInside,watchPathProblem}=await import('../src/watch.mjs')
 const {ChatParse}=await import('../src/chat-parse.mjs')
-const {change,demoData,inboxCheck,inboxPreview,inboxWhat}=await import('../src/domain.mjs')
+const {change,demoData,inboxCheck,inboxPreview,inboxWhat,phasesOf}=await import('../src/domain.mjs')
 const {runTool,listTools}=await import('../src/gateway.mjs')
 const {bridge,run}=await import('../src/mcp-stdio.mjs')
 const d='2026-12-21'
@@ -26,7 +26,7 @@ function snap(dir){
 }
 async function boot(t){
  const folder=temp(t,'f6-data-'),home=temp(t,'f6-home-'),key=randomBytes(30).toString('hex')
- const server=app({folder,key,home,maintenance:false,transport:async()=>{throw Error('provider forbidden')}})
+ const server=app({folder,key,home,maintenance:false,brainOptions:{env:{STUDIO_LINK:'off'}},transport:async()=>{throw Error('provider forbidden')}})
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)})
  t.after(()=>new Promise(ok=>server.close(ok)))
  const base='http://127.0.0.1:'+server.address().port
@@ -144,7 +144,7 @@ test('F3：同名新建项目——第二条提不进去；先确认一条，另
  s=act(s,{type:'inbox-accept',id:dup.id})
  assert.equal(s.inbox.find(v=>v.id===dup.id).status,'rejected')
  // a wrong phase says the real reason, not 「先确认新增的…」
- assert.match(inboxCheck(s,{...upd,payload:{project:'示例住宅',set:{phase:'方案设计'}}},d).problems.join(),/phase 只能是 需求沟通、概念设计/)
+ assert.match(inboxCheck(s,{...upd,payload:{project:'示例住宅',set:{phase:'方案设计'}}},d).problems.join(),/阶段只能选：需求沟通、概念设计/)
 })
 
 // ---------- F4 / F7: new colleagues in the same batch, and the right reason ----------
@@ -174,7 +174,7 @@ test('F4/F7：上级写同一批的新同事也放得进去；缺的是谁就说
 
 // ---------- F6 / F8 / F12 / M5: what the tools and the routine say ----------
 test('F6/F8/F12/M5：工具说明和材料一致、报错带合法值、简报什么时候有、入参结构各客户端都收',async()=>{
- const tools=listTools(['read','propose','process'])
+ const tools=listTools(['read','propose','process'],phasesOf(demoData('2026-12-20')))
  const fin=tools.find(t=>t.name==='finish_job'),pro=tools.find(t=>t.name==='propose')
  for(const k of ['person-update','alias','project-update'])assert.match(fin.description,new RegExp(k))
  assert(pro.description.length<1600,String(pro.description.length));assert.match(pro.description,/phase 只能是 需求沟通、概念设计、设计深化/)

@@ -1,4 +1,4 @@
-# scale_check.py · 跨项目模型导入尺度复核（设计所工作台的技能附带脚本）
+# scale_check.py · 跨项目模型导入尺度复核（老板工作台的技能附带脚本）
 #
 # 未在 Blender 里实测。写这个脚本的电脑上没有 Blender，只做过 Python 语法检查，
 # 以及不依赖 Blender 的判断部分（verdict）和工作台「模型尺度」核对（run_check）的对照测试。

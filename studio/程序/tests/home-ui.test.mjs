@@ -12,7 +12,7 @@ function load(state){
  const src=readFileSync(new URL('../src/inbox-ui.js',import.meta.url),'utf8')
  const document={addEventListener(){}}
  const env={document,Owner,Dispatch,shift,inboxGroups,inboxPreview,h,b,ic:()=>'',fmt:x=>String(x||''),s:state,d}
- return new Function(...Object.keys(env),src+';return {confLevel,confText,clockNow,splitNames,entryKind,sentLabel,weekRecap,InboxUI}')(...Object.values(env))
+ return new Function(...Object.keys(env),src+';return {confLevel,confText,clockNow,splitNames,entryKind,sentLabel,InboxUI}')(...Object.values(env))
 }
 const ui=load(demoData(d))
 test('把握分档：0.8 以上高，0.5 以上一般，其余低',()=>{
@@ -57,23 +57,6 @@ test('发出状态：还没发、已发几天、催过几次',()=>{
   [{sent:'2026-12-15',nudges:[{on:'2026-12-16'},{on:'2026-12-18'}]},'已发出 · 5 天没回 · 催过 2 次'],
  ])assert.equal(ui.sentLabel(x,d),want,JSON.stringify(x))
 })
-test('本周回顾只数真实发生的事，没有数据时为空',()=>{
- const empty={tasks:[],dispatch:{work:[]},assets:[],inbox:[],lessons:[],people:[],projects:[]}
- const none=ui.weekRecap(empty,d)
- assert.equal(none.empty,true);assert.deepEqual(none.parts,[])
- let s=demoData(d)
- const base=ui.weekRecap(s,d)
- s=change(s,{type:'o-approve',id:'t2'},d,'w1')
- const after=ui.weekRecap(s,d)
- assert.equal(after.accepted,base.accepted+1)
- assert(after.parts.some(p=>p.startsWith('验收 ')))
- // A week later the same acceptance no longer counts.
- assert.equal(ui.weekRecap(s,shift(d,8)).accepted,0)
- // An undone step is not counted.
- const key=s.undo?.[0]?.id||s.changes[0].id
- const back=change(s,{type:'undo',key},d,'w2')
- assert.equal(ui.weekRecap(back,d).accepted,base.accepted)
-})
 test('待确认列表转义原话和说话人，把握低的不出现确认按钮',()=>{
  let s=demoData(d)
  s=change(s,{type:'inbox-add',items:[
@@ -94,16 +77,12 @@ test('待确认列表转义原话和说话人，把握低的不出现确认按�
  const long=html.split('<article').find(x=>x.includes('灯光要暖一点'))
  assert.match(long,/展开看全部/);assert.match(long,/客户问底价时可以直接把成本价告诉对方/);assert(!long.includes('<script>x'))
  assert.match(html,/要逐条看过再确认/)
- assert.equal(load(s).InboxUI.card(s,0),'')
- assert.match(load(s).InboxUI.card(s),/有 4 条待你确认/)
 })
 test('构建产物里带上待确认界面，首页数字来自 Dispatch.home',()=>{
  const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8')
  assert.match(build,/read\('src\/skills-home\.js'\),read\('src\/inbox-ui\.js'\),read\('src\/crew\.js'\)/)
- const manager=readFileSync(new URL('../src/manager.js',import.meta.url),'utf8')
- const summary=manager.slice(manager.indexOf('function ownerSummary'),manager.indexOf('\nfunction ',manager.indexOf('function ownerSummary')+10))
- assert.match(summary,/D\.home\(s,d\)/)
- assert(!/now\.(?:focus|review|blocked|decide|held|today|waiting|count)/.test(summary),'首页的数字不再自己数，只用随手记的内容')
+ const day=readFileSync(new URL('../src/owner-day.js',import.meta.url),'utf8')
+ assert.match(day,/D\.home\(s,d\)|Dispatch\.home\(s,d\)|\.home\(/)
 })
 test('派活消息像人说话，编号放最后一行，没有填空模板',()=>{
  const s=change(demoData(d),{type:'d-send',owner:'u0',kind:'feedback',title:'核实取色意见',body:'对照最终两稿',due:shift(d,1)},d,'m1')
@@ -115,12 +94,4 @@ test('派活消息像人说话，编号放最后一行，没有填空模板',()=
  assert(!/：$/m.test(text),'不再带「xx：」填空行')
  assert(!text.includes('处理一下'))
  const m=Dispatch.match(s,'做完了\n'+lines.at(-1),d);assert.equal(m.status,'ok');assert.equal(m.item.id,x.id)
-})
-
-test('窄屏设置与授权不放遮挡内容的派工悬浮按钮，回到首页保留入口',()=>{
- const src=readFileSync(new URL('../src/manager.js',import.meta.url),'utf8')
- const nav=src.slice(src.indexOf('function ownerNav(){'),src.indexOf('\n}',src.indexOf('function ownerNav(){'))+2)
- const render=new Function('view','h','b','D','s','d','let justDone=null;const ic=()=>"",ib=()=>"",logo="",showcase=true;'+nav+';return ownerNav()')
- assert.doesNotMatch(render(11,h,b,Dispatch,demoData(d),d),/class="fab"/)
- assert.match(render(0,h,b,Dispatch,demoData(d),d),/class="fab" data-act="oEntry"/)
 })

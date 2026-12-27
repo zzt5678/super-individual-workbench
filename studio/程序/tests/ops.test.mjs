@@ -3,17 +3,19 @@
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import {mkdtempSync,existsSync,readdirSync,readFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,existsSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {Agent,createServer,request} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {spawnSync} from 'node:child_process'
+import {execFile,spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {app} from '../src/server.mjs'
 import {retain,parseBackup} from '../src/backup.mjs'
 import {defaultDataDir,pickLegacy,migrateLegacy} from '../src/datadir.mjs'
 import {staleLogs} from '../src/logger.mjs'
 import {orphanIds} from '../src/attachments.mjs'
-import {classify} from '../src/local.mjs'
+import {classify,instanceTag,probe} from '../src/local.mjs'
+import {installKey} from '../src/access.mjs'
 import {privateAddress,router} from '../src/http.mjs'
 import {signatureOk} from '../src/receipt-host.mjs'
 import {openStore,actorOk} from '../src/store.mjs'
@@ -130,6 +132,12 @@ test('立即备份、恢复（先自动留一份当前的）、下载与上传�
  const made=(await b.call('/api/v1/ops/backups',{method:'POST'})).v.item
  assert.equal(made.reason,'manual');assert.equal(made.mirrored,true)
  assert(existsSync(join(extra,made.name)))
+ assert.equal((await b.call('/api/v1/ops/backups')).v.last.extraOk,true)
+ // The other folder is gone (an unplugged disk): the backup here is good, and the page can say the second copy is missing.
+ const lost=join(dir('studio-lost-'),'网盘');await b.call('/api/v1/ops/backups/settings',{method:'POST',body:{extraDir:lost}});rmSync(lost,{recursive:true,force:true});writeFileSync(lost,'x')
+ assert.equal((await b.call('/api/v1/ops/backups',{method:'POST'})).v.item.mirrored,false)
+ const seen=(await b.call('/api/v1/ops/backups')).v.last;assert.equal(seen.ok,true);assert.equal(seen.extraOk,false)
+ await b.call('/api/v1/ops/backups/settings',{method:'POST',body:{extraDir:extra}})
  assert(!readdirSync(join(b.folder,'backups')).some(n=>n.includes('partial')||n.endsWith('-wal')||n.endsWith('-shm')))
  const before=await b.state()
  assert.equal((await b.change({type:'staff',name:'恢复后应消失',role:'助理'})).status,200)
@@ -340,6 +348,32 @@ test('启动器 start → status → stop，程序文件夹无关、关闭后端
   assert.equal(stopped.status,0,stopped.stderr)
  }
  assert.match(run('status').stdout,/未运行/)
+})
+test('关闭时还有人在同一条连接上不停地问：照样关得掉；启动器不占着旧的连接',async t=>{
+ const key=randomBytes(32).toString('hex'),folder=dir('studio-hang-'),server=app({folder,home:folder,key,localSeat:true,maintenance:false,lanPort:null,brainOptions:{env:{STUDIO_LINK:'off'}}});await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+ const port=server.address().port,at='http://127.0.0.1:'+port,agent=new Agent({keepAlive:true,maxSockets:1});let over=false;server.once('close',()=>over=true);t.after(()=>{server.close();server.closeAllConnections();agent.destroy()})
+ const ask=(path,method='GET')=>new Promise(ok=>{const r=request({host:'127.0.0.1',port,path,method,agent,headers:{Origin:at,'X-Studio-Local':'owner-ui',Authorization:'Bearer '+key}},x=>{x.resume();x.once('end',()=>ok(x.statusCode))});r.once('error',()=>ok(0));r.end()})
+ assert.equal(await ask('/__studio'),200);assert.equal(await ask('/__close','POST'),200)
+ for(const t0=Date.now();!over&&Date.now()-t0<3000;)if(!await ask('/__studio'))await new Promise(r=>setTimeout(r,20))
+ assert.equal(over,true)
+ // An older version keeps every connection open. The launcher asks it, closes it and has to see the new one after that.
+ const asked=[],old=createServer((q,r)=>{asked.push(q.headers.connection);r.end('{}')});await new Promise(ok=>old.listen(0,'127.0.0.1',ok));t.after(()=>old.closeAllConnections())
+ await probe('http://127.0.0.1:'+old.address().port);assert.equal(await new Promise(ok=>{old.close(()=>ok(true));setTimeout(()=>ok(false),1500).unref()}),true)
+ assert.deepEqual([...new Set(asked)],['close'])
+})
+test('换了新版程序、旧版还开着：双击一次就关掉旧的、打开新的，记录还在',async t=>{
+ const folder=dir('studio-update-'),port=43000+Math.floor(Math.random()*2000),local=fileURLToPath(new URL('../src/local.mjs',import.meta.url))
+ const run=mode=>new Promise(ok=>execFile(process.execPath,[local,mode,folder,String(port)],{timeout:40000},(e,stdout,stderr)=>ok({code:e?.code??0,stdout,stderr})))
+ const old=app({folder,key:installKey(folder),localSeat:true,instance:instanceTag(folder,port),build:'old',staffPort:0,lanPort:null,home:dir('studio-home-')})
+ let closed=false;old.once('close',()=>{closed=true})
+ await new Promise((ok,bad)=>{old.once('error',bad);old.listen(port,'127.0.0.1',ok)})
+ t.after(async()=>{if(!closed){old.close();old.closeAllConnections()}assert.equal((await run('stop')).code,0)})
+ const {store}=old.studio,s=store.get('private'),{change}=await import('../src/domain.mjs')
+ store.commit('private',s,change(s,{type:'staff',name:'更新前的人',role:'助理'},'2026-12-20','ifixture'),{actor:'owner',command:{type:'staff'}})
+ const t0=Date.now(),r=await run('start')
+ assert.equal(r.code,0,r.stderr);assert.match(r.stdout,/__enter\?code=/);assert(Date.now()-t0<15000);assert(closed)
+ assert.match((await run('status')).stdout,/^已运行/)
+ const now=openStore(folder);try{assert(now.get('private').people.some(p=>p.name==='更新前的人'))}finally{now.close()}
 })
 test('命令日志里确认、放弃提议时记下是什么、从哪来',async t=>{
  const b=await bench(t)

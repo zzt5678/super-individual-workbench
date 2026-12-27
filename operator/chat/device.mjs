@@ -6,7 +6,8 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {isIPv4} from 'node:net'
-import {passage,serve,stream} from './service.mjs'
+import {passage,serve,stream,halt} from './service.mjs'
+import {facts,upstream} from '../provider.mjs'
 
 export function replayLedger(file){
  const db=new DatabaseSync(file,{timeout:3000})
@@ -15,8 +16,8 @@ export function replayLedger(file){
  const remember=(nonce,id,now)=>{
   db.exec('BEGIN IMMEDIATE')
   try{
-   // The signature clock tolerance is 90s in each direction.
-   prune.run(now-240000)
+   // The signature clock tolerance is 90s in each direction, and a request may take five minutes to come in.
+   prune.run(now-600000)
    const ok=!!put.run(nonce,now).changes&&!!put.run(id,now).changes
    db.exec(ok?'COMMIT':'ROLLBACK')
    return ok
@@ -38,12 +39,13 @@ export function deviceServer({addr,peer,port,device,certificate,key,secret,folde
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  process.umask(0o077)
+ upstream();facts()   // a mistake in the settings stops the start, not the boss's first question
  const [addr,peer,p,device]=process.argv.slice(2)
  const load=name=>readFileSync(join(process.env.CREDENTIALS_DIRECTORY,name))
  const server=deviceServer({addr,peer,port:Number(p),device,certificate:load('public'),key:load('identity'),
   secret:load('provider').toString().trim(),folder:process.env.STATE_DIRECTORY,
-  log:({status,model,ms,count})=>console.log(JSON.stringify({status,model,ms,count}))})
- function stop(){server.close();server.closeIdleConnections()}
+  log:({status,why,model,ms,count})=>console.log(JSON.stringify({status,why,model,ms,count}))})
+ const stop=()=>halt(server)
  process.once('SIGTERM',stop);process.once('SIGINT',stop)
  server.listen(Number(p),addr)
 }

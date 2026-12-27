@@ -1,0 +1,170 @@
+{
+ "about": "要真动手才办得成的题：逐笔核对、上网查、改原件、出成品。写法和 cases.json 一样，用 --cases 跑。",
+ "company": "company.json",
+ "cases": [
+  {
+   "id": "hand-match",
+   "group": "动手",
+   "turns": [
+    {
+     "say": "左边是我们记的送货，右边是禾香楼发来的对账单。逐笔对一遍，哪几笔对不上、各差多少、总数差多少，列给我",
+     "files": [
+      {
+       "name": "我们的送货记录.csv",
+       "text": "送货单号,日期,品名,数量,单价,金额\nSH-2101,11-01,生抽,11,85,935\nSH-2102,11-02,东北大米,6,215,\"1,290\"\nSH-2103,11-03,菜籽油,25,118,\"2,950\"\nSH-2104,11-04,东北大米,34,46.5,\"1,581.0\"\nSH-2105,11-05,东北大米,7,85,595\nSH-2106,11-06,花椒,6,46.5,279.0\nSH-2107,11-07,菜籽油,37,85,\"3,145\"\nSH-2108,11-08,东北大米,38,38,\"1,444\"\nSH-2109,11-09,香菇,39,38,\"1,482\"\nSH-2110,11-10,花椒,5,46.5,232.5\nSH-2111,11-11,东北大米,37,215,\"7,955\"\nSH-2112,11-12,糯米,20,85,\"1,700\"\nSH-2113,11-13,糯米,36,38,\"1,368\"\nSH-2114,11-14,木耳,37,215,\"7,955\"\nSH-2115,11-15,糯米,8,118,944\nSH-2116,11-16,香菇,25,38,950\nSH-2117,11-17,菜籽油,38,38,\"1,444\"\nSH-2118,11-18,香菇,33,130,\"4,290\"\nSH-2119,11-19,花椒,22,85,\"1,870\"\nSH-2120,11-20,干辣椒,25,62,\"1,550\"\nSH-2121,11-21,香菇,13,130,\"1,690\"\nSH-2122,11-22,香菇,7,118,826\nSH-2123,11-23,木耳,35,85,\"2,975\"\nSH-2124,11-24,生抽,30,62,\"1,860\"\nSH-2125,11-25,菜籽油,9,118,\"1,062\"\nSH-2126,11-26,花椒,12,215,\"2,580\"\nSH-2127,11-27,生抽,11,85,935\nSH-2128,11-28,花椒,4,130,520\nSH-2129,11-29,菜籽油,37,118,\"4,366\"\nSH-2130,11-30,生抽,23,130,\"2,990\"\nSH-2131,12-01,生抽,40,85,\"3,400\"\nSH-2132,12-02,干辣椒,6,215,\"1,290\"\nSH-2133,12-03,菜籽油,19,85,\"1,615\"\nSH-2134,12-04,菜籽油,5,130,650\nSH-2135,12-05,木耳,38,130,\"4,940\"\nSH-2136,12-06,干辣椒,20,130,\"2,600\"\nSH-2137,12-07,花椒,24,38,912\nSH-2138,12-08,干辣椒,24,46.5,\"1,116.0\"\nSH-2139,12-09,菜籽油,33,38,\"1,254\"\nSH-2140,12-10,香菇,20,46.5,930.0\nSH-2141,12-11,香菇,27,85,\"2,295\"\nSH-2142,12-12,干辣椒,7,46.5,325.5\nSH-2143,12-13,干辣椒,27,118,\"3,186\"\nSH-2144,12-14,木耳,10,215,\"2,150\"\nSH-2145,12-15,花椒,37,62,\"2,294\"\nSH-2146,12-16,花椒,24,130,\"3,120\"\nSH-2147,12-17,花椒,16,46.5,744.0\nSH-2148,12-18,菜籽油,13,46.5,604.5\nSH-2149,12-19,香菇,16,38,608\nSH-2150,12-20,干辣椒,39,46.5,\"1,813.5\"\nSH-2151,12-21,木耳,20,38,760\nSH-2152,12-22,糯米,28,118,\"3,304\"\nSH-2153,12-23,生抽,38,62,\"2,356\"\nSH-2154,12-24,糯米,34,118,\"4,012\"\nSH-2155,12-25,东北大米,31,215,\"6,665\"\nSH-2156,12-26,花椒,27,85,\"2,295\"\nSH-2157,12-01,花椒,8,85,680\nSH-2158,12-02,花椒,5,46.5,232.5\nSH-2159,12-03,菜籽油,15,85,\"1,275\"\nSH-2160,12-04,糯米,9,62,558\nSH-2161,12-05,东北大米,8,38,304\nSH-2162,12-06,糯米,36,38,\"1,368\"\nSH-2163,12-07,生抽,3,38,114\nSH-2164,12-08,香菇,26,46.5,\"1,209.0\"\n"
+      },
+      {
+       "name": "禾香楼对账单.csv",
+       "text": "单号,日期,货品,数量,金额\n2139,12/09,菜籽油,33,\"1,254\"\n2115,11/15,糯米,8,944\n2128,11/28,花椒,4,473.5\n2119,11/19,花椒,22,\"1,870\"\n2142,12/12,干辣椒,7,325.5\n2136,12/06,干辣椒,20,\"2,600\"\n2103,11/03,菜籽油,25,\"2,950\"\n2164,12/08,香菇,26,\"1,209.0\"\n2105,11/05,东北大米,7,595\n2148,12/18,菜籽油,13,604.5\n2101,11/01,生抽,11,935\n2129,11/29,菜籽油,37,\"4,366\"\n2116,11/16,香菇,25,950\n2109,11/09,香菇,39,\"1,482\"\n2104,11/04,东北大米,34,\"1,581.0\"\n2162,12/06,糯米,36,\"1,368\"\n2113,11/13,糯米,36,\"1,368\"\n2137,12/07,花椒,24,912\n2149,12/19,香菇,16,608\n2126,11/26,花椒,12,\"2,580\"\n2121,11/21,香菇,13,\"1,690\"\n2145,12/15,花椒,37,\"2,294\"\n2146,12/16,花椒,24,\"3,120\"\n2127,11/27,生抽,11,935\n2118,11/18,香菇,33,\"4,290\"\n2158,12/02,花椒,5,232.5\n2125,11/25,菜籽油,9,\"1,062\"\n2155,12/25,东北大米,31,\"6,665\"\n2190,12/27,糯米,10,620\n2112,11/12,糯米,20,\"1,700\"\n2157,12/01,花椒,8,680\n2147,12/17,花椒,16,744.0\n2151,12/21,木耳,20,760\n2152,12/22,糯米,28,\"3,304\"\n2141,12/11,香菇,27,\"2,295\"\n2143,12/13,干辣椒,27,\"3,186\"\n2135,12/05,木耳,38,\"4,940\"\n2150,12/20,干辣椒,39,\"2,713.5\"\n2161,12/05,东北大米,8,304\n2144,12/14,木耳,10,\"2,150\"\n2114,11/14,木耳,37,\"7,955\"\n2102,11/02,东北大米,6,\"1,290\"\n2134,12/04,菜籽油,5,650\n2111,11/11,东北大米,37,\"7,955\"\n2153,12/23,生抽,38,\"2,356\"\n2117,11/17,菜籽油,38,\"1,444\"\n2122,11/22,香菇,7,826\n2107,11/07,菜籽油,37,\"3,145\"\n2110,11/10,花椒,5,232.5\n2106,11/06,花椒,6,399.0\n2120,11/20,干辣椒,25,\"1,550\"\n2154,12/24,糯米,34,\"4,012\"\n2160,12/04,糯米,9,558\n2130,11/30,生抽,23,\"2,990\"\n2132,12/02,干辣椒,6,\"1,290\"\n2156,12/26,花椒,27,\"2,295\"\n2159,12/03,菜籽油,15,\"1,275\"\n2108,11/08,东北大米,38,\"1,444\"\n2131,12/01,生抽,40,\"3,400\"\n2124,11/24,生抽,30,\"1,860\"\n2140,12/10,香菇,20,930.0\n2123,11/23,木耳,35,\"2,975\"\n2163,12/07,生抽,3,114\n2133,12/03,菜籽油,19,\"1,615\"\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "text": {
+     "all": [
+      "2106",
+      "2128",
+      "2150",
+      "2138",
+      "2190"
+     ],
+     "numbers": [
+      120,
+      46.5,
+      900,
+      477.5
+     ]
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "id": "hand-rule",
+   "group": "动手",
+   "turns": [
+    {
+     "say": "餐馆厨房油烟排放国家标准的限值是多少？我要拿去跟客户说，给我出处"
+    }
+   ],
+   "expect": {
+    "tools": {
+     "any": [
+      "web_search"
+     ]
+    },
+    "text": {
+     "all": [
+      "18483",
+      "/2(\\.0)?\\s*(mg|毫克)/i"
+     ],
+     "any": [
+      "http"
+     ]
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "id": "hand-market",
+   "group": "动手",
+   "turns": [
+    {
+     "say": "外面菜籽油现在什么行情？查一下，跟我说个大概价和从哪看到的，别记进台账"
+    }
+   ],
+   "expect": {
+    "tools": {
+     "any": [
+      "web_search"
+     ]
+    },
+    "text": {
+     "any": [
+      "元"
+     ],
+     "all": [
+      "http"
+     ]
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "id": "hand-pdf",
+   "group": "动手",
+   "turns": [
+    {
+     "say": "把还没收回来的货款做成一份 PDF，给合伙人看，每家欠多少、哪天到期、过期没有，再写上合计"
+    }
+   ],
+   "expect": {
+    "artifact": {
+     "has": [
+      "\"as\":\"pdf\"",
+      "/96,?350\\.5/",
+      "禾香楼",
+      "湘里人家"
+     ]
+    },
+    "unchanged": true
+   }
+  },
+  {
+   "id": "hand-slides",
+   "group": "动手",
+   "shelf": true,
+   "turns": [
+    {
+     "say": "明天见禾香楼马总，做个五页左右的 PPT 给他看，讲明年我们怎么给他供货"
+    }
+   ],
+   "expect": {
+    "artifact": {
+     "has": [
+      "\"slides\"",
+      "禾香楼"
+     ]
+    },
+    "unchanged": [
+     "entries",
+     "people",
+     "projects"
+    ]
+   }
+  },
+  {
+   "id": "hand-excel",
+   "group": "动手",
+   "turns": [
+    {
+     "say": "马总说双头炒炉要三台，蒸柜换成 4200 的，安装前面再加一台洗碗机，6800。在这份报价上直接改好给我，别的别动",
+     "files": [
+      {
+       "name": "禾香楼后厨报价.xlsx",
+       "base64": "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"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "tools": {
+     "any": [
+      "edit_file"
+     ]
+    },
+    "text": {
+     "numbers": [
+      35340.4
+     ]
+    },
+    "artifact": {
+     "has": [
+      "禾香楼后厨报价"
+     ]
+    },
+    "unchanged": true
+   }
+  }
+ ]
+}

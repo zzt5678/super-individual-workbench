@@ -24,7 +24,7 @@ export function sweep(store,{now=Date.now(),grace=GRACE_MS,log}={}){
 export const inUse=(store,space,id)=>store.db.prepare('SELECT data FROM snapshots WHERE space=?').get(space).data.includes(id)
 // ---------- upload rules (one list for every way in: owner uploads, the staff page, AI images, the gateway) ----------
 const MB=1024*1024
-export const FILE_EXTS=['png','jpg','jpeg','webp','pdf','dwg','dxf','blend','fbx','glb','obj','3dm','skp','zip','tif','txt','md','csv','json']
+export const FILE_EXTS=['png','jpg','jpeg','webp','pdf','dwg','dxf','blend','fbx','glb','obj','3dm','skp','zip','tif','txt','md','csv','json','docx','xlsx']
 export const UPLOAD={
  exts:FILE_EXTS,
  maxBytes:100*MB,                                       // owner upload, one file

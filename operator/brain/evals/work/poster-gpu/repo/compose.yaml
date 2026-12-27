@@ -1,0 +1,19 @@
+services:
+  model:
+    build: ./model
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  page:
+    image: nginx:1.27
+    volumes:
+      - ./page/index.html:/usr/share/nginx/html/index.html:ro
+      - ./page/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "{{PORT}}:80"
+    depends_on: [model]

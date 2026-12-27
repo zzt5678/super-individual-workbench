@@ -66,13 +66,15 @@ export const OwnerDay=(()=>{
   people.sort(priority);projects.sort(priority)
   const focus=['blocked','review','decide'].flatMap(k=>[...home.sections[k]].sort(order))
   const all=DailySkills.overview(s,d)
+  // What an industry pack brought along is not yet anything of this firm's own.
+  const own=(s.practice?.lessons||[]).some(x=>x.source?.kind!=='pack')||!!s.practice?.skills?.length||!!s.company?.entries?.length||!!s.company?.events?.length
   const docs=s.assets.slice().sort((a,b)=>cmp(String(b.created||''),String(a.created||'')))
   const upcoming=day.todos.filter(t=>t.due&&t.due>d).sort(order)
   const teamRisk=people.filter(row=>row.risks>0)
   return {
    home,focus,day,upcoming,people,teamRisk,projects,finished,docs,skills:all,
    week,recently,doneToday,resolved,ledger,notes:day.jots.filter(j=>!j.todo),
-   empty:!ledger.length&&!Owner.memo(s).jots.length&&!people.length&&!s.projects.length&&!docs.length&&!all.count&&!home.counts.inbox&&!home.counts.avail
+   empty:!ledger.length&&!Owner.memo(s).jots.length&&!people.length&&!s.projects.length&&!docs.length&&!own&&!home.counts.inbox&&!home.counts.avail
   }
  }
  function report(x,what){

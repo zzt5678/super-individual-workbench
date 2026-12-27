@@ -1,7 +1,7 @@
 // 第六轮 w-org：组织架构和项目由 AI 提议、老板确认（SPEC3 第 2 节）。数据全部虚构（演示数据里的名字也是虚构的）。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {change,demoData,emptyState,fill,inboxCheck,inboxPreview,inboxBulkSkip,undoList,inboxKinds,inboxChangeKinds,knownName} from '../src/domain.mjs'
+import {change,demoData,emptyState,fill,inboxCheck,inboxPreview,inboxBulkSkip,undoList,inboxKinds,inboxChangeKinds,knownName,phasesOf} from '../src/domain.mjs'
 import {AIPrompt as A} from '../src/ai-prompt.mjs'
 import {runTool,KIND_HELP,peopleByTeam} from '../src/gateway.mjs'
 const d='2026-12-21'
@@ -101,7 +101,7 @@ test('inboxCheck 逐条原因与 inboxSame 去重',()=>{
   [{kind:'alias',payload:{name:'王',is:'self'}},/2 到 20 个字/],
   [{kind:'project-update',payload:{project:'不存在的项目',set:{phase:'设计深化'}}},/没认出项目/],
   [{kind:'project-update',payload:{project:'借景小院',set:{phase:'设计深化'}}},/已经交付了/],
-  [{kind:'project-update',payload:{project:'书墙小宅',set:{phase:'随便'}}},/phase 只能是/],
+  [{kind:'project-update',payload:{project:'书墙小宅',set:{phase:'随便'}}},/阶段只能选/],
   [{kind:'project-update',payload:{project:'书墙小宅',set:{closed:true}}},/尚有未完成事项/],
   [{kind:'person',payload:{name:'阿雀'}},/已经是蓝雀的称呼，不是新同事/],
   [{kind:'person',payload:{name:'灰鲸',role:'深化设计师'}},/已经有这位同事了/],
@@ -164,7 +164,9 @@ test('网关：propose 说明里每个新种类都有例子且例子能通过检
  let s=demoData(d)
  for(const k of ['person-update','alias','project-update']){
   const row=KIND_HELP.find(r=>r[0]===k);assert(row,k)
-  assert(inboxCheck(s,{source:src,kind:k,payload:JSON.parse(row[2])},d).ok,k)
+  // The example names a project of its own: a project of this company stands in for it.
+  assert(inboxCheck(s,{source:src,kind:k,payload:JSON.parse(row[2].replace(/〔[^〕]+〕/,phasesOf(s)[1]).replace('城东新店','书墙小宅'))},d).ok,k)
+  assert.doesNotMatch(JSON.stringify(KIND_HELP),/餐厅|效果图|深化|书墙|庭院|工地/,'给外部 AI 的例子不带某一行的话')
  }
  s=act(s,{type:'staff',id:'u1',name:'灰鲸',role:'深化设计师',team:'深化组',lead:'u0',aliases:['鲸哥']})
  s=act(s,{type:'staff',id:'u2',name:'橙鹿',role:'软装设计师',team:'深化组'})

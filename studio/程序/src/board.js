@@ -20,12 +20,6 @@ const deskNav=(tab='',pref='')=>{
  dispatchTab=tab||(box.review.length?'review':box.avail.length?'avail':box.waiting.length?'waiting':'avail')
  dispatchSearch='';goto(8)
 }
-// Only what is not already a card on the home page: things that could be handed out, things still out.
-function boardSignal(){
- const c=D.home(s,d).counts
- if(!c.avail&&!c.waiting)return '<div class="readySignal">'+b('派活','txQueue','subAction','layers')+b('记一条反馈','txFeedback','subAction','plus')+'</div>'
- return '<div class="readySignal">'+(c.avail?b('另有 '+c.avail+' 条可以派出去','txQueue:avail','subAction','layers'):'')+(c.waiting?b(c.waiting+' 条等交回','txQueue:waiting','subAction','clock-3'):'')+'</div>'
-}
 // Related experience from the skills package, when it is there (SkillHints.forWork).
 let shownHints=[]
 function hintsFor(text,project){
@@ -37,7 +31,6 @@ function reviewHints(id,text,project){
  if(typeof SkillHints!=='undefined'&&typeof SkillHints.forReview==='function'){try{return (SkillHints.forReview(s,id,d)||[]).filter(x=>x&&x.title).slice(0,3)}catch{}}
  return hintsFor(text,project)
 }
-const hintLines=x=>Array.isArray(x.checklist)&&x.checklist.length?x.title+'：\n'+x.checklist.map(c=>'· '+c).join('\n'):'可以参考：'+x.title
 function hintsBlock(list,act,chosen=[]){
  shownHints=list
  if(!list.length)return ''
@@ -66,8 +59,8 @@ function queuePage(){
  const r=bagOfWork()
  const title=preferredAssignee?'派给'+cardOwner(preferredAssignee):'派活'
  const intro=preferredAssignee?'选一件事，这次会默认交给'+cardOwner(preferredAssignee)+'。':'派出去的活都在这里：还没发的、等交回的、等你验收的，用一句话交代给同事的也在。'
- return '<div class="crewHead">'+head(title,(r.waiting.length?b('记交回','txImport','plain','clipboard-check'):'')+b('记一条反馈','txFeedback','plain','notebook-pen')+b('派活','txAssign','mainBtn','plus'),intro)+crewTabs(true)+'</div>'+
- '<div class="queueFilter"><div id="queueChoices">'+queueChoices(r)+'</div><div class="crewSearch">'+ic('search')+'<input id="dispatchQuery" aria-label="搜索分派记录" type="search" value="'+h(dispatchSearch)+'" placeholder="工作、员工或项目"></div></div>'+
+ return '<div class="crewHead">'+head(title,(r.waiting.length?b('记交回','txImport','plain','clipboard-check'):'')+b('记一条反馈','txFeedback','plain','notebook-pen')+b('派活','txAssign','mainBtn','plus'),intro)+'</div>'+
+ '<div class="queueFilter"><div id="queueChoices">'+queueChoices(r)+'</div><div class="crewSearch">'+ic('search')+'<input id="dispatchQuery" aria-label="搜索分派记录" type="search" value="'+h(dispatchSearch)+'" placeholder="'+h(deskSay('工作、员工或项目'))+'"></div></div>'+
  '<div id="queueBody">'+queueBody(r)+'</div>'
 }
 function queueChoices(r){
@@ -86,16 +79,16 @@ function queueBody(r){
  const split=reviewing?'<p class="queueSplit">待验收 '+r.reviewN+' · 卡住了 '+r.stuckN+'</p>':''
  const quick=waiting?'<div class="pasteBar"><span>'+ic('clipboard-list')+'对方已经回消息、交东西了？</span>'+b('贴进来记下','txImport','lineAction','arrow-down-to-line')+'</div>':''
  return split+quick+(arr.length?'<div class="assignRows">'+arr.map((x,i)=>x.fromTask?taskQueueRow(x,i):queueRow(x,i,fresh,park)).join('')+'</div>':blank(dispatchSearch?'没找到对应工作。':empty[dispatchTab],dispatchSearch?b('清空搜索','txClearSearch','plain','rotate-ccw'):''))+
- '<details class="finePrint"><summary>这些事从哪来？</summary>'+hint('「待派」里是你记下的反馈、还没核实的经验、改过的返工、新做法，以及缺文件的资料。派出去以后就不再列在这里。不重要的可以收起，原记录不删。')+hint('员工交回后由你验收，验收后才算完成。反馈不会自己变成全公司的规矩。')+'</details>'
+ '<details class="finePrint"><summary>这些事从哪来？</summary>'+hint('「待派」里是你记下的反馈、还没核实的经验、改过的返工、新做法，以及缺文件的资料。派出去以后就不再列在这里。不重要的可以收起，原记录不删。')+hint(deskSay('员工交回后由你验收，验收后才算完成。反馈不会自己变成全公司的规矩。'))+'</details>'
 }
 function queueRow(x,i,fresh,park){
- const info=D.specs[x.kind],user=teamMember(fresh?(preferredAssignee||x.suggest):x.owner),actor=user?user.name:fresh?'待选员工':workWho(x)
+ const info=D.specs[x.kind],user=teamMember(fresh?(preferredAssignee||x.suggest):x.owner),actor=user?user.name:fresh?deskSay('待选员工'):workWho(x)
  const promised=!fresh&&x.status==='waiting'&&!!x.sent&&!!D.waitOf(x)
  const expired=!fresh&&x.status==='waiting'&&x.expires<d&&!D.waitOf(x)
  const date=fresh?fmt(x.on)+' 记录':x.finished?fmt(x.finished):x.closed?fmt(x.closed):(x.due<d?'逾期 · ':'')+fmt(x.due)+'到期'
  const buttonAct=fresh?'txAssign:'+x.key:'txDetail:'+x.id
- const desc=fresh?x.from:x.status==='blocked'?'员工遇到困难':x.status==='review'?x.submission.via:x.status==='done'?'已验收':x.status==='closed'?'已撤回':expired?'填写页过期':(x.correct?'退回修改 · ':'')+sentLabel(x,d)
- const cta=park?b('放回','txPark:'+x.key,'lineAction','undo-2'):fresh?b('派活',buttonAct,'workButton solid','arrow-right'):x.status==='waiting'&&!expired?(x.sent?b('催一下','oNudge:work:'+x.id,'workButton','bell'):b('发出去','oSend:work:'+x.id,'workButton copyWe','send')):b(x.status==='review'?'验收':x.status==='blocked'?'帮他处理':expired?'更新填写页':x.status==='closed'?'看记录':'看结果',buttonAct,'workButton'+(x.status==='review'?' solid':''),'arrow-right')
+ const desc=fresh?x.from:x.status==='blocked'?deskSay('员工遇到困难'):x.status==='review'?x.submission.via:x.status==='done'?'已验收':x.status==='closed'?'已撤回':expired?'填写页过期':(x.correct?'退回修改 · ':'')+sentLabel(x,d)
+ const cta=park?b('放回','txPark:'+x.key,'lineAction','undo-2'):fresh?b('派活',buttonAct,'workButton solid','arrow-right'):x.status==='waiting'&&!expired?(x.sent?b('催一下','oNudge:work:'+x.id,'workButton','bell'):b('发出去','oSend:work:'+x.id,'workButton copyWe','send')):b(x.status==='review'?'验收':x.status==='blocked'?'帮忙处理':expired?'更新填写页':x.status==='closed'?'看记录':'看结果',buttonAct,'workButton'+(x.status==='review'?' solid':''),'arrow-right')
  return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="'+h(buttonAct)+'"><span class="kindStamp kind-'+x.kind+'">'+ic(info.icon)+'</span><span class="sourceName"><small>'+(x.priority?'<b>优先</b>':'')+h((promised?'等对方':info.label)+'　/　'+projectName(x.project))+'</small><strong>'+h(cut(x.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span></span></button>'+
  '<div class="assignPerson">'+(user?memberPhoto(user,'mini'):'')+'<span><small>'+h(fresh?'建议交给':'负责人')+'</small><b>'+h(actor)+'</b></span></div><div class="assignButtons">'+cta+(fresh&&!park?b('收起','txPark:'+x.key,'parkAction','','aria-label="收起 '+h(cut(x.title,15))+'"'):promised?b('收到了','txImport:'+x.id,'workButton','clipboard-check'):!fresh&&x.status==='waiting'?ib('查看 '+cut(x.title,15),buttonAct,'chevron-right'):'')+'</div></article>'
 }
@@ -105,7 +98,7 @@ function taskQueueRow(x,i){
  const resend=!review&&!stuck&&needsResend(t),unsent=resend||!t.sent&&t.state==='待接单'
  const desc=review?'等你验收':stuck?'对方遇到困难':resend?'退回修改，还没告诉对方':t.sent?sentLabel(t,d):x.status
  const date=t.due?(late?'逾期 · ':'')+fmt(t.due)+'到期':'没定日期'
- const cta=review||stuck?b(review?'验收':'帮他处理','taskInfo:'+t.id,'workButton'+(review?' solid':''),'arrow-right'):unsent?b(resend?'复制修改要求':'发出去','oSend:task:'+t.id,'workButton copyWe','send'):b('催一下','oNudge:task:'+t.id,'workButton','bell')
+ const cta=review||stuck?b(review?'验收':'帮忙处理','taskInfo:'+t.id,'workButton'+(review?' solid':''),'arrow-right'):unsent?b(resend?'复制修改要求':'发出去','oSend:task:'+t.id,'workButton copyWe','send'):b('催一下','oNudge:task:'+t.id,'workButton','bell')
  return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="taskInfo:'+h(t.id)+'"><span class="kindStamp kind-task">'+ic(D.specs.task.icon)+'</span><span class="sourceName"><small>'+h('一句话交代　/　'+projectName(t.project))+'</small><strong>'+h(cut(t.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span></span></button>'+
  '<div class="assignPerson">'+(user?memberPhoto(user,'mini'):'')+'<span><small>负责人</small><b>'+h(user?user.name:x.ownerName||'')+'</b></span></div><div class="assignButtons">'+cta+ib('查看 '+cut(t.title,15),'taskInfo:'+t.id,'chevron-right')+'</div></article>'
 }
@@ -121,7 +114,7 @@ function assignmentForm(source='',taskId='',pref=''){
  if(prior)return workCard(prior.id)
  const src=source?byId(D.sources(s,d).map(x=>({...x,id:x.key})),source):null
  const people=ownerPeople()
- if(!people.length)return openBox('先添加一位员工',hint('填一个名字就可以派活。')+toolsBar(b('添加员工','staffNew','mainBtn','user-plus'),b('从员工群导入','import','plain','users-round')))
+ if(!people.length)return openBox(deskSay('先添加一位员工'),hint('填一个名字就可以派活。')+toolsBar(b(deskSay('添加员工'),'staffNew','mainBtn','user-plus'),b(deskSay('从员工群导入'),'import','plain','users-round')))
  const purpose=task?'task':src?.kind||'task'
  const owner=task?.owner||pref||preferredAssignee||src?.suggest||(people.length===1?people[0].id:'')
  const due=task?.due&&task.due>=d?task.due:shift(d,1)
@@ -134,24 +127,24 @@ function assignmentForm(source='',taskId='',pref=''){
  const rawTitle=src?.title?.replaceAll('「','“').replaceAll('」','”')||task?.title||''
  const title=hasTarget?.project&&!rawTitle.includes(projectName(hasTarget.project))?cut(projectName(hasTarget.project)+' · '+rawTitle,115):rawTitle
  const fullRows=people.map(a=>[a.id,a.name+' · '+teamStat(a.id).open.length+' 件未完'])
- openBox(task?'让员工填结果':src?'派活 · '+typeName(src.kind):'派活',
+ openBox(task?deskSay('让员工填结果'):src?'派活 · '+typeName(src.kind):'派活',
  (src?.context?'<details><summary>查看内部记录（不随单附上）</summary>'+hint(src.context)+'</details>':'')+
  (hasTarget?'<div class="srcMeta">'+h(projectName(hasTarget.project))+' · '+h(src?.from||'已有工作')+'</div>':'')+
  (!hasTarget?select('想收到什么','kind',[['task','工作结果'],['feedback','客户反馈'],['improve','改进建议'],['asset','整理好的资料']],purpose):'')+
- duo(task?row('交给谁',cardOwner(task.owner)):select('交给谁','owner',[['','请选择员工'],...fullRows],owner),hasTarget?field('什么时候交','due',due,'date',10):select('关联项目','project',[['','公司事务'],...listP()]))+
+ duo(task?row('交给谁',cardOwner(task.owner)):select('交给谁','owner',[['',deskSay('请选择员工')],...fullRows],owner),hasTarget?field('什么时候交','due',due,'date',10):select(deskSay('关联项目'),'project',[['','公司事务'],...listP()]))+
  (!hasTarget?'<div class="dateInline">'+field('什么时候交','due',due,'date',10)+'</div>':'')+
- (hasTarget?field('发给员工的标题','title',title,'text',120):'')+
- area('发给员工的要求','body',body,1500)+
+ (hasTarget?field(deskSay('发给员工的标题'),'title',title,'text',120):'')+
+ area(deskSay('发给员工的要求'),'body',body,1500)+
  '<div id="assignRepeat">'+assignRepeat(task?.owner||owner,body)+'</div>'+
  '<div id="assignHints">'+(()=>{const list=hintsFor(title+' '+body,hasTarget?.project||'');return hintsBlock(list,'txHint',citedIn(body,list))})()+'</div>'+
- '<div class="askSource"><span>'+ic('clipboard-check')+'员工会交回什么</span><small id="dispatchFields">'+h(D.specs[purpose].fields.filter(x=>!x[3]).map(x=>x[1]).join('、'))+'</small></div>'+
- hint(intro+(showcase?'生成后可以切换到员工视角，体验交回结果。':'生成后给你一段话，由你发给对方。')),
+ '<div class="askSource"><span>'+ic('clipboard-check')+'对方会交回什么</span><small id="dispatchFields">'+h(D.specs[purpose].fields.filter(x=>!x[3]).map(x=>x[1]).join('、'))+'</small></div>'+
+ hint(intro+(showcase?deskSay('生成后可以切换到员工视角，体验交回结果。'):'生成后给你一段话，由你发给对方。')),
  'txAssign:'+source+':'+taskId,'生成派活消息')
  $('form').elements.body.placeholder='例如，整理本周收到的客户意见，说明哪些已经解决。'
  $('form').elements.due.min=d
 }
 function noteFormForWork(){
- openBox('记一条反馈',area('客户或同事怎么说','body','',1000)+select('要做什么','kind',[['feedback','核实反馈'],['improve','改进做法'],['asset','整理资料']])+select('关联项目（选填）','project',[['','公司事务'],...listP()])+tick('priority','优先处理')+hint('保存后可以直接派活。'),'txFeedback','放进待分派')
+ openBox('记一条反馈',area('客户或同事怎么说','body','',1000)+select('要做什么','kind',[['feedback','核实反馈'],['improve','改进做法'],['asset','整理资料']])+select(deskSay('关联项目（选填）'),'project',[['','公司事务'],...listP()])+tick('priority','优先处理')+hint('保存后可以直接派活。'),'txFeedback','放进待分派')
  $('form').elements.body.focus({preventScroll:true})
 }
 function getFieldLink(x){
@@ -186,11 +179,13 @@ async function sharePanel(x,autocopy=false,hints=[],status=''){
  '<label>派活消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(message)+'</textarea></label>'+
  (()=>{const list=hintsFor(x.title+' '+x.body,x.project);return hintsBlock(list,'txHint',[...hints,...citedIn(message,list)])})()+
  '<div id="clipHint" role="status" class="hint">'+h(status||(showcase?'可复制体验文案，不会代发消息。':autocopy?'正在复制…':'复制或分享后，会记成「已发出」，可以撤回。'))+'</div>'+
- (showcase?'':'<details class="shipFile"><summary>'+(online?'员工可以打开消息里的专属填写页':'员工想用单独的网页填？')+'</summary>'+
- hint(online?'交回一次后关闭。请只发给指定员工。':'员工直接回消息就行。想用单独网页，就把下面的文件一起发给他，他在浏览器打开，填完复制回复发回来。')+
- toolsBar(b('下载员工填写页','txFile:'+x.id,'plain','arrow-down-to-line'),localReplyLink(info))+'</details>')+
+ (showcase?'':'<details class="shipFile"><summary>'+deskSay(online?'员工可以打开消息里的专属填写页':'员工想用单独的网页填？')+'</summary>'+
+ hint(deskSay(online?'交回一次后关闭。请只发给指定员工。':'员工直接回消息就行。想用单独网页，就把下面的文件一起发给他，他在浏览器打开，填完复制回复发回来。'))+
+ toolsBar(b(deskSay('下载员工填写页'),'txFile:'+x.id,'plain','arrow-down-to-line'),localReplyLink(info))+'</details>')+
  '<details><summary>换人或撤回</summary>'+manageButtons(x)+'</details>','','',true)
  $('changeMessage').dataset.receipt=x.id
+ // Drawn after a wait, when the act that opened it is no longer known: 「问助手」 is put in here.
+ if(typeof BossChat!=='undefined'&&typeof askHere==='function')askHere('work:'+x.id,x.title)
  viewActions(b('记交回','txImport:'+x.id,'plain','clipboard-check')+'<span class="spacer"></span>'+b(x.sent?'再复制一次':'发给'+workWho(x),'txCopyDraft','mainBtn',typeof shareText==='function'?'send':'copy'))
  if(autocopy&&await clipForOwner(message,'已复制，请粘贴到对话中发送。',selClipboard())){
   if(followUp)return sharePanel(assignment(x.id),false,hints,'已复制，请粘贴发送。这件事原来就记着已发出，不用再点一次。')
@@ -215,7 +210,7 @@ function responseRows(x,r){
  const list=D.files(r)
  if(!list.length)return fields
  const pics=list.map((f,i)=>[f,i]).filter(([f])=>imageType(f.name))
- const preview=pics.length?'<div class="receiptPreview'+(pics.length>1?' receiptGrid':'')+'">'+pics.map(([f,i])=>'<button type="button" class="plain receiptPic" data-act="'+h('txPic:'+x.id+':'+r.id+'.'+i)+'" aria-label="'+h('看原图 '+f.name)+'">'+actualPhoto(f.thumb||f.id,f.thumb?'image/jpeg':imageType(f.name),'员工交回的图片 '+(i+1))+'</button>').join('')+'</div>':''
+ const preview=pics.length?'<div class="receiptPreview'+(pics.length>1?' receiptGrid':'')+'">'+pics.map(([f,i])=>'<button type="button" class="plain receiptPic" data-act="'+h('txPic:'+x.id+':'+r.id+'.'+i)+'" aria-label="'+h('看原图 '+f.name)+'">'+actualPhoto(f.thumb||f.id,f.thumb?'image/jpeg':imageType(f.name),deskSay('员工交回的图片 ')+(i+1))+'</button>').join('')+'</div>':''
  return fields+preview+toolsBar(...list.map((f,i)=>b('下载 '+f.name,'txDownload:'+x.id+':'+r.id+'.'+i,'link fileDownload','download')))
 }
 // 等对方: someone promised it in a chat. Nothing to send; chase it or write down what came back.
@@ -239,9 +234,9 @@ function workCard(id){
  (review?checklistBlock(reviewHints(id,x.title+' '+x.body,x.project))+reviewAIBlock('work',id):'')+
  (x.status==='blocked'?toolsBar(b('换人处理','txTransfer:'+id,'plain','users-round')):x.status==='waiting'?hint('这次的填写页已过期。可以更新填写页，也可以直接把对方的回复贴进来记下。')+toolsBar(b('记交回','txImport:'+id,'plain','clipboard-check'))+manageButtons(x):'')+
  (x.status==='done'&&x.owner!=='self'?toolsBar(b('给'+workWho(x)+'发一句结果','oFeedback:work~'+x.id,'link','send')):'')+
- (x.status==='done'&&x.project&&!x.task&&!x.caseId?b('整理成项目做法','skSource:returned_'+x.id,'link','layers'):'')+
+ (x.status==='done'&&x.project&&!x.task&&!x.caseId?b(deskSay('整理成项目做法'),'skSource:returned_'+x.id,'link','layers'):'')+
  (x.caseId?b('查看原反馈','skCase:'+x.caseId,'link','notebook-pen'):'')+
- ((x.asset||x.sourceAsset)?toolsBar(x.sourceAsset?b('查看原资料','asset:'+x.sourceAsset,'plain','layers'):'',x.asset?b('查看存进设计库的资料','asset:'+x.asset,'plain','folder-open'):''):'')+
+ ((x.asset||x.sourceAsset)?toolsBar(x.sourceAsset?b('查看原资料','asset:'+x.sourceAsset,'plain','layers'):'',x.asset?b('查看存进'+deskTerms().library+'的资料','asset:'+x.asset,'plain','folder-open'):''):'')+
  lastStep({work:id})+
  (prior.length?'<details><summary>以前交回的 · '+prior.length+'</summary>'+prior.map(a=>bar('第 '+a.round+' 次 · '+cardOwner(a.owner))+responseRows(x,a.submission)).join('')+'</details>':'')+
  '<details><summary>处理经过</summary>'+x.events.map(e=>row(fmt(e.on)+' · '+e.action,e.note||e.action)).join('')+'</details>','','',true)
@@ -257,10 +252,10 @@ let receiptTarget=''
 function receiptInbox(id=''){
  const x=id?assignment(id):null
  receiptTarget=id
- openBox('记下交回的内容',(x?row(workWho(x)+' · '+x.title,sentLabel(x,d)):hint('把员工回的话贴进来。有没有编号都行，认不出是哪件事就选一下。'))+
+ openBox('记下交回的内容',(x?row(workWho(x)+' · '+x.title,sentLabel(x,d)):hint(deskSay('把员工回的话贴进来。有没有编号都行，认不出是哪件事就选一下。')))+
  '<div class="pasteLine">'+area('对方怎么回的','reply','',10000,false)+(typeof pasteText==='function'?b('粘贴','txPaste','plain','clipboard-list'):'')+'</div>'+
  '<div id="receiptMatch" aria-live="polite"></div>'+
- '<details class="noPhone"><summary>员工发回的是回复文件？</summary><label>选择回复文件<input type="file" accept=".json" name="receipt"></label></details>','txImport:'+id,'下一步')
+ '<details class="noPhone"><summary>对方发回的是回复文件？</summary><label>选择回复文件<input type="file" accept=".json" name="receipt"></label></details>','txImport:'+id,'下一步')
  const el=$('form').elements.reply
  el.addEventListener('input',receiptMatchUpdate)
  receiptMatchUpdate()
@@ -348,7 +343,7 @@ async function readReceipt(v,id){
 function assetScope(id){
  const a=s.assets.find(x=>x.id===id)
  if(!a)return ''
- return '<div class="scopeLine"><small>复用范围</small><div class="scopePick" role="group" aria-label="复用范围">'+modes.map(m=>'<button type="button" data-act="'+h('oScope:'+id+':'+m)+'" aria-pressed="'+(a.rights===m)+'">'+h(scopeLabels[m])+'</button>').join('')+'</div></div>'
+ return '<div class="scopeLine"><small>复用范围</small><div class="scopePick" role="group" aria-label="复用范围">'+modes.map(m=>'<button type="button" data-act="'+h('oScope:'+id+':'+m)+'" aria-pressed="'+(a.rights===m)+'">'+h(deskSay(scopeLabels[m]))+'</button>').join('')+'</div></div>'
 }
 function assetReceipts(id){
  return assetScope(id)+assetWork(id)
@@ -362,18 +357,18 @@ function assetWork(id){
   const action=partner?b(x.asset===id?'查看原资料':'查看补交资料','asset:'+partner,'plain','layers'):''
   return toolsBar(b(workWho(x)+' · '+D.stage(x)+' · 查看','txDetail:'+x.id,'link','clipboard-check'),action)
  }).join('')
- return bar('员工补充的记录')+results+(missing?b('请员工补齐资料','txAssign:'+missing.key,'plain','users-round'):'')
+ return bar(deskSay('员工补充的记录'))+results+(missing?b(deskSay('请员工补齐资料'),'txAssign:'+missing.key,'plain','users-round'):'')
 }
 function storedMethods(pid){
  const arr=D.state(s).work.filter(x=>!x.task&&x.status==='done'&&(!pid||x.project===pid))
- return arr.length?bar('员工整理的结果')+arr.map(x=>b(typeName(x.kind)+' · '+cut(x.title,42),'txDetail:'+x.id,'hit',D.specs[x.kind].icon)).join(''):''
+ return arr.length?bar(deskSay('员工整理的结果'))+arr.map(x=>b(typeName(x.kind)+' · '+cut(x.title,42),'txDetail:'+x.id,'hit',D.specs[x.kind].icon)).join(''):''
 }
 function turnStatus(type,id){
  const x=assignment(id)
  if(type==='txTransfer'){
   const list=ownerPeople().filter(a=>a.id!==x.owner)
   return openBox('换人处理',row('原负责人',workWho(x))+hint('之前交回的内容会留着，旧链接和编号作废。新负责人只看到这件事和最新要求。')+
-    (list.length?select('新负责人','owner',list.map(a=>[a.id,a.name+' · '+teamStat(a.id).open.length+' 件未完'])):hint('还没有其他在岗员工。')),type+':'+id,list.length?'换人并生成消息':'')
+    (list.length?select('新负责人','owner',list.map(a=>[a.id,a.name+' · '+teamStat(a.id).open.length+' 件未完'])):hint(deskSay('还没有其他在岗员工。'))),type+':'+id,list.length?'换人并生成消息':'')
  }
  const renew=type==='txRenew'
  openBox(renew?'更新填写页':'撤回填写页',row('对应工作',x.title)+hint('旧链接和编号会作废。已经发出去的文字没法远程收回。'+(renew?'请把新消息发给对方。':'原记录保留。')),type+':'+id,renew?'生成新版':'确认撤回')
@@ -426,7 +421,7 @@ async function txAction(kind,a,z,node){
   else if(taskId){const t=s.tasks.find(v=>v.id===taskId);if(t&&!t.finished&&(!t.sent||needsResend(t)))return markSent('task',taskId)}
   break
  }
- case 'txEdit':return directMessage('派活消息',taskMessage(task()),b('让员工填结果','txTask:'+a,'plain','file-text'),'task:'+a)
+ case 'txEdit':return directMessage('派活消息',taskMessage(task()),b(deskSay('让员工填结果'),'txTask:'+a,'plain','file-text'),'task:'+a)
  case 'txAccept':return acceptWork(a)
  case 'txBack':return acceptBack(a)
  case 'txTransfer':case 'txClose':case 'txRenew':return turnStatus(kind,a)
@@ -441,7 +436,7 @@ async function txAction(kind,a,z,node){
  case 'txPic':{
   const x=assignment(a),[rid,at]=String(z).split('.'),r=[x.submission,...x.history.map(y=>y.submission)].find(v=>v&&v.id===rid),f=D.files(r)[Number(at)||0]
   ensure(f&&imageType(f.name),'这张图已经不在了')
-  return openSheet('<div class="preview">'+actualPhoto(f.id,imageType(f.name),'员工交回的原图')+'</div><div class="dlgActions"><span class="spacer"></span>'+b('下载原图','txDownload:'+x.id+':'+z,'plain','download')+'</div>',{title:f.name})
+  return openSheet('<div class="preview">'+actualPhoto(f.id,imageType(f.name),deskSay('员工交回的原图'))+'</div><div class="dlgActions"><span class="spacer"></span>'+b('下载原图','txDownload:'+x.id+':'+z,'plain','download')+'</div>',{title:f.name})
  }
  }
 }
@@ -479,7 +474,7 @@ async function txSubmit(kind,a,z,v){
   const payload=r.plain?{type:'d-record',text:String(v.entry_result||'').trim(),blocked:r.blocked}:{...D.response(x.kind,{answers:Object.fromEntries(D.fields(x.kind,r.blocked).map(([key])=>[key,v['entry_'+key]])),blocked:r.blocked}),type:'d-reply',code:r.code}
   if(r.plain)ensure(payload.text,'贴上对方的原话')
   const picked=[].concat(r.file||v.binary||[]).filter(f=>f?.size)
-  for(const file of picked)ensure(file.size<=8*1024*1024&&file.name.length<=170&&/\.(?:png|jpe?g|webp|pdf|dwg|dxf|blend|fbx|glb|obj|3dm|skp|zip|tif|txt)$/i.test(file.name),'请选择 8 MB 以内的图片、文档或设计文件')
+  for(const file of picked)ensure(file.size<=8*1024*1024&&file.name.length<=170&&/\.(?:png|jpe?g|webp|pdf|dwg|dxf|blend|fbx|glb|obj|3dm|skp|zip|tif|txt)$/i.test(file.name),'请选择 8 MB 以内的图片、文档或其他常用文件')
   if(picked.length){payload.files=[];for(const file of picked)payload.files.push({id:await storeFile(file),name:file.name})}
   const acceptNow=!r.blocked&&z!=='later'
   await save({...payload,id:a,acceptNow})
@@ -495,7 +490,7 @@ function settleNotice(text,fb=''){
  const first=s.changes[0]
  justDone={text,key:first.id,settled:first.settled||'',fb}
  draw()
- ownerNotice(first.msg+(first.settled?'。'+first.settled:''),'撤回',()=>undoKey(first.id),'oUndoKey:'+first.id)
+ ownerNotice(first.msg+(first.settled?'　'+first.settled:''),'撤回',()=>undoKey(first.id),'oUndoKey:'+first.id)
 }
 async function acceptWork(id){
  const x=assignment(id)
@@ -506,7 +501,11 @@ function activeShare(){
  const el=$('changeMessage')
  return $('dlg').open&&el?.dataset.receipt&&el.value===el.defaultValue?el.dataset.receipt:''
 }
-function isOpenEditor(){return $('dlg').open&&!activeShare()||document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||$('startStudio')?.elements?.name?.value}
+// The chat and the box for it on the home page keep their own text through every redraw, so they do not hold back an update.
+function isOpenEditor(){
+ const at=document.activeElement
+ return $('dlg').open&&!activeShare()||at?.matches('input,textarea,select,[contenteditable=true]')&&!at.closest?.('.chat,.chHome')
+}
 let doingSync=false
 async function syncWork(force=false){
  if(!s||document.hidden||saving||doingSync)return
@@ -530,7 +529,6 @@ async function syncWork(force=false){
   s=out.state;d=out.day;receiver=out.receiver;models=out.models;reviewSchedule=out.review;reviewBlocked=out.reviewBlocked;signal=''
   const fresh=D.inbox(s,d).review.filter(x=>!before.has(x.id))
   if(view===8&&fresh.length)dispatchTab='review'
-  if(fresh.length)homeFresh=true
   draw()
   if(watching){
    const target=D.state(s).work.find(x=>x.id===watching)
@@ -552,23 +550,18 @@ window.addEventListener('pageshow',()=>syncWork())
 setInterval(()=>{
  if(!s||document.hidden)return
  if(!served||d!==today()){syncWork();return}
- const daily=[0,9,10].includes(view)
+ const daily=[0,9,10,13,14].includes(view)
  if((daily||[1,2,3,8].includes(view)||activeShare())&&(D.state(s).work.some(x=>x.status==='waiting')||daily&&Date.now()-visibleSync>=26000))syncWork()
 },10000)
 function methodReturns(id){
  const rows=D.state(s).work.filter(x=>x.version===id&&x.status==='done')
- return rows.length?bar('参与试用的员工意见')+rows.map(x=>b(workWho(x)+' · '+cut(x.submission.answers.result,52),'txDetail:'+x.id,'hit','clipboard-check')).join(''):''
+ return rows.length?bar(deskSay('参与试用的员工意见'))+rows.map(x=>b(workWho(x)+' · '+cut(x.submission.answers.result,52),'txDetail:'+x.id,'hit','clipboard-check')).join(''):''
 }
 const managerRoutes={0:'',1:'#projects',2:'#library',3:'#employees',8:'#dispatch',9:'#skills',10:'#skill-history'}
 function lookAtRoute(){return Number(Object.keys(managerRoutes).find(k=>managerRoutes[k]===location.hash)||0)}
 function initialDispatchTab(){
  const m=bagOfWork()
  return m.review.length?'review':m.avail.length?'avail':m.waiting.length?'waiting':'avail'
-}
-function reflectRoute(){
- if(!served&&!showcase)return
- const route=managerRoutes[view]||''
- if(location.hash!==route)try{history.replaceState(null,'',location.pathname+location.search+route)}catch{if(!showcase)throw Error('页面地址没有更新。')}
 }
 window.addEventListener('hashchange',()=>{
  if(!s||saving)return

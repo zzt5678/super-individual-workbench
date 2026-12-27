@@ -40,9 +40,9 @@ test('D2 往年项目表：没中标、英文写法、备注里的取消都不�
   assert(x,where+' 要提议')
   const p=inboxPreview(s,x,d)
   if(want==='live'){assert.match(p.text,/^新建项目/,where);return}
-  assert.match(p.text,/^登记已交付的旧项目/,where)
+  assert.match(p.text,/^登记已完成的旧项目/,where)
   if(want==='past'){assert.equal(inboxBulkSkip(s,x,d,0),'',where);assert(x.confidence>=0.7,where)}
-  else{assert.equal(p.warn,'表格里没写状态，只按年份当作已交付，请核对',where);assert(x.confidence<0.6,where);assert.match(inboxBulkSkip(s,x,d,0),/没写状态/,where)}
+  else{assert.equal(p.warn,'表格里没写状态，只按年份当作已完成，请核对',where);assert(x.confidence<0.6,where);assert.match(inboxBulkSkip(s,x,d,0),/没写状态/,where)}
  })
  assert.equal(ChatParse.tableStopped(t),rows.filter(r=>r[3]==='stop').length)
  // 「这一组全部确认」也不会把只有年份的那两行确认掉

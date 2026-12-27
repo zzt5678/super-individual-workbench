@@ -7,7 +7,7 @@ import {openStore,SPACES} from './store.mjs'
 import {createAccess,installKey,SESSION_COOKIE,DEVICE_COOKIE,SESSION_DAYS,DEVICE_DAYS,deviceName} from './access.mjs'
 import {createBackups} from './backup.mjs'
 import {createLogger} from './logger.mjs'
-import {defaultDataDir,legacyDirs,migrateLegacy,migrationInfo,migrationFailed} from './datadir.mjs'
+import {defaultDataDir,legacyDirs,migrateLegacy,migrationInfo,migrationFailed,bringEarlier,diskTrouble,rescue,rescued,soundRecords} from './datadir.mjs'
 import {sweep,inUse} from './attachments.mjs'
 import {auditDatabase} from './verify.mjs'
 import {archive} from './resources.mjs'
@@ -15,8 +15,8 @@ import {router,respond,readJSON,readBody,saveBody,cookies,cookie,etagOf,fail,pri
 import {Dispatch} from './dispatch.mjs'
 import {createServer} from 'node:http'
 import {randomUUID,createHash} from 'node:crypto'
-import {readFileSync,statSync,rmSync} from 'node:fs'
-import {networkInterfaces} from 'node:os'
+import {readFileSync,statSync,rmSync,existsSync} from 'node:fs'
+import {networkInterfaces,homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {today,ensure,byId,clean,instructions,onInboxTrouble} from './domain.mjs'
@@ -31,12 +31,8 @@ import {iconPNG,manifest,scriptHashes,pageCSP,sha256Source,hexRGB} from './pwa.m
 import {Delta} from './delta.mjs'
 import {uploadProblem,UPLOAD,collectOutputs} from './attachments.mjs'
 import {accentReadable} from './form-core.mjs'
-import {registerManaged} from './managed.mjs'
-import {registerProvision} from './provision.mjs'
-import {registerAgent} from './agent-api.mjs'
-import {registerDesk,connectDesk} from './desk/entry.mjs'
-import {registerDayProject} from './projects/archive/project.mjs'
-export const VERSION='1.6'
+import {createBrain} from './brain/api.mjs'
+export const VERSION='2.0'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const maxBlob=UPLOAD.maxBytes
 // API answers and pages without scripts: nothing may run (SRV-12). Pages with scripts get their own hash policy.
@@ -60,18 +56,19 @@ export function lanAddresses(){
 // Identifies this program folder and version, so the launcher can tell an outdated process apart.
 export function buildId(dir=root){
  const m=f=>{try{return statSync(join(dir,f)).mtimeMs}catch{return 0}}
- return createHash('sha256').update([resolve(dir),VERSION,m('src/server.mjs'),m('src/managed.mjs'),m('managed-service.json'),m('index.html')].join('\n')).digest('hex').slice(0,16)
+ return createHash('sha256').update([resolve(dir),VERSION,m('src/server.mjs'),m('index.html')].join('\n')).digest('hex').slice(0,16)
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function plainPage(title,body,script=''){
- return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#faf9f6;color:#222;margin:0}main{max-width:420px;margin:12vh auto;padding:0 24px}h1{font-size:22px;font-weight:600}label{display:block;margin:18px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:1px solid #bbb;border-radius:8px}button{margin-top:20px;width:100%;padding:12px;font-size:17px;border:0;border-radius:8px;background:#2f3b33;color:#fff}#msg{min-height:1.6em;color:#8a3b12}</style></head><body><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(script?'<script>'+script+'</script>':'')+'</body></html>'
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;color:#1a1b1c;margin:0}main{max-width:420px;margin:12vh auto;padding:0 24px}h1{font-size:22px;font-weight:600}label{display:block;margin:18px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:1px solid #85888c;border-radius:6px}button{margin-top:20px;width:100%;padding:12px;font:inherit;font-size:17px;font-weight:500;border:0;border-radius:6px;background:#1f2123;color:#fff}#msg{min-height:1.6em}</style></head><body><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(script?'<script>'+script+'</script>':'')+'</body></html>'
 }
 const pairScript="document.getElementById('f').onsubmit=async e=>{e.preventDefault();const v=new FormData(e.target),m=document.getElementById('msg');m.textContent='正在连接…';try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v.get('code'),name:v.get('name')})}),j=await r.json();if(r.ok){m.textContent='连好了，正在打开工作台…';location.replace('/')}else m.textContent=j.error}catch{m.textContent='连不上电脑，请确认手机和电脑连的是同一个网络'}}"
 const pairBody='<p>在电脑上打开工作台的设置，到「手机访问」点「生成数字」，把显示的 8 位数字填在下面。连好以后这台手机就不用再填了。</p><form id="f"><label for="c">配对码</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required><label for="n">这台手机叫什么（可不填）</label><input id="n" name="name" maxlength="40" placeholder="比如：老板的手机"><button>连接</button><p id="msg" role="status"></p></form>'
-export function app({folder,key,publicOrigin='',models=[],transport=callProvider,review=null,localSeat=false,instance='',build='',staffPort=null,staffOrigin='',lanPort=null,interfaces=lanAddresses,log=null,maintenance=true,home=undefined,managedOptions=undefined,provisionOptions=undefined,personal=false,desktop=false,dayProject=null,deskConfig=null,windows=null}){
- if(dayProject||deskConfig)ensure(localSeat&&desktop&&!personal,'仅限独立桌面试用')
- const appVersion=deskConfig?.single?'1.8.0':VERSION
- const channel=deskConfig?'_chat162':dayProject?'_minitest161':personal?'_personal16':desktop?'_preview16':''
+export function app({folder,key,publicOrigin='',models=[],transport=callProvider,review=null,localSeat=false,instance='',build='',staffPort=null,staffOrigin='',lanPort=null,interfaces=lanAddresses,log=null,maintenance=true,home=undefined,desktop=false,windows=null,brainOptions=undefined}){
+ // An update keeps the owner signed in: the app with one window (desktop.mjs) has always used this cookie.
+ // How the owner gets in: the Mac app sits in the menu bar, the folder edition is a file to double-click.
+ const howIn=windows?'请点屏幕顶上菜单栏里的「老板工作台」，再点「打开工作台」':'请双击「打开老板工作台」'
+ const channel=windows?'_chat162':desktop?'_preview16':''
  const sessionCookie=SESSION_COOKIE+channel,deviceCookie=DEVICE_COOKIE+channel
  ensure(key?.length>=24,'请提供至少 24 个字符的随机访问密钥')
  // Models are allowed here too (SPEC 3.3: the platform AI is configured in settings; the first send to a remote host asks once).
@@ -85,7 +82,16 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  // error (once per kind and message, so a list read over and over does not flood it).
  const inboxSeenFaults=new Set()
  onInboxTrouble((e,x)=>{const k=(x?.kind||'')+'|'+String(e?.message||'').slice(0,120);if(inboxSeenFaults.has(k)||inboxSeenFaults.size>200)return;inboxSeenFaults.add(k);logger.error('inbox-preview',e,{kind:x?.kind||'',id:x?.id||''})})
- const store=openStore(folder),db=store.db,get=store.get
+ // Both spaces are read once here: a file that opens but cannot be read is as bad as one that does not open.
+ const openRecords=whole=>{const st=openStore(folder);try{for(const k of SPACES)st.get(k);if(whole)soundRecords(st.db);return st}catch(e){st.close();throw e}}
+ const store=(()=>{
+  rescue(folder,null,logger)
+  try{return openRecords(true)}catch(e){
+   // Only a part is unreadable and there is no backup to fill it from: he goes on with what there is.
+   try{if(!rescue(folder,e,logger))throw e}catch(none){if(!e.partly)throw none}
+   return openRecords(false)
+  }
+ })(),db=store.db,get=store.get
  const access=createAccess({store,key})
  const engine=service({db,get,models,transport,review})
  const field=staffPort!==null?createReceiver({store,engine,port:staffPort,origin:staffOrigin,log:logger}):null
@@ -98,7 +104,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  function indexPage(variant){
   const file=join(root,'index.html'),m=statSync(file).mtimeMs
   if(!page||page.m!==m){
-   const original=readFileSync(file,'utf8'),html=windows?attachWindow(original):original,served=Buffer.from(html),local=Buffer.from(html.replace('<head>','<head><meta name="studio-seat" content="local">'+(deskConfig?'<meta name="studio-conversation" content="on">':'')+''))
+   const original=readFileSync(file,'utf8'),html=windows?attachWindow(original):original,served=Buffer.from(html),local=Buffer.from(html.replace('<head>','<head><meta name="studio-seat" content="local">'+(windows?'<meta name="studio-app" content="mac">':'')))
    page={m,served,local,tags:{served:etagOf(served),local:etagOf(local)},csp:pageCSP(scriptHashes(html),{served:true})}
   }
   return {buf:page[variant],tag:page.tags[variant],csp:page.csp}
@@ -110,7 +116,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   if(!iconCache.has(key)){if(iconCache.size>8)iconCache.clear();const buf=iconPNG(size,hexRGB(accent)||undefined);iconCache.set(key,{buf,tag:etagOf(buf)})}
   return iconCache.get(key)
  }
- const brand=(space='private')=>{const v=store.setting(deskConfig&&space==='demo'?'demo.brand':'brand',null);return v&&typeof v==='object'?{name:v.name||'',logo:v.logo||'',accent:v.accent||''}:{name:'',logo:'',accent:''}}
+ const brand=()=>{const v=store.setting('brand',null);return v&&typeof v==='object'?{name:v.name||'',logo:v.logo||'',accent:v.accent||''}:{name:'',logo:'',accent:''}}
  // State self-check (verify.mjs): at start, after a restore or import. The result shows in ops/status.
  let health={ok:null,at:'',reason:''}
  function selfCheck(reason){
@@ -127,7 +133,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  // ---------- identities ----------
  function identify(req,via){
   if(via==='loop'&&access.bearerOk(req))return {kind:'key',id:'key',label:'密钥',scopes:['business','admin']}
-  if(!localSeat||/^Bearer sw[th]_/.test(req.headers.authorization||''))return access.resolvers.reduce((x,fn)=>x||fn(req,{via}),null)
+  if(!localSeat||/^Bearer swt_/.test(req.headers.authorization||''))return access.resolvers.reduce((x,fn)=>x||fn(req,{via}),null)
   const c=cookies(req)
   if(via==='loop'&&c[sessionCookie]){const s=access.session(c[sessionCookie]);if(s)return s}
   if(via==='lan'&&c[deviceCookie]){const d=access.device(c[deviceCookie],req.socket.remoteAddress);if(d)return d}
@@ -139,7 +145,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  R('GET','/api/v1/revision',{space:true},ctx=>ctx.send(200,{rev:store.rev(ctx.space),day:ctx.day}))
  R('GET','/api/v1/state',{space:true},ctx=>{
   const s=get(ctx.space,ctx.day)
-  ctx.send(200,{state:s,day:ctx.day,receiver:field?.info()||null,models:engine.info,review:ctx.space==='private'?engine.scheduled:null,reviewBlocked:ctx.space==='private'&&!!review&&!engine.scheduled,brand:brand(ctx.space)},{etag:true})
+  ctx.send(200,{state:s,day:ctx.day,receiver:field?.info()||null,models:engine.info,review:ctx.space==='private'?engine.scheduled:null,reviewBlocked:ctx.space==='private'&&!!review&&!engine.scheduled,brand:brand(),rescued:localSeat?rescued(store.folder):null},{etag:true})
  })
  R('GET','/api/v1/brand',{},ctx=>ctx.send(200,brand()))
  R('POST','/api/v1/receipt-link',{space:true},async ctx=>{
@@ -203,7 +209,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   if(c.scheduledFor)ensure(scope==='private'&&engine.scheduled&&engine.scheduled.modelKey===c.scheduledFor,'定期复盘目标已变，请重新核实')
   if(c.type==='sk-deploy')ensure(engine.info.some(m=>m.key===c.model&&m.revision),'仅允许为配置有明确修订号的模型启用')
   if(engine.lock.has(scope))return ctx.send(409,{error:'模型正在处理当前版本，请稍后再保存'})
-  for(const file of [c.file,c.preview,c.cover,c.avatar].filter(Boolean))ensure(db.prepare('SELECT 1 FROM files WHERE space=? AND id=?').get(scope,file),'附件不属于本空间')
+  for(const file of [c.file,c.preview,c.cover,c.avatar,...(Array.isArray(c.files)?c.files:[]).map(f=>f?.file)].filter(Boolean))ensure(db.prepare('SELECT 1 FROM files WHERE space=? AND id=?').get(scope,file),'附件不属于本空间')
   // A 「成果」 proposal from the boss's own AI names files in its 成果目录: they are stored as attachments now, and
   // their ids go into the command (patch.blobs) so the domain records them as the files of this 交回. A page never
   // supplies blobs itself.
@@ -232,15 +238,16 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   }
  })
  R('GET','/api/v1/journal',{space:true},ctx=>ctx.send(200,{items:store.journal(ctx.space,{limit:ctx.url.searchParams.get('limit'),before:ctx.url.searchParams.get('before')})}))
- // One AI instance (model settings, audit, cache) shared with the chat import's model extraction.
- const ai=registerAI(routes,{store,logger,engine})
+ // Chat sorting, review opinions, the brief and the other short jobs run on the assistant's own model. It is made further
+ // down (it needs the queue and the gateway's tokens around it), so both are asked for late.
+ const helped=(space='private')=>gateway.tokens.list().some(t=>['process','direct'].includes(t.scope)&&!t.disabled&&t.space===space)
+ const ai=registerAI(routes,{store,logger,engine,brain:()=>brain,helped})
  const chat=registerChatImport(routes,{store,logger,engine,ai})
- // 待处理 (SPEC2 3.2): one queue for the boss's own AI (gateway tools) and the page (copy and paste).
+ // 待处理 (SPEC2 3.2): what an AI the boss connected may take (gateway tools), and what the page shows of it.
  // 聊天记录文件夹 (SPEC3 1): folders outside the workbench, read only, scanned at start, every 10 minutes and on demand.
  const watch=createWatch({store,log:logger,...(home?{home}:{})})
- const queue=createQueue({store,chat,ai,watch,log:logger})
- const localWatch=()=>provision?.tick().catch(()=>logger.warn('deploy-watch',{msg:'本机同步暂未完成'}))
- const watchRound=()=>{try{watch.scan();localWatch()}catch(e){logger.warn('watch-scan',{msg:String(e?.message||'').slice(0,160)})}return queue.autoWatch('private',today()).catch(()=>0)}
+ const queue=createQueue({store,chat,ai,watch,helped,log:logger})
+ const watchRound=()=>{try{watch.scan()}catch(e){logger.warn('watch-scan',{msg:String(e?.message||'').slice(0,160)})}try{for(const s of SPACES)chat.pickUp(s)}catch(e){logger.warn('chat-pickup',{msg:String(e?.message||'').slice(0,160)})}return queue.autoWatch('private',today()).catch(()=>0)}
  R('POST','/api/v1/session/end',{},ctx=>{
   const c=cookies(ctx.req)
   if(ctx.identity.kind==='session')access.endSession(c[sessionCookie])
@@ -253,21 +260,29 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   const port=lanServer?.address()?.port||lanPort,addrs=lanOn()?interfaces():[]
   return {available:localSeat&&lanPort!==null,enabled:lanOn(),port:lanOn()?port:null,urls:addrs.map(a=>'http://'+a+':'+port),pairUrl:addrs[0]?'http://'+addrs[0]+':'+port+'/pair':'',pairing:access.pairing(),receipt:field?.info()||null}
  }
- A('GET','/api/v1/ops/status',ctx=>ctx.send(200,{version:appVersion,mode:localSeat?'local':'workstation',dataDir:store.folder,lastBackup:backups.last(),backupDir:backups.dir,extraBackupDir:backups.extraDir()||'',lan:lanStatus(),devices:access.listDevices().filter(d=>!d.disabled).length,migration:migrationInfo(store.folder),migrationFailed:migrationFailed(store.folder),check:health,snapshot:Object.fromEntries(SPACES.map(k=>[k,{...store.size(k),archived:store.archivedCount(k)}]))}))
+ // Programs an earlier release put on this computer (设置 → 本机工具, gone since). They are the owner's: only where they are is told.
+ const oldApps=()=>{
+  try{
+   const list=JSON.parse(readFileSync(join(store.folder,'deployments.local.json'),'utf8'))
+   return (Array.isArray(list)?list:[]).filter(x=>x&&!x.archived&&/^[\w-]{1,60}$/.test(x.id||'')).map(x=>({name:String(x.name||'没有名字').slice(0,60),dir:join(home||homedir(),'StudioApps','App-'+x.id)})).filter(x=>existsSync(x.dir))
+  }catch{return []}
+ }
+ A('GET','/api/v1/ops/status',ctx=>ctx.send(200,{version:VERSION,oldApps:oldApps(),mode:localSeat?'local':'workstation',dataDir:store.folder,lastBackup:backups.last(),backupDir:backups.dir,extraBackupDir:backups.extraDir()||'',lan:lanStatus(),devices:access.listDevices().filter(d=>!d.disabled).length,migration:migrationInfo(store.folder),migrationFailed:migrationFailed(store.folder),check:health,snapshot:Object.fromEntries(SPACES.map(k=>[k,{...store.size(k),archived:store.archivedCount(k)}]))}))
  A('POST','/api/v1/brand',async ctx=>{
   const v=brandInput(await ctx.json(600000))
-  const brandSpace=deskConfig&&ctx.req.headers['x-studio-space']==='demo'?'demo':'private'
-  store.setSetting(brandSpace==='demo'?'demo.brand':'brand',v.name||v.logo||v.accent?v:null)
+  store.setSetting('brand',v.name||v.logo||v.accent?v:null)
   logger.info('brand',{name:!!v.name,logo:!!v.logo,accent:!!v.accent})
-  ctx.send(200,brand(brandSpace))
+  ctx.send(200,brand())
  })
- A('GET','/api/v1/ops/backups',ctx=>ctx.send(200,{items:backups.list(),last:backups.last(),dir:backups.dir,extraDir:backups.extraDir()||'',policy:backups.policy,check:health,migrationFailed:migrationFailed(store.folder)}))
+ A('GET','/api/v1/ops/backups',ctx=>ctx.send(200,{items:backups.list(),last:backups.last(),dir:backups.dir,extraDir:backups.extraDir()||'',policy:backups.policy,check:health,migrationFailed:migrationFailed(store.folder),migration:migrationInfo(store.folder)}))
  A('POST','/api/v1/ops/backups',async ctx=>ctx.send(201,{item:await backups.create('manual')}))
  A('POST','/api/v1/ops/backups/restore',async ctx=>{
   const v=await ctx.json(4096)
   ensure(typeof v?.name==='string','请选择要恢复的备份')
   for(const s of SPACES)ensure(!engine.lock.has(s),'模型正在处理，请稍后再恢复')
   const r=await backups.restore(v.name)
+  // Turns and conversations now belong to another day; the assistant must not go on with the old ones.
+  await brain.restored()
   ctx.send(200,{...r,check:selfCheck('restore')})
  })
  A('POST','/api/v1/ops/backups/upload',async ctx=>{
@@ -314,7 +329,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   try{check=auditDatabase(db)}catch(e){check={error:e.message}}
   let dbBytes=0
   for(const f of ['studio.sqlite','studio.sqlite-wal'])try{dbBytes+=statSync(join(store.folder,f)).size}catch{}
-  const info={version:appVersion,node:process.version,platform:process.platform,arch:process.arch,mode:localSeat?'local':'workstation',at:new Date().toISOString(),uptimeSec:Math.round(process.uptime()),dbBytes,tables,check,
+  const info={version:VERSION,node:process.version,platform:process.platform,arch:process.arch,mode:localSeat?'local':'workstation',at:new Date().toISOString(),uptimeSec:Math.round(process.uptime()),dbBytes,tables,check,
    lastBackup:backups.last(),backups:backups.list().slice(0,60).map(b=>({name:b.name,size:b.size,where:b.where})),extraBackupDir:!!backups.extraDir(),
    lan:{available:localSeat&&lanPort!==null,enabled:lanOn()},devices:access.listDevices().map(d=>({disabled:d.disabled,lastSeenAt:d.lastSeenAt})),receiver:field?.info()||null,models:engine.info.length,migrated:!!migrationInfo(store.folder),migrationFailed:!!migrationFailed(store.folder),selfCheck:health,snapshot:Object.fromEntries(SPACES.map(k=>[k,store.size(k)]))}
   const entries=[['info.json',JSON.stringify(info,null,1)],...logger.files().map(n=>['logs/'+n,new Uint8Array(logger.read(n))])]
@@ -337,16 +352,13 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   store.setSetting('lan.enabled',!!enabled)
   logger.info('lan',{enabled:!!enabled})
  }
- const wiring=deskConfig?connectDesk({folder:store.folder,config:deskConfig}):null
- const gateway=registerGateway(routes,{store,access,engine,log:logger,queue,conversation:deskConfig?.single?null:wiring?.journal})
- registerQueue(routes,{queue,tokens:gateway.tokens,ai})
- registerWatch(routes,{watch,after:()=>{localWatch();queue.autoWatch('private',today()).catch(()=>{})}})
+ // The built-in assistant is part of every workbench: no launcher, account or extra component decides whether it exists.
+ const brain=createBrain({routes,store,root,log:logger,engine,brand,home,version:VERSION,local:()=>localSeat,ports:()=>[server.address()?.port,staffPort,lanPort].filter(Boolean),...brainOptions})
+ bringEarlier({store,log:logger})
+ const gateway=registerGateway(routes,{store,access,engine,log:logger,queue,brain:brain.agent})
+ registerQueue(routes,{queue,tokens:gateway.tokens})
+ registerWatch(routes,{watch,mode:queue.watchMode,after:()=>{queue.autoWatch('private',today()).catch(()=>{})}})
  registerSkillSync(A,{store,log:logger})
- const managed=registerManaged(A,{store,localSeat,home,options:managedOptions,dayProject})
- const provision=registerProvision(A,{managed,store,watch,ai,chat,home,options:provisionOptions,dayProject})
- const agent=registerAgent(A,{store,localSeat,ai,managed,dayProject})
- if(dayProject)registerDayProject(A,dayProject)
- const desk=wiring?registerDesk(A,{store,single:!!deskConfig.single,host:deskConfig.host,journal:wiring.journal,brandInput,gateway,agent,provision,project:dayProject,home,link:wiring.link}):null
  // ---------- request handling ----------
  function handler(via){
   return async(req,res)=>{
@@ -363,7 +375,9 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     path=url.pathname
     let self
     if(via==='loop'){
-     const port=server.address().port
+     const port=server.address()?.port
+     // Closing already: a connection kept open still ends up here. Let go of it, so the next request finds the new server.
+     if(!port){res.setHeader('Connection','close');return send(503,{error:'工作台正在关闭。等几秒，'+howIn+'重新进入'})}
      const origins=['http://127.0.0.1:'+port,'http://localhost:'+port,...(publicOrigin?[publicOrigin]:[])]
      if(!origins.some(o=>new URL(o).host===host)||(origin&&!origins.includes(origin)))return send(403,{error:'请使用设置的访问地址'})
      if(localSeat&&(!loopback(req.socket.remoteAddress)||host!=='127.0.0.1:'+port||origin&&origin!=='http://127.0.0.1:'+port))return send(403,{error:'仅允许本机连接'})
@@ -378,11 +392,11 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     const site=req.headers['sec-fetch-site']
     const navOk=!site||['none','same-origin'].includes(site)
     if(localSeat&&via==='loop'){
-     if(path==='/__workbench_window'&&windows&&desk&&method==='GET'){
+     if(path==='/__workbench_window'&&windows&&method==='GET'){
       if(site&&site!=='same-origin'||req.headers.accept!=='text/event-stream'||identify(req,via)?.kind!=='session')return send(403,{error:'请从本机工作台进入'})
       return windows.register(req,res,()=>identify(req,via)?.kind==='session')
      }
-     if(path==='/__studio'&&method==='GET')return send(200,{app:'studio-owner',mode:'loopback',version:appVersion,instance,build})
+     if(path==='/__studio'&&method==='GET')return send(200,{app:'studio-owner',mode:'loopback',version:VERSION,instance,build})
      if(path==='/__close'&&method==='POST'){
       if(!access.bearerOk(req))return send(403,{error:'只能通过本机停止命令关闭'})
       send(200,{ending:true});server.close();server.closeIdleConnections();return
@@ -393,9 +407,9 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
      }
      if(path==='/__enter'&&method==='GET'){
       const token=navOk&&access.redeemEnter(url.searchParams.get('code'))
-      if(!token)return html(403,plainPage('这个打开链接已经用过了','<p>为了安全，每次打开用的链接只能用一次。请双击「打开设计所工作台」重新进入。</p>'))
+      if(!token)return html(403,plainPage('这个打开链接已经用过了','<p>为了安全，每次打开用的链接只能用一次。'+howIn+'重新进入。</p>'))
       res.setHeader('Set-Cookie',cookie(sessionCookie,token,{maxAge:SESSION_DAYS*86400}))
-      res.writeHead(303,{Location:desk?(desk.profile.read().home==='对话'?'/?assistant=open':'/'):dayProject?'/projects/archive':'/'});return res.end()
+      res.writeHead(303,{Location:'/'});return res.end()
      }
     }
     if(path==='/pair'&&localSeat){
@@ -411,24 +425,10 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
       return send(200,{paired:true,id:r.id})
      }
     }
-    if(desk&&method==='GET'&&path==='/assistant'){
-     if(via!=='loop'||!navOk||identify(req,via)?.kind!=='session')return send(403,{error:'请从本机工作台进入'})
-     const data=desk.page()
-     const body=windows?attachWindow(data.html):data.html
-     res.setHeader('Content-Security-Policy',windows?pageCSP(scriptHashes(body)):data.csp)
-     return html(200,body)
-    }
-    if(dayProject&&method==='GET'&&path==='/projects/archive'){
-     if(via!=='loop'||!navOk||identify(req,via)?.kind!=='session')return send(403,{error:'请从本机桌面工作台进入'})
-     const original=readFileSync(join(root,'src/projects/archive/landing.html'),'utf8')
-     const body=windows?attachWindow(original):original
-     res.setHeader('Content-Security-Policy',pageCSP(scriptHashes(body)))
-     return html(200,body)
-    }
     if(method==='GET'&&path==='/'){
      if(localSeat&&!identify(req,via)){
       if(via==='lan'){res.writeHead(303,{Location:'/pair'});return res.end()}
-      return html(401,plainPage('请从「打开设计所工作台」进入','<p>为了保护所里的资料，工作台只接受从启动图标打开的页面。请双击「打开设计所工作台」，它会自动带你进来。</p>'))
+      return html(401,plainPage(windows?'请从菜单栏的「打开工作台」进入':'请从「打开老板工作台」进入','<p>为了保护公司的资料，工作台只接受从启动图标打开的页面。'+howIn+'，它会自动带你进来。</p>'))
      }
      const p=indexPage(localSeat?'local':'served')
      res.setHeader('Content-Security-Policy',p.csp)
@@ -438,7 +438,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     // goes to a signed-in browser or paired phone (the manifest is fetched with credentials).
     if(method==='GET'&&path==='/manifest.webmanifest'){
      const who=identify(req,via)
-     return send(200,JSON.stringify(manifest({name:who&&!who.scopes.includes('handoff')?brand().name:''})),{mime:'application/manifest+json; charset=utf-8',cache:'no-cache'})
+     return send(200,JSON.stringify(manifest({name:who?brand().name:''})),{mime:'application/manifest+json; charset=utf-8',cache:'no-cache'})
     }
     if(method==='GET'&&(path==='/icon-180.png'||path==='/icon-512.png')){
      const i=homeIcon(path==='/icon-180.png'?180:512)
@@ -450,15 +450,15 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     }
     ident=identify(req,via)
     // A connection of 「连接我的 AI」 talks to /mcp and /api/v1/tools directly (Claude Code over HTTP): say what is wrong with it.
-    const aiDoor=path==='/mcp'||path.startsWith('/api/v1/tools')||/^bearer\s+sw[th]_/i.test(String(req.headers.authorization||''))
-    if(!ident)return aiDoor&&req.headers.authorization?send(401,{error:'这个连接的令牌不对，或者连接已经停用、删除了：请在工作台「连接我的 AI」里重新创建一个连接，把新的令牌填进去'},{headers:{'WWW-Authenticate':'Bearer realm="studio"'}}):send(401,{error:localSeat?'请双击「打开设计所工作台」重新进入':'请使用主理人访问密钥'})
+    const aiDoor=path==='/mcp'||path.startsWith('/api/v1/tools')||/^bearer\s+swt_/i.test(String(req.headers.authorization||''))
+    if(!ident)return aiDoor&&req.headers.authorization?send(401,{error:'这个连接的令牌不对，或者连接已经停用、删除了：请在工作台「连接我的 AI」里重新创建一个连接，把新的令牌填进去'},{headers:{'WWW-Authenticate':'Bearer realm="studio"'}}):send(401,{error:localSeat?'请双击「打开老板工作台」重新进入':'请使用老板的访问密钥'})
     if(ident.kind!=='key'&&ident.kind!=='token'&&localSeat){
      // Cookie identities: the page's own header, same-origin fetch metadata and an exact Origin on writes.
      if(req.headers['x-studio-local']!=='owner-ui'||site&&site!=='same-origin'||method!=='GET'&&method!=='HEAD'&&origin!==self)return send(403,{error:'请从工作台页面进入'})
     }
     const {route,params,known}=routes.match(method,path)
     if(!route)return send(known?405:404,{error:'接口不存在'})
-    if(!ident.scopes.includes(route.need)&&!(route.acceptHandoff&&ident.kind==='token'&&ident.scopes.includes('handoff')))return send(403,{error:ident.kind==='token'?(path.startsWith('/api/v1/watch')?'聊天记录文件夹只能由老板本人在工作台「设置」里改，连接的 AI 不能改，也不能让工作台去读别的文件夹':'这是「连接我的 AI」的连接，权限不够做这个操作；只有老板本人在工作台里能做'):'这台设备不能做这个操作，请在电脑上操作'})
+    if(!ident.scopes.includes(route.need))return send(403,{error:ident.kind==='token'?(path.startsWith('/api/v1/watch')?'聊天记录文件夹只能由老板本人在工作台「设置」里改，连接的 AI 不能改，也不能让工作台去读别的文件夹':'这是「连接我的 AI」的连接，权限不够做这个操作；只有老板本人在工作台里能做'):'这台设备不能做这个操作，请在电脑上操作'})
     if(route.space){space=req.headers['x-studio-space'];if(!SPACES.includes(space))return send(400,{error:'空间无效'})}
     // Use the authenticated owner's device zone for calendar dates, never a client-supplied timestamp.
     const ownerDay=(now=new Date())=>today(now,req.headers['x-studio-time-zone'])
@@ -467,6 +467,8 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
     if(res.headersSent){res.destroy();return}
     const business=e.status||e instanceof SyntaxError||/^[\u4e00-\u9fff「]/.test(e.message||'')
     if(business)send(e.status||400,{error:e instanceof SyntaxError?'请求内容格式不对':e.message,...(typeof e.field==='string'&&/^[A-Za-z_]{1,40}$/.test(e.field)?{field:e.field}:{}),...(e.extra||{})})
+    else if(diskTrouble(e,store.folder)==='full')send(507,{error:'这台电脑的磁盘满了，这次没有存上。清出一些空间再试一次，已有的记录都还在。'})
+    else if(diskTrouble(e,store.folder)==='closed')send(507,{error:'放记录的文件夹现在写不进去，这次没有存上：'+store.folder+'。请看看它的权限，或者重启电脑再试。'})
     else if(/SQLITE_BUSY|database is locked/i.test(String(e.message)+(e.code||'')))send(503,{error:'数据库正忙，请几秒后再试'})
     else{
      const ref=logger.error('request',e,{method:req.method,path,space})
@@ -479,26 +481,20 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   }
  }
  const server=createServer(handler('loop'))
- if(windows){
+ {
   const close=server.close.bind(server)
-  server.close=cb=>{windows.close();return close(cb)}
+  // A connection that is asked again and again (a page, the launcher) would stay open for ever, and we with it.
+  server.close=cb=>{windows?.close();brain.hangup();server.prependListener('request',(_,res)=>res.setHeader('Connection','close'));return close(cb)}
  }
  // ---------- background work ----------
  const timers=[]
  server.on('listening',()=>{
-  if(desk&&wiring.check&&maintenance)desk.checkLink()
-  if(dayProject&&maintenance)dayProject.boot()
-  if(agent&&maintenance)Promise.resolve().then(()=>agent.restore()).catch(()=>logger.warn('agent',{msg:'已启用的本机工具未能全部恢复'}))
-  logger.info('start',{version:appVersion,port:server.address().port,mode:localSeat?'local':'workstation'})
+  logger.info('start',{version:VERSION,port:server.address().port,mode:localSeat?'local':'workstation'})
   selfCheck('startup')
   if(field)field.start()
   if(store.setting('watch.dirs',null)){const t=setTimeout(watchRound,0);t.unref();timers.push(t)}
   {const t=setInterval(watchRound,WATCH_EVERY);t.unref();timers.push(t)}
   if(localSeat&&lanPort!==null&&store.setting('lan.enabled'))setLan(true).catch(e=>{store.setSetting('lan.enabled',false);logger.warn('lan-start',{msg:e.message})})
-  if(maintenance&&managed){
-   const tick=()=>managed.tick().catch(()=>logger.warn('managed',{msg:'每日建议未完成，请检查授权状态'}))
-   const t=setInterval(tick,15*60000);t.unref();timers.push(t);tick()
-  }
   if(maintenance){
    const daily=reason=>backups.create(reason).then(()=>sweep(store,{log:logger})).catch(()=>{})
    daily('startup')
@@ -513,20 +509,17 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
    const t=setInterval(check,60000);t.unref();timers.push(t);check()
   }
  })
+ if(maintenance)server.on('listening',()=>brain.start())
  server.on('close',()=>{
-  desk?.close()?.catch(()=>{})
-  dayProject?.close()
-  agent?.close()?.catch(()=>{})
-  provision?.close()
-  managed?.close()
+  const quiet=brain.close()
   for(const t of timers)clearInterval(t)
   if(lanServer){lanServer.close();lanServer.closeAllConnections();lanServer=null}
   field?.close()
   const done=()=>{try{store.close()}catch{}}
-  const p=backups.pending()
-  p?p.finally(done).catch(()=>{}):done()
+  const p=[backups.pending(),quiet].filter(Boolean)
+  p.length?Promise.allSettled(p).then(done):done()
  })
- server.studio={store,access,backups,setLan,lanStatus,routes,logger,selfCheck,health:()=>health,watch,queue,provision,agent,desk}
+ server.studio={store,access,backups,setLan,lanStatus,routes,logger,selfCheck,health:()=>health,watch,queue,brain}
  return server
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -538,7 +531,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const review=process.env.STUDIO_REVIEW_FILE?JSON.parse(readFileSync(process.env.STUDIO_REVIEW_FILE,'utf8')):null
  const server=app({folder,key,models,publicOrigin:process.env.STUDIO_ORIGIN,review,staffPort:Number(process.env.STUDIO_STAFF_PORT||0),staffOrigin:process.env.STUDIO_STAFF_ORIGIN||'',log})
  server.listen(Number(process.env.PORT||4179),'127.0.0.1',()=>{
-  console.log('设计所工作台  http://127.0.0.1:'+server.address().port)
+  console.log('老板工作台  http://127.0.0.1:'+server.address().port)
   console.log('数据位置 '+folder)
   if(!process.env.STUDIO_KEY)console.log('访问密钥保存在数据位置的 install.key（只给老板本人，重启不会变）')
  })

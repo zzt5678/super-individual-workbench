@@ -15,7 +15,7 @@ import {AIPrompt} from '../src/ai-prompt.mjs'
 import {skillIndex,SkillHints} from '../src/skill-hints.mjs'
 async function boot(t){
  const folder=mkdtempSync(join(tmpdir(),'integ-')),key=randomBytes(30).toString('hex')
- const server=app({folder,key,maintenance:false,transport:async()=>{throw Error('provider forbidden')}})
+ const server=app({folder,key,maintenance:false,brainOptions:{env:{STUDIO_LINK:'off'}},transport:async()=>{throw Error('provider forbidden')}})
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)})
  t.after(()=>new Promise(ok=>server.close(()=>{rmSync(folder,{recursive:true,force:true});ok()})))
  const base='http://127.0.0.1:'+server.address().port
@@ -84,12 +84,12 @@ test('待处理用同一份活的文字和读法：领到的就是 AIPrompt.job�
  const note=(await state()).aiNotes.find(n=>n.kind==='review'&&n.key==='task:t2')
  assert.deepEqual([note.text,note.suggest,note.reason,note.by],['没标拉椅净距','return','请补上拉椅后的净距再发我','Claude'])
  assert.match(note.at,/^\d{4}-\d\d-\d\dT/,'起草时间精确到分钟')
- // The page's copy-and-paste road: same jobs, by 「我的 AI（复制粘贴）」.
+ // An AI that answers in prose: the brief is kept as it was written.
  const day=today()
- assert.equal((await admin('/api/v1/queue/take',{id:'brief:'+day})).status,200)
- const pb=await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'今天先看灯具清单，再回客户。',by:'paste'})
+ await tool(A,'take_job',{id:'brief:'+day})
+ const pb=await tool(A,'finish_job',{id:'brief:'+day,result:'今天先看灯具清单，再回客户。'})
  assert.equal(pb.status,200,JSON.stringify(pb.body))
- assert.equal((await state()).aiNotes.find(n=>n.kind==='brief').by,'我的 AI（复制粘贴）')
+ assert.equal((await state()).aiNotes.find(n=>n.kind==='brief').text,'今天先看灯具清单，再回客户。')
 })
 test('技能附带文件经网关取到（Practice.skillFiles），编号带 skill: 前缀也认',async t=>{
  const {mint,tool}=await boot(t)
@@ -102,7 +102,6 @@ test('技能附带文件经网关取到（Practice.skillFiles），编号带 ski
 })
 test('导入：「只按规则」不排队，「交给我的 AI」进待处理',async t=>{
  const {admin}=await boot(t)
- assert.equal((await admin('/api/v1/ai/mode',{mode:'mine'})).status,200)
  const text='[2026-12-20 09:00] 橙鹿：我周四上午发你软装方案'
  const rules=await admin('/api/v1/chat/batches',{name:'群一',source:'chat',text,ai:{on:false,mine:false}})
  assert.equal(rules.status,201,JSON.stringify(rules.body));assert.notEqual(rules.body.batch.status,'waiting')

@@ -1,5 +1,5 @@
-// 待处理 (SPEC2 3.2): one place where the boss's own AI (or the boss with copy and paste) picks up the work the
-// built-in AI would otherwise do. Four kinds of job:
+// 待处理 (SPEC2 3.2): one place where an AI the boss connected himself picks up work the assistant would otherwise do.
+// Four kinds of job:
 //   extract:<batch>#<part>   a part of an imported chat or document that still waits for an AI to sort it
 //   file:<name>              a file in <data folder>/收件夹/ that is not imported yet
 //   watch:<row id>           a file in a 聊天记录文件夹 (watch.mjs) with content not read yet; reported as kind 'file'
@@ -111,7 +111,7 @@ export function briefWhy(s,day,want,{done=()=>false,projects=null,any=()=>false}
  const home=Dispatch.home(s,day)
  if(!home.items.length&&!home.owed.length)return '今天首页没有要看的事，也没有等交回的，不用写简报；老板确认了待确认里的提议、首页有事以后再来'
  if(done('brief:'+day,briefSig(s,day)))return '今天的简报已经写过了，首页的事没有变；首页的事变了（验收、退回、新派活）以后会再出现一件「更新简报」'
- // A brief written some other way today (built-in AI, an older version) counts until the home lists change.
+ // A brief written some other way today (the assistant, an older version) counts until the home lists change.
  if(!any()&&notes(s).some(n=>n.kind==='brief'&&n.key===day))return '今天的简报已经有了（'+(notes(s).find(n=>n.kind==='brief'&&n.key===day)?.by||'')+'写的）'
  return ''
 }
@@ -132,11 +132,11 @@ export function draftJobs(s,day,{done=()=>false,projects=null,any=()=>false}={})
  }
  return jobs
 }
-// Turns what an AI handed back into the shape each kind needs. Accepts the shape asked for, the built-in AI's
+// Turns what an AI handed back into the shape each kind needs. Accepts the shape asked for, the assistant's
 // shape and plain text (code fences and chatter around JSON are tolerated). Throws Error with what is missing.
 export function resultOf(kind,result){
  let v=result
- // Text (pasted back, or an AI that answered in prose around the JSON): the same reader as 「复制给 AI，再贴回来」.
+ // Text (pasted back, or an AI that answered in prose around the JSON): read tolerantly.
  if(typeof v==='string'){
   const text=v.trim()
   if(kind==='extract'){
@@ -174,14 +174,16 @@ export function resultOf(kind,result){
  return {text,first:s(v.first,90)}
 }
 // ---------- the queue ----------
-export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),log=null}){
+export function createQueue({store,chat,ai=null,watch=null,helped=()=>true,now=()=>Date.now(),log=null}){
  const db=store.db
  store.table({name:'queue_leases',kind:'meta',sql:'CREATE TABLE IF NOT EXISTS queue_leases(space TEXT NOT NULL,id TEXT NOT NULL,by TEXT NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(space,id))'})
  store.table({name:'queue_done',kind:'meta',sql:"CREATE TABLE IF NOT EXISTS queue_done(space TEXT NOT NULL,id TEXT NOT NULL,sig TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,by TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(space,id,sig))"})
  const folder=store.folder
  // The 收件夹 exists from the first start, so the folder the settings page shows is really there (blind test A-F13).
  if(folder)try{mkdirSync(join(folder,INBOX_DIR,IMPORTED_DIR),{recursive:true,mode:0o700})}catch(e){log?.warn?.('inbox-folder',{msg:String(e?.message||'').slice(0,160)})}
- const modeOf=()=>{try{return ai?.mode?.()?.mode||'mine'}catch{return 'mine'}}
+ const modeOf=()=>{try{return ai?.mode?.()||'mine'}catch{return 'mine'}}
+ // Who reads a 聊天记录文件夹: the assistant, else a connected AI, else the rules (waiting for nobody would be for ever).
+ const watchMode=()=>{const m=modeOf();if(m!=='mine')return m;try{return helped()?'mine':'off'}catch{return 'mine'}}
  const doneRow=(space,id,sig='')=>db.prepare('SELECT * FROM queue_done WHERE space=? AND id=? AND sig=?').get(space,id,sig)
  const lease=(space,id)=>db.prepare('SELECT by,until FROM queue_leases WHERE space=? AND id=?').get(space,id)
  const live=(space,id)=>{const l=lease(space,id);return l&&l.until>now()?l:null}
@@ -190,7 +192,8 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
  function jobs(space,day,{projects=null}={}){
   const s=store.get(space,day)
   const out=[]
-  if(modeOf()==='mine')out.push(...draftJobs(s,day,{projects,done:(id,sig)=>!!doneRow(space,id,sig),any:()=>anyBrief(space,day)}))
+  // The assistant writes these when it is asked to; an AI the boss connected finds them here as well.
+  if(helped(space))out.push(...draftJobs(s,day,{projects,done:(id,sig)=>!!doneRow(space,id,sig),any:()=>anyBrief(space,day)}))
   if(!projects){
    for(const p of chat.waitingParts(space))out.push({id:'extract:'+p.batch+'#'+p.i,kind:'extract',title:'整理「'+ContextPack.clip(p.name,40)+'」第 '+(p.i+1)+'/'+p.total+' 块'+(p.raw?'（格式没认出来，要 AI 来整理）':''),size:p.chars,hint:p.raw?'格式没认出来的原文：自己判断谁说了什么，再找出交代的事、答应的事、客户要求、老板定的事和经验':'从这段聊天或资料里找出交代的事、别人答应的事、客户要求、老板定的事和经验',...(p.path?{source:p.path}:{}),...(p.raw?{raw:true}:{})})
    // The 收件夹 is the boss's real folder: only the 正式 space imports from it.
@@ -201,7 +204,8 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   return out.map(j=>{const l=live(space,j.id);return {...j,...(l?{taken:{by:l.by,until:new Date(l.until).toISOString()}}:{})}})
  }
  function list(space,day,{projects=null,limit=20}={}){
-  if(watch&&space==='private'&&!projects){try{watch.maybeScan();if(modeOf()!=='mine')autoWatch(space,day).catch(()=>{})}catch(e){log?.warn?.('watch-scan',{msg:String(e?.message||'').slice(0,160)})}}
+  if(!projects)try{chat.pickUp?.(space)}catch(e){log?.warn?.('chat-pickup',{msg:String(e?.message||'').slice(0,160)})}
+  if(space==='private'&&!projects){try{watch?.maybeScan();if(watchMode()!=='mine')autoWatch(space,day).catch(()=>{})}catch(e){log?.warn?.('watch-scan',{msg:String(e?.message||'').slice(0,160)})}}
   const all=jobs(space,day,{projects})
   const counts=Object.fromEntries(JOB_KINDS.map(k=>[k,all.filter(j=>j.kind===k).length]))
   counts.total=all.length
@@ -227,17 +231,11 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   review:'交回时调用 finish_job，id 写上面的编号，result 就是上面「输出格式」那一段（对象，不是文字）。只根据交代、项目要求和交回的内容判断，不替老板做决定。suggest 写了 pass 或 return 时，工作台会顺手在待确认里放一条「验收通过 / 退回修改」的提议（退回用 reason 做退回原因），老板点确认才生效，不用再另外 propose。',
   brief:'交回时调用 finish_job，id 写上面的编号，result 就是上面「输出格式」那一段（对象，不是文字）。只用材料里有的事和编号。'
  }
- // The same ending for 「复制给 AI，再把回答贴回来」: a chat AI has no finish_job; the boss pastes its answer back.
- const PASTE_BACK={
-  extract:'回答只写上面格式的那一个 JSON 数组（写成 {"items":[…]} 也可以），老板会把你的回答整段贴回工作台；没有可整理的就回 []。',
-  review:'回答只写上面「输出格式」那一段，老板会把它整段贴回工作台。只根据交代、项目要求和交回的内容判断，不替老板做决定。suggest 写了 pass 或 return 时，工作台会在待确认里放一条「验收通过 / 退回修改」的提议，老板点确认才生效。',
-  brief:'回答只写上面「输出格式」那一段，老板会把它整段贴回工作台。只用材料里有的事和编号。'
- }
- // The prompt of one job: the same material and text the built-in AI and 「复制给 AI」 use (AIPrompt.material + job).
- function prompt(kind,s,day,m,paste=false){
+ // The prompt of one job (AIPrompt.material + job).
+ function prompt(kind,s,day,m){
   const input=kind==='extract'?{text:m.text,source:m.source,me:m.me,...(m.raw?{raw:true}:{}),...(m.unknown?.length?{unknown:m.unknown}:{})}:kind==='review'?{ref:m.ref}:{}
   const shared=AIPrompt.job(kind,AIPrompt.material(kind,s,input,{day,SkillHints}))
-  return shared+extra(kind,s,day,m)+'\n\n'+(paste?PASTE_BACK:BACK)[kind]
+  return shared+extra(kind,s,day,m)+'\n\n'+BACK[kind]
  }
  // What only this road adds to the shared job text: the rule findings to choose from (extract), and the project's
  // client requirements, the boss's decisions and the attachments of the work under review.
@@ -289,7 +287,7 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
  }
  // Reads the new part of one file in a 聊天记录文件夹 (read only: the file stays where it is, as it is). Only messages
  // never imported before go into the batch. Text whose format is not recognised is imported as raw lines for an AI.
- // route as importFile; 'builtin' without a usable model (none, or not agreed to yet) falls back to 'mine'.
+ // route as importFile; 'builtin' when the assistant cannot work just now: the parts wait, and it goes on by itself later.
  async function importWatch(space,day,n,route){
   const f=watch.open(n)
   const done=(note,batch='')=>watch.mark(n,{status:'done',batch,note,size:f.size,mtime:f.mtime,sha:f.sha})
@@ -306,7 +304,7 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   try{
    try{r=await run(source,route)}
    catch(e){
-    if(['none','consent'].includes(e?.extra?.code)&&route==='builtin'){route='mine';r=await run(source,route)}
+    if(['none','consent','limit'].includes(e?.extra?.code)&&route==='builtin'){route='mine';r=await run(source,route)}
     else if(source==='chat'&&/没有认出/.test(e?.message||'')){source='raw';r=await run(source,route)}
     else throw e
    }
@@ -320,18 +318,21 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   const raw=source==='raw'
   return {batch:r.batch,parts:r.parts||0,added:r.added,raw,source:f.source,msg:'读了「'+f.source+'」里的新内容（'+r.fresh+' 条'+(r.duplicates?'，以前读过的 '+r.duplicates+' 条跳过':'')+'）'+(raw?'，格式没认出来，按原文':'')+(r.parts?'，分成 '+r.parts+' 块等整理':'，规则放进待确认 '+r.added+' 条')+(r.note?'；'+r.note:'')+'；文件没有改动'}
  }
- // builtin / off: files with new content in a 聊天记录文件夹 are read in right away (builtin: the built-in AI sorts
- // them in the background; off: rules only, raw text waits in 待处理). mine: they wait for the boss's AI.
+ // builtin / off: files with new content in a 聊天记录文件夹 are read in right away (builtin: the assistant sorts them in
+ // the background; off: rules only, raw text waits in 待处理). mine: they wait for the boss's AI. The 收件夹 is read the
+ // same way when the assistant is there; without it the boss, or his AI, says when.
  let autoRun=null
  function autoWatch(space,day){
-  if(!watch||space!=='private')return Promise.resolve(0)
+  if(space!=='private')return Promise.resolve(0)
   if(autoRun)return autoRun
-  const mode=modeOf()
+  const mode=watchMode()
   if(mode==='mine')return Promise.resolve(0)
   autoRun=(async()=>{
    let n=0
-   for(const f of watch.pending(space)){
-    try{await take(space,day,'watch:'+f.id,{by:mode==='builtin'?'内置 AI':'规则',route:mode==='builtin'?'builtin':''});n++}
+   // A file still being copied into the 收件夹 is left for the next look.
+   const inbox=mode==='builtin'&&folder?scanInbox(folder).files.filter(f=>now()-Date.parse(f.at)>5000).map(f=>'file:'+f.name):[]
+   for(const id of [...(watch?watch.pending(space).map(f=>'watch:'+f.id):[]),...inbox]){
+    try{await take(space,day,id,{by:mode==='builtin'?'助手':'规则',route:mode==='builtin'?'builtin':''});n++}
     catch(e){log?.warn?.('watch-auto',{msg:String(e?.message||'').slice(0,160)})}
    }
    return n
@@ -345,7 +346,7 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   return (st.inbox||[]).filter(x=>x.status==='open'&&String(x.key||'').startsWith('chat:'+batch+':')).reverse().map(x=>{let what='';try{what=aiWords(Domain.inboxWhat(st,x,day,cache))}catch(e){what=Domain.inboxWords(e,x)}return {id:x.id,what}})
  }
  // take(space, day, id, {by, projects, route}) → the material of one job and how to hand it back.
- async function take(space,day,id,{by='我的 AI',projects=null,route='mine',zone='',paste=false}={}){
+ async function take(space,day,id,{by='我的 AI',projects=null,route='mine',zone=''}={}){
   const j=parseJob(id)
   if(!j)throw fail(400,'活的编号不对，请用 get_queue 给的 id')
   if(projects&&j.kind!=='review')throw fail(403,'这个连接限定了项目，只能领验收意见的活')
@@ -365,7 +366,7 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
     return {id,kind:'file',done:true,msg:r.msg,...(placed.length?{placed}:{}),text:r.msg+'。'+list+(list?'\n\n':'')+'这件活不用再交回，用 get_queue 看下一件。'}
    }
    if(route!=='mine')return {id,kind:'file',done:true,msg:r.msg,batch:r.batch,text:r.msg}
-   const next=await take(space,day,'extract:'+r.batch.id+'#0',{by,projects,zone,paste})
+   const next=await take(space,day,'extract:'+r.batch.id+'#0',{by,projects,zone})
    return {...next,imported:{file:j.name||r.source||'',...(r.source?{source:r.source}:{}),batch:r.batch.id,parts:r.parts,msg:r.msg,...(r.raw?{raw:true}:{})},text:r.msg+'。下面是它的第一块。\n\n'+next.text}
   }
   let m,title
@@ -380,13 +381,12 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
    const open=draftJobs(s,day,opts)
    const hit=open.find(x=>x.id===id)
    if(!hit)throw fail(409,j.kind==='brief'?briefWhy(s,day,j.day,opts)||'现在没有要写的简报':'这件事现在不等验收，或者已经有验收意见了',{code:'done'})
-   if(modeOf()!=='mine')throw fail(409,'现在设成由内置 AI 来做，不用领这件活',{code:'mode'})
    title=hit.title
    m=j.kind==='review'?{ref:j.ref,title:hit.title}:{day:j.day}
   }
   const until=hold(space,id,by)
-  const body=prompt(j.kind,s,day,m,paste)
-  const text=paste?'# '+KIND_LABEL[j.kind]+'\n'+title+'\n\n'+body:'# 待处理 · '+KIND_LABEL[j.kind]+'\n活的编号：'+id+'\n'+title+'\n请在 '+clock(until,zone)+' 前交回（15 分钟内，用 finish_job，id 写上面的编号），超时会放回队列。\n\n'+body
+  const body=prompt(j.kind,s,day,m)
+  const text='# 待处理 · '+KIND_LABEL[j.kind]+'\n活的编号：'+id+'\n'+title+'\n请在 '+clock(until,zone)+' 前交回（15 分钟内，用 finish_job，id 写上面的编号），超时会放回队列。\n\n'+body
   return {id,kind:j.kind,title,lease:{by,until},text,finish:{tool:'finish_job',id,result:JSON.parse(FINISH[j.kind])}}
  }
  // finish(space, day, id, result, {by, check, actor, label}) → {added, rejected, ...}. Handing back twice is harmless.
@@ -451,22 +451,13 @@ export function createQueue({store,chat,ai=null,watch=null,now=()=>Date.now(),lo
   release(space,id)
   return out
  }
- return {list,jobs,take,finish,importFile,importWatch,autoWatch,scan:()=>scanInbox(folder)}
+ return {list,jobs,take,finish,importFile,importWatch,autoWatch,watchMode,scan:()=>scanInbox(folder)}
 }
-// Page routes (this computer's session): the same queue for 「复制给 AI，再把回答贴回来」 and the home line.
-export function registerQueue(routes,{queue,tokens=null,ai=null}){
+// Page routes (this computer's session): the list for the page and the 收件夹.
+export function registerQueue(routes,{queue,tokens=null}){
  const B=(m,p,h)=>routes.add(m,p,{need:'business',space:true},h)
  const processTokens=space=>{try{return (tokens?.list?.()||[]).some(t=>t.scope==='process'&&!t.disabled&&t.space===space)}catch{return false}}
  B('GET','/api/v1/queue',ctx=>ctx.send(200,{...queue.list(ctx.space,ctx.day,{limit:Math.max(1,Math.min(100,Number(ctx.url.searchParams.get('limit'))||50))}),hasProcessToken:processTokens(ctx.space)}))
  // The import page reads the 收件夹 too (scanned when the page opens; there is no background watcher).
  B('GET','/api/v1/inbox-folder',ctx=>{const r=queue.scan();ctx.send(200,{folder:r.dir,files:ctx.space==='private'?r.files:[],skipped:r.skipped.slice(0,20),space:ctx.space,only:'private'})})
- B('POST','/api/v1/queue/take',async ctx=>{
-  const v=await ctx.json(4096)
-  const mode=ai?.mode?.()?.mode||'mine'
-  ctx.send(200,await queue.take(ctx.space,ctx.day,String(v?.id||''),{by:'我的 AI（复制粘贴）',route:mode==='builtin'?'builtin':mode==='off'?'':'mine',paste:true}))
- })
- B('POST','/api/v1/queue/finish',async ctx=>{
-  const v=await ctx.json(2*1024*1024)
-  ctx.send(200,await queue.finish(ctx.space,ctx.day,String(v?.id||''),v?.result,{by:'我的 AI（复制粘贴）',actor:'owner',label:'复制粘贴 · 我的 AI'}))
- })
 }

@@ -37,8 +37,8 @@ test('改已有的事：预览写清将会发生什么和「原来 → 改成」
   [{kind:'mark',payload:{ref:'task:t6',action:'received',text:'书墙两个方案已发群里'}},/记下青松鼠交回「完成书墙初稿」的内容，等你验收/,'o-result',s=>s.tasks.find(t=>t.id==='t6').state==='待验收'],
   [{kind:'mark',payload:{ref:'task:t5',action:'cancel',text:'客户改用现成样卡'}},/作废「补齐餐椅面料样卡」，原因：客户改用现成样卡/,'o-cancel',s=>!s.tasks.some(t=>t.id==='t5')&&s.voided[0].id==='t5'],
   [{kind:'result',payload:{ref:'task:t3',text:'材质意向板三版已出',files:['意向板_v1.pdf'],skill:'dining'}},/记下Claude做完「准备首轮材质意向板」的成果，等你验收：材质意向板三版已出（附 1 个文件：意向板_v1.pdf）/,'o-result',s=>{const t=s.tasks.find(t=>t.id==='t3');return t.state==='待验收'&&/Claude做完交回：材质意向板三版已出/.test(t.evidence)&&/用了技能「餐桌落位与开柜冲突核对」/.test(t.evidence)&&/意向板_v1\.pdf/.test(t.evidence)}],
-  [{kind:'skill-use',payload:{skill:'skill:dining',ref:'task:t2',outcome:'helped',note:'柜门轨迹查出来了'}},/记一次技能使用：「餐桌落位与开柜冲突核对」帮上了忙（用在「复核餐厅平面图 v03」上）/,'sk-use',s=>s.practice.skills.find(f=>f.id==='dining').use.up===1],
-  [{kind:'case',payload:{skill:'dining',project:'光影庭院',problem:'餐边柜对开门挡住拉椅',approach:'改成移门',result:'业主确认'}},/给技能「餐桌落位与开柜冲突核对」补一个案例（光影庭院，确认就算你核实过，AI 以后能读到）：餐边柜对开门挡住拉椅/,'sk-record',s=>s.practice.cases[0].skill==='dining'&&s.practice.cases[0].approved===true&&s.practice.cases[0].verified==='老板在待确认里确认'&&s.practice.cases[0].allowAI===false],
+  [{kind:'skill-use',payload:{skill:'skill:dining',ref:'task:t2',outcome:'helped',note:'柜门轨迹查出来了'}},/记一次做法使用：「餐桌落位与开柜冲突核对」帮上了忙（用在「复核餐厅平面图 v03」上）/,'sk-use',s=>s.practice.skills.find(f=>f.id==='dining').use.up===1],
+  [{kind:'case',payload:{skill:'dining',project:'光影庭院',problem:'餐边柜对开门挡住拉椅',approach:'改成移门',result:'业主确认'}},/给做法「餐桌落位与开柜冲突核对」补一个案例（光影庭院，确认就算你核实过，AI 以后能读到）：餐边柜对开门挡住拉椅/,'sk-record',s=>s.practice.cases[0].skill==='dining'&&s.practice.cases[0].approved===true&&s.practice.cases[0].verified==='老板在待确认里确认'&&s.practice.cases[0].allowAI===false],
   [{kind:'case',payload:{problem:'石材开孔漏报',approach:'报价单分列开孔',result:'没再漏'}},/记一条经验：石材开孔漏报/,'sk-note',s=>/石材开孔漏报/.test(s.practice.lessons[0].said)]
  ]
  for(const [item,say,type,ok] of table){
@@ -162,7 +162,7 @@ test('同一份活的文字：五种活都有材料、规则、输出格式；�
  assert.throws(()=>A.job('nope','x'),/不认识/)
 })
 
-test('贴回来的回答：容忍代码块、前后废话、中文引号；解析不了时说清缺什么',()=>{
+test('交回的回答：容忍代码块、前后废话、中文引号；解析不了时说清缺什么',()=>{
  const refs=[['task:t2','复核餐厅平面图 v03'],['task:t1','地板进场前复验']]
  const table=[
   ['extract','好的，整理如下：\n```json\n[{"kind":"task","payload":{"body":"灰鲸明天交平面图","owner":"灰鲸"},"quote":"平面图明天发你","confidence":0.9}]\n```\n有问题再找我',r=>r.ok&&r.data.items.length===1&&r.data.items[0].source.kind==='agent'&&r.data.items[0].source.name==='我的 AI'],
@@ -179,10 +179,6 @@ test('贴回来的回答：容忍代码块、前后废话、中文引号；解�
   ['brief','```\n{"text":"先验收灰鲸的平面图，再问蓝雀复验。","first":"task:t2","next":[{"ref":"task:t1","reason":"卡住了"},{"ref":"task:t9","reason":"编的"}]}\n```',r=>r.ok&&r.data.first==='task:t2'&&r.data.next.length===1],
   ['brief','{"text":"今天先看平面图","first":"task:t77"}',r=>r.ok&&r.data.first===''&&/不在材料里/.test(r.note)],
   ['brief','{"first":"task:t2"}',r=>!r.ok&&/简报是空的/.test(r.error)],
-  ['split','{"items":[{"owner":"灰鲸","project":"光影庭院","due":"2026-12-22","title":"平面图","body":"交平面图"},{"owner":"橙鹿","body":"收齐样卡"}]}',r=>r.ok&&r.data.items.length===2&&r.data.items[0].owner==='u1'&&r.data.items[0].project==='p0'],
-  ['split','{"items":[{"owner":"老白"}]}',r=>!r.ok&&/没写要做什么/.test(r.error)],
-  ['ask','{"answer":"看餐桌落位、拉椅和柜门开启。","refs":["task:t2","task:t404"]}',r=>r.ok&&r.data.refs.length===1],
-  ['ask','看餐桌落位、拉椅和柜门开启。',r=>r.ok&&/柜门/.test(r.data.answer)]
  ]
  const s=demoData(d)
  for(const [k,text,ok] of table){const r=A.parseBack(k,text,{refs,state:s,day:d});assert(ok(r),k+' '+text.slice(0,40)+' → '+JSON.stringify(r).slice(0,200))}

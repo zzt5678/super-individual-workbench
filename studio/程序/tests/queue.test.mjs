@@ -196,7 +196,7 @@ test('提议的检查：缺省时退回现有校验，认不出的种类照实�
 // ---------- over HTTP: the queue end to end ----------
 async function boot(t){
  const folder=mkdtempSync(join(tmpdir(),'queue-')),key=randomBytes(30).toString('hex')
- const server=app({folder,key,maintenance:false,transport:async()=>{throw Error('provider forbidden')}})
+ const server=app({folder,key,maintenance:false,brainOptions:{env:{STUDIO_LINK:'off'}},transport:async()=>{throw Error('provider forbidden')}})
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)})
  t.after(()=>new Promise(ok=>server.close(()=>{rmSync(folder,{recursive:true,force:true});ok()})))
  const base='http://127.0.0.1:'+server.address().port
@@ -205,11 +205,10 @@ async function boot(t){
  const tool=(token,name,args={})=>fetch(base+'/api/v1/tools/'+name,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(async r=>({status:r.status,body:await r.json()}))
  return {server,base,key,folder,admin,mint,tool}
 }
-test('待处理：验收意见与简报（我的 AI 方式）、租约、交两次不重复、范围、页面复制粘贴',async t=>{
+test('待处理：接入的 AI 领验收意见与简报、租约、交两次不重复、范围；导入由老板说了算',async t=>{
  const {folder,admin,mint,tool,server}=await boot(t)
  const day=today()
- const st=await admin('/api/v1/ai/status')
- assert.equal(st.body.mode,'mine','没有内置模型时按「我的 AI」运转')
+ assert.equal((await admin('/api/v1/ai/status')).body.mode,'off','助手没开通，也没有接入的 AI')
  const A=await mint('Claude','process'),B=await mint('Codex','process'),P=await mint('只提议','propose')
  // scope: a propose-only connection cannot take jobs
  assert.equal((await tool(P,'get_queue')).status,403)
@@ -237,30 +236,24 @@ test('待处理：验收意见与简报（我的 AI 方式）、租约、交两�
  server.studio.store.db.prepare('UPDATE queue_leases SET until=0').run()
  const late=await tool(B,'take_job',{id:'brief:'+day})
  assert.equal(late.status,200,JSON.stringify(late.body));assert.match(late.body.text,/写今日简报/)
- // the page: list with the last run, then hand back a pasted answer (fenced JSON) for the brief
+ // the page only lists what waits and who worked last; taking and handing back is for connections
  const page=await admin('/api/v1/queue')
  assert.equal(page.body.hasProcessToken,true);assert.equal(page.body.lastRun.by,'Claude');assert(page.body.counts.total>=0)
- assert.equal((await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看灰鲸的平面图","first":"task:t2"}\n```'})).status,409,'Codex 还拿着租约')
- server.studio.store.db.prepare('UPDATE queue_leases SET until=0').run()
- const pasted=await admin('/api/v1/queue/finish',{id:'brief:'+day,result:'```json\n{"text":"先看灰鲸的平面图","first":"task:nope"}\n```'})
- assert.equal(pasted.status,200,JSON.stringify(pasted.body));assert.match(pasted.body.warn,/first/)
- // modes: off takes the drafts away from the queue, builtin without a model runs as mine
- assert.equal((await admin('/api/v1/ai/mode',{mode:'nope'})).status,400)
- assert.equal((await admin('/api/v1/ai/mode',{mode:'off'})).body.mode,'off')
- assert(!(await tool(A,'get_queue')).body.data.jobs.some(j=>j.kind==='review'||j.kind==='brief'))
+ for(const p of ['take','finish'])assert.equal((await admin('/api/v1/queue/'+p,{id:'brief:'+day,result:'x'})).status,404,p)
+ const fenced=await tool(B,'finish_job',{id:'brief:'+day,result:'```json\n{"text":"先看灰鲸的平面图","first":"task:nope"}\n```'})
+ assert.equal(fenced.status,200,JSON.stringify(fenced.body));assert.match(fenced.body.data.warn||fenced.body.text,/first/)
+ // without the assistant the workbench itself writes none, and says where to switch it on
  const run=await admin('/api/v1/ai/run',{purpose:'brief',input:{}})
- assert.equal(run.status,409);assert.equal(run.body.code,'mode')
- // chosen 我的 AI: an import without any AI choice waits for it; 先不用 AI keeps the rules-only import
+ assert.equal(run.status,409);assert.equal(run.body.code,'none')
+ // an import goes to the connected AI only when the boss says so
  const plain=await admin('/api/v1/chat/batches',{name:'规则',source:'chat',text:'[2026-12-01 09:00] 橙鹿：好的，我周四上午发你'})
  assert.equal(plain.body.batch.status,'done')
- await admin('/api/v1/ai/mode',{mode:'mine'})
- const waits=await admin('/api/v1/chat/batches',{name:'等我的 AI',source:'chat',text:'[2026-12-02 09:00] 蓝雀：岩板报价 680 一平'})
+ const waits=await admin('/api/v1/chat/batches',{name:'等我的 AI',source:'chat',text:'[2026-12-02 09:00] 蓝雀：岩板报价 680 一平',ai:{mine:true}})
  assert.equal(waits.body.batch.status,'waiting');assert.equal(waits.body.mine,true)
  const opt=await admin('/api/v1/chat/batches',{name:'只要规则',source:'chat',text:'[2026-12-03 09:00] 蓝雀：明天进场',ai:{mine:false}})
  assert.equal(opt.body.batch.status,'done')
  // a waiting import can still be finished by the rules alone
  assert.equal((await admin('/api/v1/chat/batches/'+waits.body.batch.id+'/rules',{})).body.batch.status,'done')
- assert.equal((await admin('/api/v1/ai/mode',{mode:'builtin'})).body.mode,'mine')
  // a connection limited to one project only gets review jobs of that project
  const L=(await admin('/api/v1/gateway/tokens',{name:'限定',scope:'process',projects:['p1']})).body.token
  assert((await tool(L,'get_queue')).body.data.jobs.every(j=>j.kind==='review'))

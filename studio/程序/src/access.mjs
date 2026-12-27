@@ -30,7 +30,8 @@ export function createAccess({store,key,now=()=>Date.now()}){
  const extra=[]                   // future resolvers: (req, ctx) => identity | null
  function enterCode(){
   for(const [h,exp] of enter)if(exp<now())enter.delete(h)
-  ensure(enter.size<20,'请求过于频繁')
+  // Clicking the icon many times must not stop the workbench: the oldest unused code gives way.
+  while(enter.size>=20)enter.delete(enter.keys().next().value)
   const code=randomBytes(24).toString('base64url')
   enter.set(hash(code),now()+120000)
   return code

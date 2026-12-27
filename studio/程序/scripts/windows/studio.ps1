@@ -1,4 +1,4 @@
-﻿# 设计所工作台 Windows 启动/关闭脚本（由同目录上两级的 .bat 调用）。
+﻿# 老板工作台 Windows 启动/关闭脚本（由同目录上两级的 .bat 调用）。
 # 找不到 Node.js 24 时，说明后征得同意，再把官方 Node 下载到数据文件夹的 runtime\ 下（不需要管理员权限）。
 # 注意：此脚本未在 Windows 实机上验证。
 param([ValidateSet('start','stop','status')][string]$Mode = 'start')

@@ -43,7 +43,7 @@
 - `SkillHints.forReview(state, workId, day)` → 同样的结构，`workId` 可以是任务 id 或派活单 id。这件活自己退回过时，第一条是「上一轮退回的地方」，清单是各轮退回理由；其余是相符经验的核对清单（「别这么做」写成「没有：…」）和同类活以前的退回原因。
 - 都是只读。老板点「写进这次要求」或「这条有用」时，调用方再发 `{type:'sk-use', refs:[id], how:'cite'|'up'}`。
 - 已接入：派活与一句话交代的「相关经验」用 forWork，验收弹层的「验收时对照」用 forReview（board.js `reviewHints`）；一句话交代保存时，附进消息的经验发一次 `sk-use how:'cite'`（manager.js `citeHints`）。
-- `SkillHints.match(state, text, {limit, project, day})` → `[{id, ref, title, why, body, kind, score}]`：给平台 AI 的提示词用（ai-prompt.mjs 的 `hints`，服务端由 ai.mjs 动态加载本文件）。`id` 对技能是技能族 id，对经验是经验 id。
+- `SkillHints.match(state, text, {limit, project, day})` → `[{id, ref, title, why, body, kind, score}]`：给助手的提示词用（ai-prompt.mjs 的 `hints`，服务端由 ai.mjs 动态加载本文件）。`id` 对技能是技能族 id，对经验是经验 id。
 - 网关（gateway.mjs）的 list_skills / get_skill / match_skills 和 MCP 资源 `studio://lesson/<id>` 也给出经验库里的经验。
 
 ### 从平台数据生成候选：`Practice.proposals(s, day)`

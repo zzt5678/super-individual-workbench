@@ -67,7 +67,7 @@ export const DailySkills=(()=>{
    deployed:ready.filter(x=>x.enabled.length).length,today:{model:count('provider'),local:count('local'),manual:count('manual'),tool:count('tool')},
    month:{model:month.length,local:last30.filter(x=>x.kind==='local').length,manual:last30.filter(x=>x.kind==='manual').length,tool:last30.filter(x=>x.kind==='tool').length,projects:new Set(month.map(x=>x.j.project)).size,adopted:month.filter(x=>x.adoption).length,used:month.filter(x=>x.used).length,flagged:month.filter(x=>x.contested).length}}
  }
- // 所里的家底: what the studio has kept and how often it was used. Every number is a list length or a counter sum.
+ // 公司的家底: what the studio has kept and how often it was used. Every number is a list length or a counter sum.
  function overview(s,d){
   const list=Practice.entries(s).filter(e=>e.status!=='停用'&&e.status!=='待整理')
   const sum=k=>list.reduce((n,e)=>n+(e.use[k]||0),0)

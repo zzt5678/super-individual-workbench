@@ -22,7 +22,7 @@ function scriptOf(html){
 
 test('工作站、独立填单与复盘页使用同一份输入组件和视觉变量',()=>{
  const manager=read('index.html')
- const sheet=new Function('setupFields','studioFieldCSS','replyPageCSS','ticketMark',read('src/response.js')+'\nreturn responseSheet')(setupFields,studioFieldCSS,replyPageCSS,ticketMark)
+ const sheet=new Function('setupFields','studioFieldCSS','replyPageCSS','ticketMark','designs','proofs',read('src/response.js')+'\nreturn responseSheet')(setupFields,studioFieldCSS,replyPageCSS,ticketMark,()=>true,()=>[['客户确认','客户确认']])
  const offline=sheet('job_1','run-12345')
  const online=ticketPage()
  for(const html of [manager,offline,online]){
@@ -52,7 +52,7 @@ test('离线员工页只带单项工作，含特殊文字的要求无法截断�
 test('正式项目只使用自选封面或项目名，示意封面只在演示空间出现',()=>{
  const input=codeBetween('function projectForm(a)','function projectPage()')
  const make=new Function('space','project','render',String.raw`
-  const types=[],phases=[],listU=()=>[],h=String,field=()=>'',area=()=>'',duo=(a,b)=>a+b
+  const types=[],s={},phasesOf=()=>['待开始'],designs=()=>false,styleOf=()=>'',deskTerms=()=>({project:'项目'}),deskSay=String,listU=()=>[],h=String,field=()=>'',area=()=>'',duo=(a,b)=>a+b
   const select=(caption,name,values)=>name==='art'?'samples='+values.length:''
   const pictureField=t=>t,hint=t=>t,projectPhoto=()=>'<uploaded>',formSection=(_t,_icon,content)=>content,openBox=(_t,body)=>render(body)
   ${input}
@@ -76,7 +76,7 @@ test('公开演示新开页与重置不读取业务存储，试填和附件只�
  const instance=()=>new Function('blocked','demoData','change',`
   const showcase=true,served=false,sessionFiles=new Map(),idgen=()=>"abc012",today=()=>"2026-12-20"
   const db=new Proxy({},{get:blocked}),localStorage=db,indexedDB=db,fetch=blocked,blobDb=blocked,stored=blocked
-  const ensure=x=>{if(!x)throw Error('invalid')},nothing=()=>{},teamReset=nothing,clearResume=nothing,draw=nothing,notice=nothing,clearURLs=nothing,closeDialog=nothing,sheetShown=()=>false,plainError=String,parseRoute=()=>({view:0,project:''}),location={hash:''}
+  const ensure=x=>{if(!x)throw Error('invalid')},nothing=()=>{},deskSay=String,deskLine=String,teamReset=nothing,clearResume=nothing,draw=nothing,notice=nothing,clearURLs=nothing,closeDialog=nothing,sheetShown=()=>false,plainError=String,parseRoute=()=>({view:0,project:''}),location={hash:''}
   let saveCount=0,link="up",signalText=""
   const $=()=>({querySelector:()=>null})
   let saving=false,s,d,space,models,receiver,reviewSchedule,reviewBlocked,dbOk,reportDate,receiptDraft,quoteDraft,importData,pickFor,filterProject,filterStyle,project,view,expandedInbox,slScope,slQuery,skTab,skCategory,pTab,aTab,teamTab,detailTab,q,signal
@@ -126,15 +126,19 @@ test('客户展示的三组虚构回单可交回、验收或说明困难，标�
 })
 
 
-test('通用门店用工单和订单举例，设计行业及原版保留原有示例',()=>{
+test('填写示例跟着行业走：设计公司用茶室，别的公司用自己的叫法',()=>{
  const src=read('src/forms.js')
  const header=src.slice(src.indexOf('const fieldExamples='),src.indexOf('\n}',src.indexOf('const fieldExamples='))+2)
  const fn=src.slice(src.indexOf('function fieldExample('),src.indexOf('function decorateField('))
- const sample=new Function('deskUI','globalThis',header+'\n'+fn+'\nreturn fieldExample')
- const get=(project,library='资料库',on=true)=>sample(()=>on,{deskPrefs:{project,library}})
+ const sample=new Function('designs','deskTerms','deskSay',header+'\n'+fn+'\nreturn fieldExample')
+ const get=(project,design=false)=>sample(()=>design,()=>({project}),v=>v.replaceAll('项目',project))
  assert.match(get('工单')('oProject.name'),/到店检查/)
  assert.match(get('订单')('oProject.name'),/客户补货/)
  assert.match(get('项目')('oProject.name'),/开业/)
- assert.match(get('项目','设计库')('oProject.name'),/茶室/)
- assert.match(get('订单','资料库',false)('oProject.name'),/茶室/)
+ assert.match(get('项目',true)('oProject.name'),/茶室/)
+ assert.match(get('订单')('slApply.goal'),/当前订单/)
+ // Nothing about rooms, drawings or building work in what everybody else is shown, whatever the field.
+ const keys=[...header.matchAll(/'([A-Za-z]+\.[A-Za-z]+)':/g)].map(m=>m[1]).filter(k=>!/\.(?:size|style|palette|colors)$/.test(k))
+ assert(keys.length>40)
+ for(const key of keys)assert.doesNotMatch(get('订单')(key)||'',/设计|风格|餐区|柜|木|软装|效果图|平面|尺寸|客餐厅|客厅|主案|项目/,key)
 })

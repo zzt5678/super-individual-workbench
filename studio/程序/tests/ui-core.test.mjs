@@ -76,18 +76,18 @@ test('页面地址：各页有自己的地址，项目详情带编号，坏地�
 })
 
 test('操作记录写成人话：谁、做了什么、对象',()=>{
- const actors=[['owner','你'],['','你'],[undefined,'你'],['staff:青松鼠','青松鼠'],['staff:','员工'],['ai:inbox','内置 AI'],['agent:','外部助手'],['agent:codex','外部助手 · codex'],['import','聊天导入'],['weird','系统']]
+ const actors=[['owner','你'],['','你'],[undefined,'你'],['staff:青松鼠','青松鼠'],['staff:','员工'],['ai:inbox','助手'],['agent:','外部助手'],['agent:codex','外部助手 · codex'],['import','聊天导入'],['weird','系统']]
  for(const [a,want]of actors)assert.equal(actorName(a),want,String(a))
  const lines=[
   [{type:'o-entry',actor:'owner',command:{body:'橙鹿后天发软装清单'}},'你交代了一件事：橙鹿后天发软装清单'],
   [{type:'d-reply',actor:'staff:灰鲸'},'灰鲸交回了活'],
-  [{type:'inbox-add',actor:'ai:x',command:{items:[1,2,3]}},'内置 AI 放进待确认 3 条'],
+  [{type:'inbox-add',actor:'ai:x',command:{items:[1,2,3]}},'助手放进待确认 3 条'],
   [{type:'sk-version',actor:'owner'},'你整理了经验'],
   [{type:'mystery'},'你做了一项其他修改'],
   [{type:'o-brandnew'},'你处理了一件工作'],
   [{type:'d-reassign',actor:'owner'},'你换人重派'],
   [{type:'sk-note',actor:'owner',command:{text:'吊顶先放样'}},'你记了一条经验：吊顶先放样'],
-  [{type:'ai-run',actor:'ai:openai'},'内置 AI 跑了一次做法'],
+  [{type:'ai-run',actor:'ai:openai'},'助手跑了一次做法'],
   [{type:'o-entry',command:{body:'字'.repeat(50)}},'你交代了一件事：'+'字'.repeat(39)+'…'],
   [{type:'project',command:{name:'  光影\n庭院 '}},'你改了项目信息：光影 庭院'],
   [null,'你做了一项其他修改'],
@@ -95,7 +95,7 @@ test('操作记录写成人话：谁、做了什么、对象',()=>{
   [{type:'import-export',actor:'import',via:'export-file',command:{type:'import-export'}},'你导入了一份导出文件'],
   [{type:'inbox-add',actor:'import',command:{items:[{}]}},'聊天导入放进待确认 1 条'],
   [{type:'inbox-add',actor:'agent:我的 Claude',command:{items:[{}]}},'外部助手 · 我的 Claude 放进待确认 1 条'],
-  [{type:'inbox-add',actor:'ai:parse',command:{items:[{},{}]}},'内置 AI 放进待确认 2 条'],
+  [{type:'inbox-add',actor:'ai:parse',command:{items:[{},{}]}},'助手放进待确认 2 条'],
   [{type:'inbox-accept',actor:'owner',command:{id:'x',about:'给蓝雀派活：灯具清单，周五交（来自12月群聊）'}},'你确认了：给蓝雀派活：灯具清单，周五交（来自12月群聊）'],
   [{type:'inbox-reject',actor:'owner',command:{id:'x',reason:'重复',about:'记住：报价单一律发 PDF（来自设计组群）'}},'你放弃了：记住：报价单一律发 PDF（来自设计组群）'],
   [{type:'inbox-accept-high',actor:'owner',command:{about:'3 条：新增同事：金燕（来自往年资料）；记住：周一不排现场（来自设计组群） 等'}},'你确认了 3 条：新增同事：金燕（来自往年资料）；记住：周一不排现场（来自设计组群） 等'],
@@ -120,7 +120,7 @@ test('键盘高度只在合理范围内生效',()=>{
 })
 
 test('错误说明：网络、超时、程序错误都换成能照做的话，中文提示原样保留',()=>{
- const net='连不上工作台。请确认所里那台电脑开着、网络通畅，再试一次。',slow='工作台没有及时回应，请稍后再试。',other='操作没有完成，请刷新页面后再试。'
+ const net='连不上工作台。请确认公司那台电脑开着、网络通畅，再试一次。',slow='工作台没有及时回应，请稍后再试。',other='操作没有完成，请刷新页面后再试。'
  const cases=[
   ['Failed to fetch','',net],['Load failed','',net],['NetworkError when attempting to fetch resource.','',net],['The Internet connection appears to be offline.','',net],['net::ERR_CONNECTION_REFUSED','',net],
   ['The operation was aborted.','AbortError',slow],['signal timed out','TimeoutError',slow],['','AbortError',slow],

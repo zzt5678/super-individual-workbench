@@ -18,16 +18,29 @@ const pills=(arr,pick,action)=>'<div class="pills">'+arr.map((item,i)=>{const [n
 const search=(placeholder,val='')=>'<div class="query">'+ic('search')+'<input type="search" id="q" enterkeyhint="search" autocomplete="off" aria-label="'+h(placeholder)+'" placeholder="'+h(placeholder)+'" value="'+h(val)+'"></div>'
 const matches=(q,...fields)=>{const terms=searchTerms(q);if(!terms.length)return true;const v=fields.join(' ').toLowerCase();return terms.every(t=>v.includes(t))}
 const photo=(n,cls='')=>'<span class="photo '+cls+'"><i class="pic p'+Number(n)+'"></i></span>'
+// What a design firm chooses from. Every other trade writes its own words.
 const types=['平层住宅','庭院住宅','别墅','旧宅改造','茶室改造','商业空间','其他']
 const kicons=['box','file-text','image','book-open','swatch-book']
 const titleKey='studio.owner.v1.'
-let space='demo',s,d=today(),models=[],token='',dbOk=true,view=1,project='',detailTab=0,pTab=0,aTab=0,teamTab=0,teaDay=0,filterProject='',filterStyle='',layout=0,q='',saving=false,submitting=false,importData=null,importIds=[],importing=[],draftResponse=null,pickFor='',reportDate='',signal='',link='up'
-const p=id=>byId(s.projects,id),u=id=>id==='self'?{id:'self',name:'我',role:'主理人'}:byId(s.people,id)
+let space='demo',s,d=today(),models=[],token='',dbOk=true,view=1,project='',detailTab=0,pTab=0,aTab=0,teamTab=0,teaDay=0,filterProject='',filterStyle='',layout=null,q='',saving=false,submitting=false,importData=null,importIds=[],importing=[],draftResponse=null,pickFor='',reportDate='',signal='',link='up'
+// Floor area, style, materials and drawings belong to design firms only (company.mjs decides). Kept until the records change.
+let designsFor=null,designsNow=false
+const designs=()=>{if(designsFor!==s){designsFor=s;designsNow=designFirm(s)}return designsNow}
+// A project is handed over in a design firm; an order, a class or a service job is simply finished. For fixed words only.
+const ended=text=>designs()?text:text.replaceAll('交付','完成')
+// A design firm has always called it 设计库, also before it chose a trade pack.
+const libraryName=()=>{const v=deskTerms().library;return v==='资料库'&&designs()?'设计库':v}
+// 「风格待整理」 is what older versions wrote into an empty field.
+const styleOf=a=>a.style==='风格待整理'?'':a.style||''
+const roomOf=a=>a.room==='未分空间'&&!designs()?'':a.room||''
+// The next open thing of a project with a date on it.
+const nextDate=t=>sorted(t).find(x=>x.due)?.due||''
+const p=id=>byId(s.projects,id),u=id=>id==='self'?{id:'self',name:'我',role:'老板'}:byId(s.people,id)
 // A ledger row for an outside person (client, supplier) has no staff record: the name is in who.
 const taskWho=t=>t.who||u(t.owner).name
 const live=()=>s.projects.filter(v=>!v.closed)
 const listP=(only=false)=>(only?live():s.projects).map(a=>[a.id,a.name])
-const listU=()=>[['self','我 · 主理人'],...s.people.filter(a=>!a.left).map(a=>[a.id,a.name+' · '+a.role])]
+const listU=()=>[['self','我 · 老板'],...s.people.filter(a=>!a.left).map(a=>[a.id,a.name+' · '+a.role])]
 const groupKey=()=>titleKey+space
 const sessionFiles=new Map()
 const idgen=()=>'i'+crypto.randomUUID()
@@ -66,8 +79,8 @@ const errorText=e=>{if(e?.human)return e.message;const t=plainError(e?.message,e
 // FE-17: the field comes with the error (e.field from the shared rules, data.field from the server).
 const errorField=e=>typeof e?.field==='string'?e.field:typeof e?.data?.field==='string'?e.data.field:''
 function showError(e){
- const t=errorText(e),box=sheetShown()?$('dlg').querySelector('#alert'):null
- if(box){if(formInlineError(t,errorField(e)))return;box.textContent=t;box.hidden=false;box.scrollIntoView({block:'nearest'})}else notice(t)
+ const raw=errorText(e),t=deskSay(raw),box=sheetShown()?$('dlg').querySelector('#alert'):null
+ if(box){if(formInlineError(t,errorField(e),raw))return;box.textContent=t;box.hidden=false;box.scrollIntoView({block:'nearest'})}else notice(t)
 }
 // Re-read the system zone for every request, including after travel or a clock change.
 function deviceZoneHeaders(){
@@ -81,15 +94,17 @@ function deviceZoneHeaders(){
 // Errors are already in plain words; 409 errors carry the newest state in e.data.
 const authHeaders=()=>localSeat?{'X-Studio-Local':'owner-ui'}:token?{Authorization:'Bearer '+token}:{}
 const apiWait=path=>/^(?:run|exam|digest|extract|draft)\b|^ai\//.test(path)?150000:/^ops\/(?:backups|import|diagnostics)/.test(path)?600000:20000
+// The Mac app sits in the menu bar; the folder edition is a file to double-click.
+const howIn=()=>document.querySelector('meta[name="studio-app"]')?'点屏幕顶上菜单栏里的「老板工作台」，再点「打开工作台」，':'双击「打开老板工作台」'
 function apiError(message,status=0,data=null){const e=Error(message);e.human=true;e.status=status;e.data=data;e.conflict=status===409;return e}
 function apiDenied(status,data){
  if(status!==401)return null
- if(localSeat){connection('session');return apiError('登录已过期，请双击「打开设计所工作台」重新进入。',401,data)}
+ if(localSeat){connection('session');return apiError('登录已过期，'+howIn()+'重新进入。',401,data)}
  if(token){token='';try{sessionStorage.removeItem('studio.session')}catch{};setTimeout(()=>login(),0)}
  return apiError('访问密钥已失效，请重新输入。',401,data)
 }
 async function api(path,payload,file=false){
- if(showcase)throw Error('客户体验版只在本页运行。')
+ if(showcase)throw Error('演示版只在本页运行。')
  const opts=payload&&typeof payload==='object'&&!(payload instanceof Blob)&&typeof payload.method==='string'&&/^(?:GET|POST|PUT|PATCH|DELETE)$/.test(payload.method)?payload:null
  const method=opts?opts.method:payload?'POST':'GET',body=opts?opts.body:payload
  const binary=body instanceof Blob,wantBlob=opts?!!opts.blob:file&&!payload
@@ -137,7 +152,9 @@ let linkText=''
 function connection(state){
  if(state===link||link==='session'&&state!=='up')return
  link=state
- const text=state==='down'?'暂时连不上工作台，页面上可能不是最新内容，连上后会自动更新。':state==='session'?'登录已过期，请双击「打开设计所工作台」重新进入。':''
+ // At the computer itself nothing is wrong with a network: the workbench was closed, and he can open it again.
+ const closed=localSeat&&ChatKit.isHere(location.hostname)?'如果工作台关了，'+howIn().replace(/，$/,'')+'。':''
+ const text=state==='down'?'暂时连不上工作台，页面上可能不是最新内容，连上后会自动更新。'+closed:state==='session'?'登录已过期，'+howIn()+'重新进入。':''
  if(text){signal=text;linkText=text}else if(signal===linkText){signal='';linkText=''}
  if(s&&!sheetShown())draw()
 }
@@ -181,13 +198,10 @@ async function loadSpace(keepRoute=true){
  if(showcase){
   space='demo';dbOk=true;models=[];receiver=null;reviewSchedule=null;reviewBlocked=false;sessionFiles.clear();s=demoData(d)
  }else if(served){
-  if(deskUI()){
-   await SideDesk.profile()
-   const u=new URL(location.href);u.searchParams.set('space',space)
-   if(!keepRoute)u.searchParams.delete('panel')
-   history.replaceState(history.state,'',u)
-  }
-  const r=await api('state');s=r.state;brandFromServer(r.brand);receiver=r.receiver||null;models=r.models;reviewSchedule=r.review;reviewBlocked=r.reviewBlocked;d=r.day
+  // An address that names the records keeps telling the truth after a switch, so a reload stays on the same ones.
+  const at=new URL(location.href)
+  if(at.searchParams.has('space')&&at.searchParams.get('space')!==space){at.searchParams.set('space',space);try{history.replaceState(history.state,'',at)}catch{}}
+  const r=await api('state');s=r.state;brandFromServer(r.brand);receiver=r.receiver||null;models=r.models;reviewSchedule=r.review;reviewBlocked=r.reviewBlocked;d=r.day;rescuedInfo=r.rescued||null
  }else{
   dbOk=true
   try{localStorage.setItem(titleKey+'probe','1');localStorage.removeItem(titleKey+'probe')}catch{dbOk=false}
@@ -196,7 +210,7 @@ async function loadSpace(keepRoute=true){
   ensure(s?.schema===2,'数据版本不匹配，原记录保留')
   P.init(s,d,space==='demo');Dispatch.init(s,d,space==='demo');if(!raw&&dbOk)localStorage.setItem(groupKey(),JSON.stringify(s))
  }
- teamReset();slScope='all';slQuery='';receiptDraft=null;quoteDraft=null;reportDate=d;importData=null;pickFor='';filterProject='';filterStyle='';project='';const route=keepRoute?parseRoute(location.hash):{view:0,project:''};view=route.view;if(route.project&&s.projects.some(x=>x.id===route.project))project=route.project;else if(view===6)view=1;if(view===8)dispatchTab=initialDispatchTab();expandedInbox=false;skTab=0;skCategory=0;pTab=aTab=teamTab=detailTab=0;q='';signal='';if(!showcase)try{localStorage.setItem('owner.space',space)}catch{};draw()
+ teamReset();slScope='all';slQuery='';receiptDraft=null;quoteDraft=null;reportDate=d;importData=null;pickFor='';filterProject='';filterStyle='';project='';const route=keepRoute?parseRoute(location.hash):{view:0,project:''};view=route.view;if(route.project&&s.projects.some(x=>x.id===route.project))project=route.project;else if(view===6)view=1;if(view===8)dispatchTab=initialDispatchTab();skTab=0;skCategory=0;pTab=aTab=teamTab=detailTab=0;q='';signal='';if(!showcase)try{localStorage.setItem('owner.space',space)}catch{};if(served&&typeof BossChat!=='undefined')BossChat.boot();draw()
 }
 // SRV-4: the server answers with only what changed when this page's copy is the one it changed from.
 // Anything unexpected (another device saved in between, a broken delta) falls back to the whole state.
@@ -244,7 +258,7 @@ async function save(c,after,source){
   closeDialog()
   if(after)after(s.changes[0])
   const last=s.changes[0]
-  draw();notice(last.msg+(last.settled?'　'+last.settled:'')+(dbOk?'':' · 仅本页有效'))
+  draw();notice(deskLine(last.msg+(last.settled?'　'+last.settled:''))+(dbOk?'':' · 仅本页有效'))
  }finally{saving=false;if(btn)btn.disabled=false}
 }
 function login(){
@@ -261,9 +275,12 @@ function openBox(title,content,action='',submit='',wide=false){
  dlg.className=wide?'wide':''
  dlg.dataset.key=formKey
  parkToast()
- dlg.innerHTML='<form id="form" data-form="'+h(action)+'"><div class="dhead">'+ib('返回上一层','sheetBack','arrow-left','sheetBack')+formHeading(title,formKey)+ib('关闭','close','x')+'</div><div class="dcontent'+(was&&motionOK()?' swapIn':'')+'">'+content+'<p id="alert" role="alert" hidden></p></div>'+(submit?'<div class="actions">'+b('取消','close','plain')+'<button type="submit" class="mainBtn" title="'+submitKeys()+' + Enter 也能提交">'+h(submit)+'</button></div>':'')+'</form>'
+ dlg.innerHTML='<form id="form" data-form="'+h(action)+'"><div class="dhead">'+ib('返回上一层','sheetBack','arrow-left','sheetBack')+formHeading(title)+ib('关闭','close','x')+'</div><div class="dcontent'+(was&&motionOK()?' swapIn':'')+'">'+content+'<p id="alert" role="alert" hidden></p></div>'+(submit?'<div class="actions">'+b('取消','close','plain')+'<button type="submit" class="mainBtn" title="'+submitKeys()+' + Enter 也能提交">'+h(submit)+'</button></div>':'')+'</form>'
  dlg.setAttribute('aria-label',title)
  sheetAfterOpen(title,submit)
+ // The act that opened the sheet names the record it shows; forms opened from there carry no 「问助手」.
+ const about=typeof BossChat!=='undefined'?BossChat.refOf(sheet.cur?.act):''
+ if(about)askHere(about,title)
  styleDialog($('form'));hydrate(dlg)
  if(!dlg.open){dlg.showModal();sheetHistoryArm()}else(dlg.querySelector('.dhead button:not([hidden])')||dlg).focus({preventScroll:true})
  dlg.scrollTop=0
@@ -286,123 +303,143 @@ function pageEnter(){
  enterTimer=setTimeout(()=>{delete root.dataset.enter},600)
 }
 function footLine(){
- const who=space==='demo'?'示例数据，人名和项目都是虚构的':deskUI()&&!brand.name?'工作台':firmName()
- const where=showcase?'演示页，刷新后恢复原样':served?(deskUI()?'记录保存在这台电脑上':'记录保存在所里的电脑上'):dbOk?'记录保存在这个浏览器里':'这个页面不能保存，请先导出'
+ const who=space==='demo'?deskSay('示例数据，人名和项目都是虚构的'):firmName()
+ const where=showcase?'演示页，刷新后恢复原样':served?(localSeat?'记录保存在这台电脑上':'记录保存在公司那台电脑上'):dbOk?'记录保存在这个浏览器里':'这个页面不能保存，请先导出'
  return '<span>'+h(who)+'　/　'+h(where)+'</span>'+b('设置','oSettings','link','settings')
 }
 function draw(move=false){
  const key=space+'|'+view+'|'+project,fresh=lastPage!==key,changed=lastPage!==null&&fresh
  lastPage=key
  syncRoute(changed)
- const ownerMode=DayView.enabled()
- if(ownerMode&&view!==0)justDone=null
- document.body.classList.toggle('dyMode',ownerMode)
- document.body.classList.toggle('dyToday',ownerMode&&view===0&&!project)
- morph($('mast'),ownerMode?DayView.mast():brandNav(ownerNav()))
+ if(view!==0)justDone=null
+ document.body.classList.add('dyMode')
+ document.body.classList.toggle('dyToday',view===0&&!project)
+ morph($('mast'),DayView.mast())
  morph($('foot'),footLine())
- const home=()=>ownerMode&&(showcase||!sessionStorage.getItem('desk-tour'))?DayView.page():typeof Onboarding!=='undefined'?Onboarding.home(ownerSummary):ownerSummary()
- const pages=[home,projectsPage,libraryPage,teamView,reportPage,skLanding,projectsPage,todayPage,queuePage,slLibrary,slHistory,settingsPage]
- const page=project?(view===6?projectPage():ownerProjectPage()):(pages[view]||ownerSummary)()
+ const home=()=>typeof Onboarding!=='undefined'?Onboarding.home(DayView.page):DayView.page()
+ // Pages of their own module; the text only shows in the minute a build has the address but not the part.
+ const other=(name)=>()=>typeof CompanyUI!=='undefined'&&typeof CompanyUI[name]==='function'?CompanyUI[name]():blank('这一页还没有准备好。')
+ const ledgers=()=>{
+  const html=other('ledgers')(),id=/data-key="ledger-([A-Za-z0-9_.-]+)"/.exec(html)?.[1]
+  return id&&!html.includes('askChat')?html.replace('<div class="tools">',m=>m+askButton('ledger:'+id,s.company?.ledgers?.find(x=>x.id===id)?.name)):html
+ }
+ // The chat itself lives outside #main (assistant.js) and lays itself over this empty stand.
+ const chatStand=()=>'<div class="chStand" data-key="chStand"></div>'
+ const pages=[home,projectsPage,libraryPage,teamView,reportPage,skLanding,projectsPage,todayPage,queuePage,slLibrary,slHistory,settingsPage,chatStand,other('calendar'),ledgers]
+ const page=project?(view===6?projectPage():ownerProjectPage()):(pages[view]||home)()
  const html=(!dbOk?'<div class="warn">本页无法持久保存，关闭前请导出。请勿录入真实资料。</div>':'')+(signal?'<div class="warn" data-key="signal">'+h(signal)+(link==='session'?'':b('重新载入','reload','link'))+'</div>':'')+'<section class="enter">'+page+'</section>'
  if(fresh||move&&changed){$('main').innerHTML=html;pageEnter()}else morph($('main'),html)
  hydrate($('main'))
- if(ownerMode){hydrate($('mast'));if(!brand.name||space==='demo')document.title=space==='demo'?'示例参考 · 工作台':'我的工作台'}
- if($('startStudio'))setupFields($('startStudio'))
- if(fresh&&view!==11&&typeof ProvisionUI!=='undefined')ProvisionUI.leave()
- if(fresh&&view!==11&&typeof AgentUI!=='undefined')AgentUI.leave()
+ hydrate($('mast'));document.title=space==='demo'?'示例数据 · 老板工作台':firmName()
  if(fresh&&view===11)Settings.enter()
+ if(typeof BossChat!=='undefined')BossChat.layout()
 }
 function projectTile(a,t,assetCount){
  const late=t.filter(t=>t.due&&t.due<d)
- const line=a.closed?(a.closedUnknown?'交付日期不详':/^\d{4}$/.test(a.closed)?a.closed+' 年':fmt(a.closed))+'交付　·　'+assetCount+' 份资料'+(t.length?' · '+t.length+' 件跟进中':''):t.length?t[0].title:a.next||'暂无待办'
- return '<button class="projectTile" data-act="'+h('project:'+a.id)+'"><div class="media">'+businessPhoto(a)+chip(a.closed?'已交付':a.phase,a.closed?'dim':'')+'<span class="launch">'+ic('arrow-up-right')+'</span></div><div class="tileBody"><div class="line"><h3>'+h(a.name)+'</h3><span class="sqm">'+(a.size?a.size+' m²':'面积待核')+'</span></div><div class="meta">'+h(a.style)+'<i></i>'+h(a.type)+'<i></i>'+h(u(a.owner).name)+'</div><div class="tileTail">'+ic(a.closed?'layers':late.length?'circle-alert':'clock-3')+'<span>'+h(line)+'</span>'+(a.closed?'':late.length?'<strong>'+late.length+' 逾期</strong>':'<small>'+t.length+' 未完</small>')+'</div></div></button>'
+ const line=a.closed?(a.closedUnknown?ended('交付日期不详'):/^\d{4}$/.test(a.closed)?a.closed+' 年':fmt(a.closed))+ended('交付　·　')+assetCount+' 份资料'+(t.length?' · '+t.length+' 件跟进中':''):t.length?t[0].title+(t[0].due&&t[0].due>=d?' · '+realDate(t[0].due)+'到期':''):a.next||'暂无待办'
+ // Who it is for and who looks after it; type and style only when somebody wrote them down.
+ const about=[designs()?'':a.client,styleOf(a),a.type==='其他'?'':a.type,u(a.owner).name].filter(Boolean)
+ return '<button class="projectTile" data-act="'+h('project:'+a.id)+'"><div class="media">'+businessPhoto(a)+chip(a.closed?ended('已交付'):a.phase,a.closed?'dim':'')+'<span class="launch">'+ic('arrow-up-right')+'</span></div><div class="tileBody"><div class="line"><h3>'+h(a.name)+'</h3>'+(a.size?'<span class="sqm">'+a.size+' m²</span>':'')+'</div><div class="meta">'+about.map(h).join('<i></i>')+'</div><div class="tileTail">'+ic(a.closed?'layers':late.length?'circle-alert':'clock-3')+'<span>'+h(line)+'</span>'+(a.closed?'':late.length?'<strong>'+late.length+' 逾期</strong>':'<small>'+t.length+' 未完</small>')+'</div></div></button>'
 }
+// Pictures lead a design firm's projects. An order or a class has none, so it starts as a list until the boss picks.
+const pictured=()=>space==='demo'||s.projects.some(a=>a.cover)
+const asRows=()=>layout===null?!designs()||!pictured():!!layout
 function projectList(){
- const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
+ const term=deskTerms().project
  const tasksByProject=new Map(),assetCounts=new Map()
  for(const t of sorted(D.ledger(s).tasks.filter(t=>!t.finished&&t.project))){
   if(!tasksByProject.has(t.project))tasksByProject.set(t.project,[])
   tasksByProject.get(t.project).push(t)
  }
  for(const a of s.assets)assetCounts.set(a.project,(assetCounts.get(a.project)||0)+1)
- const arr=s.projects.filter(a=>(!pTab||(pTab===1?!a.closed:a.closed))&&matches(q,a.name,a.type,a.style,a.brief,a.palette,u(a.owner).name))
- return arr.length?'<div class="gallery '+(layout?'rows':'')+'">'+arr.map(a=>projectTile(a,tasksByProject.get(a.id)||[],assetCounts.get(a.id)||0)).join('')+'</div>':blank(s.projects.length?'没有符合条件的'+term+'。':'还没有'+term+'。',(s.projects.length&&(pTab||q.trim())?b('清空筛选','clearProj','plain','rotate-ccw'):'')+b('新建'+term,'newProject',s.projects.length?'link':'mainBtn','plus'))
+ const arr=s.projects.filter(a=>(!pTab||(pTab===1?!a.closed:a.closed))&&matches(q,a.name,a.client||'',a.type,styleOf(a),a.brief,a.palette,a.next||'',u(a.owner).name))
+ return arr.length?'<div class="gallery '+(asRows()?'rows':'')+'">'+arr.map(a=>projectTile(a,tasksByProject.get(a.id)||[],assetCounts.get(a.id)||0)).join('')+'</div>':blank(s.projects.length?'没有符合条件的'+term+'。':'还没有'+term+'。',(s.projects.length&&(pTab||q.trim())?b('清空筛选','clearProj','plain','rotate-ccw'):'')+b('新建'+term,'newProject',s.projects.length?'link':'mainBtn','plus'))
 }
 function projectsPage(){
- const term=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.project||'项目'
- return head('全部'+term,b('新建'+term,'newProject','mainBtn','plus'),live().length+' 个进行中，'+(s.projects.length-live().length)+' 个已交付')+
- '<div class="filters">'+pills([['全部',s.projects.length],['进行中',live().length],['已交付',s.projects.length-live().length]],pTab,'pTab')+'<div class="tools">'+search(term==='项目'?'搜索项目、风格、负责人':'搜索'+term+'、负责人',q)+'<div class="tog">'+ib('画廊','layout:0','layout-grid',!layout?'selected':'')+ib('列表','layout:1','list',layout?'selected':'')+'</div></div></div><div id="results">'+projectList()+'</div>'
+ const term=deskTerms().project
+ return head('全部'+term,b('新建'+term,'newProject','mainBtn','plus'),live().length+' 个进行中，'+(s.projects.length-live().length)+ended(' 个已交付'))+
+ '<div class="filters">'+pills([['全部',s.projects.length],['进行中',live().length],[ended('已交付'),s.projects.length-live().length]],pTab,'pTab')+'<div class="tools">'+search('搜索'+term+(designs()?'、风格、负责人':'、客户、负责人'),q)+'<div class="tog">'+ib('画廊','layout:0','layout-grid',asRows()?'':'selected')+ib('列表','layout:1','list',asRows()?'selected':'')+'</div></div></div><div id="results">'+projectList()+'</div>'
 }
 function projectForm(a){
+ const term=deskTerms().project,design=designs(),style=a?styleOf(a):'',keep=(list,v)=>v&&!list.includes(v)?[v,...list]:list
  const covers=['庭院会客','木调餐厅','餐厅书墙','庭院借景','榻榻米茶室','中古客厅'].map((t,i)=>[i,t])
- const base=duo(field('项目名称','name',a?.name,'text',65),select('类型','category',types,a?.type))+
-  duo(select('负责人','owner',listU(),a?.owner),select('阶段','phase',phases,a?.phase))+
-  duo(field('面积（㎡，选填）','size',a?.size,'number',15,false),field('设计风格（选填）','style',a?.style,'text',80,false))
- const brief=area('设计需求与现场限制（选填）','brief',a?.brief,1200,false)+field('材质、色彩与光线（选填）','palette',a?.palette,'text',240,false)+field('下个节点（选填）','next',a?.next,'text',180,false)
- const samplesVisible=space==='demo'&&!a?.cover&&(typeof deskUI!=='function'||!deskUI()||/^p[0-5]$/.test(a?.id))
+ // The phase and the type it already has stay in the list, also when the company's own list has changed since.
+ const base=duo(field(term+'名称','name',a?.name,'text',65),field('客户（选填）','client',a?.client,'text',60,false))+
+  duo(select('负责人','owner',listU(),a?.owner),select('阶段','phase',keep(phasesOf(s),a?.phase),a?.phase))+
+  duo(design?select('类型','category',keep(types,a?.type),a?.type):field('类型（选填）','category',a?.type==='其他'?'':a?.type,'text',35,false),field('下一步（选填）','next',a?.next,'text',180,false))+
+  // Asked of design firms; elsewhere only shown when somebody has filled them in.
+  (design||a?.size||style?duo(field('面积（㎡，选填）','size',a?.size,'number',15,false),field(design?'设计风格（选填）':'风格（选填）','style',style,'text',80,false)):'')
+ const brief=area(design?'设计需求与现场限制（选填）':'客户要求和说明（选填）','brief',a?.brief,1200,false)+(design||a?.palette?field('材质、色彩与光线（选填）','palette',a?.palette,'text',240,false):'')
+ const samplesVisible=space==='demo'&&!a?.cover&&(typeof showcase!=='undefined'&&showcase||!!a&&(!a.id||/^p[0-5]$/.test(a.id)))
  const cover=(a?.cover?'<div class="coverLive">'+projectPhoto(a)+'</div>':'')+
   (samplesVisible?select('示意封面','art',covers,a?.art??0):'<input type="hidden" name="art" value="'+h(a?.art??0)+'">')+
-  pictureField(a?.cover?'更换项目封面':'使用自己的项目封面')+
-  hint(a?.cover?'不选择新图片时保留原封面。':samplesVisible?'自己上传的图片优先显示。示意图只用于识别项目。':'可以先留空，项目列表会用项目名称做封面。')
- openBox(a?'编辑项目':'新建项目',formSection('基本信息','folder-kanban',base)+formSection('设计要求','swatch-book',brief)+formSection('项目封面','image',cover),'project:'+(a?.id||''),'保存项目',true)
+  pictureField(a?.cover?'更换封面':'使用自己的封面图')+
+  hint(a?.cover?'不选择新图片时保留原封面。':samplesVisible?deskSay('自己上传的图片优先显示。示意图只用于识别项目。'):'可以先留空，列表里会用'+term+'名称做封面。')
+ openBox((a?'编辑':'新建')+term,formSection('基本信息','folder-kanban',base)+formSection(design?'设计要求':'要求和说明',design?'swatch-book':'notebook-pen',brief)+formSection('封面','image',cover),'project:'+(a?.id||''),'保存'+term,true)
 }
 function projectPage(){
  const a=p(project),done=a.closed,assets=s.assets.filter(r=>r.project===project),all=D.ledger(s).tasks.filter(t=>t.project===project),linked=a.refs.map(id=>byId(s.assets,id))
  const jobs=s.jobs.filter(t=>t.project===project),notes=s.notes.filter(t=>t.project===project)
+ const term=deskTerms().project,design=designs(),drafts=design||jobs.length>0,tab=detailTab===2&&!drafts?0:detailTab
  let detail=''
- const tasks=bar('项目任务',!done?b('派活','task:'+a.id,'smallBtn','plus'):'')+taskList(sorted(all.filter(x=>!x.finished)))+(all.some(t=>t.finished)?'<details><summary>已完成 '+all.filter(t=>t.finished).length+' 项</summary>'+taskList(all.filter(t=>t.finished))+'</details>':'')
- const brief=bar(done?'交付回顾':'项目简述')+row('设计需求',a.brief||'未填写')+row('材质与光线',a.palette||'未填写')+row(done?'交付日期':'下个节点',done||a.next||'暂未安排')+(a.summary?row('项目复盘',a.summary):'')
- const timeline=bar('项目动态',done?'':b('补记','note:'+project,'link','notebook-pen'))+([...notes.map(n=>({date:n.created,t:n.source,body:n.body})),...all.flatMap(t=>t.logs.map(l=>({date:l.on,t:t.title+' · '+l.state,body:l.body})))].sort((x,y)=>y.date.localeCompare(x.date)).map((n,i)=>({...n,id:'n'+i})).reduce((html,n,i,all)=>i?html:paged('timeline|'+project+'|'+all.length,all,v=>row(v.date+' / '+v.t,v.body)),'')||hint('还没有补记。'))
- const own=bar('项目原件与经验',b('登记资料','assetNew:'+a.id,'smallBtn','plus'))+assetGrid(assets)
- const resource=bar('引用的设计资料',done?'':b('去设计库选取','pick:'+a.id,'link','library-big'))+assetGrid(linked,a.id)
- const ai=bar('设计任务',done?'':b('新建设计任务','jobNew:'+project,'mainBtn','sparkles'))+hint('任务会固定所选资料的版本和设计原则。原文件不会自动发送。')+(jobs.map(jobRow).join('')||blank('尚未建立设计任务。'))
- if(detailTab===0)detail=done?own+brief+resource:'<div class="split"><div>'+tasks+timeline+'</div><div>'+brief+bar('设计资料',b('打开资料','detailTab:1','link','arrow-right'))+hint('原有 '+assets.length+' 份，已引用 '+linked.length+' 份。')+(linked.length?assetGrid(linked.slice(0,2),a.id):b('从旧案例选取参考','pick:'+a.id,'softBtn','layers'))+recommendations(a.id)+'</div></div>'
- if(detailTab===1)detail=resource+own+(done?'':recommendations(a.id))
- if(detailTab===2)detail=ai+resource
- if(detailTab===4)detail=projectSkills(a.id)
- if(detailTab===3)detail=timeline+tasks
- return '<div class="crumb">'+b('全部项目','nav:1','link','arrow-left')+b('项目摘要','summary:'+a.id,'link','file-text')+'</div><div class="projectHero">'+businessPhoto(a)+'<div><div class="meta">'+h(done?'已交付':a.phase)+' · '+h(a.type)+' · '+(a.size?a.size+' ㎡':'面积待核')+'</div><h1>'+h(a.name)+'</h1><p>'+h(a.style)+'　/　'+h(u(a.owner).name)+'</p><div class="tools">'+(done?b('引用本案资料','reuse:'+project,'mainBtn','layers')+b('重新开展','reopen:'+a.id,'plain'):b('设计任务','detailTab:2','mainBtn','sparkles')+b('编辑','editProject:'+a.id,'plain','pencil')+b('确认交付','deliver:'+a.id,'plain'))+'</div></div></div>'+
- pills(['概览',['设计资料',assets.length+linked.length],['设计任务',jobs.length],'动态与任务','项目技能'],detailTab,'detailTab')+detail
+ const tasks=bar(term+'里的工作',!done?b('派活','task:'+a.id,'smallBtn','plus'):'')+taskList(sorted(all.filter(x=>!x.finished)))+(all.some(t=>t.finished)?'<details><summary>已完成 '+all.filter(t=>t.finished).length+' 项</summary>'+taskList(all.filter(t=>t.finished))+'</details>':'')
+ const brief=bar(done?ended('交付回顾'):term+'简述')+(design||!a.client?'':row('客户',a.client))+row(design?'设计需求':'客户要求',a.brief||'未填写')+(design||a.palette?row('材质与光线',a.palette||'未填写'):'')+row(done?ended('交付日期'):'下一步',done||a.next||'暂未安排')+(a.summary?row('回顾',a.summary):'')
+ const timeline=bar(term+'动态',done?'':b('补记','note:'+project,'link','notebook-pen'))+([...notes.map(n=>({date:n.created,t:n.source,body:n.body})),...all.flatMap(t=>t.logs.map(l=>({date:l.on,t:t.title+' · '+l.state,body:l.body})))].sort((x,y)=>y.date.localeCompare(x.date)).map((n,i)=>({...n,id:'n'+i})).reduce((html,n,i,all)=>i?html:paged('timeline|'+project+'|'+all.length,all,v=>row(v.date+' / '+v.t,v.body)),'')||hint('还没有补记。'))
+ const own=bar(design?'项目原件与经验':term+'资料',b('登记资料','assetNew:'+a.id,'smallBtn','plus'))+assetGrid(assets)
+ const resource=bar(design?'引用的设计资料':'引用的资料',done?'':b('去'+libraryName()+'选取','pick:'+a.id,'link','library-big'))+assetGrid(linked,a.id)
+ const ai=bar('设计任务',done?'':b('新建设计任务','jobNew:'+project,'mainBtn','message-circle'))+hint('任务会固定所选资料的版本和设计原则。原文件不会自动发送。')+(jobs.map(jobRow).join('')||blank('尚未建立设计任务。'))
+ if(tab===0)detail=done?own+brief+resource:'<div class="split"><div>'+tasks+timeline+'</div><div>'+brief+bar(design?'设计资料':'资料',b('打开资料','detailTab:1','link','arrow-right'))+hint('原有 '+assets.length+' 份，已引用 '+linked.length+' 份。')+(linked.length?assetGrid(linked.slice(0,2),a.id):b(design?'从旧案例选取参考':'从以前的资料里选','pick:'+a.id,'softBtn','layers'))+recommendations(a.id)+'</div></div>'
+ if(tab===1)detail=resource+own+(done?'':recommendations(a.id))
+ if(tab===2)detail=ai+resource
+ if(tab===4)detail=projectSkills(a.id)
+ if(tab===3)detail=timeline+tasks
+ // Without drafts for an AI model there is no page for them; the numbers of the other pages stay what they were.
+ const tabs=[['概览'],[design?'设计资料':'资料',assets.length+linked.length],...(drafts?[['设计任务',jobs.length]]:[]),['动态与工作'],['经验']],at=drafts?[0,1,2,3,4]:[0,1,3,4]
+ return '<div class="crumb">'+b('全部'+term,'nav:1','link','arrow-left')+b(term+'摘要','summary:'+a.id,'link','file-text')+'</div><div class="projectHero">'+businessPhoto(a)+'<div><div class="meta">'+h(projectFacts(a))+'</div><h1>'+h(a.name)+'</h1><p>'+h([styleOf(a),u(a.owner).name].filter(Boolean).join('　/　'))+'</p><div class="tools">'+(done?b(design?'引用本案资料':'引用这里的资料','reuse:'+project,'mainBtn','layers')+b('重新开展','reopen:'+a.id,'plain'):(design?b('设计任务','detailTab:2','mainBtn','message-circle'):b('交代工作','oEntry:'+a.id,'mainBtn','plus'))+b('编辑','editProject:'+a.id,'plain','pencil')+b(ended('确认交付'),'deliver:'+a.id,'plain'))+'</div></div></div>'+
+ '<div class="pills">'+tabs.map(([name,count],i)=>'<button data-act="detailTab:'+at[i]+'" aria-pressed="'+(tab===at[i])+'">'+h(name)+(count!=null?'<small>'+count+'</small>':'')+'</button>').join('')+'</div>'+detail
 }
+// One line above the name: how far it is, whose it is, what kind, and the area when it is known.
+const projectFacts=a=>[a.closed?ended('已交付'):a.phase,designs()?'':a.client,a.type==='其他'?'':a.type,a.size?a.size+' ㎡':''].filter(Boolean).join(' · ')
 function summary(id){
- const a=p(id);openBox('项目摘要',row('项目',a.name+' · '+(a.closed?'已交付':a.phase))+row('项目要求',a.brief||'未填写')+row('下一步',a.closed?'已交付':a.next||'暂未安排')+row('当前未完',D.ledger(s).tasks.filter(t=>!t.finished&&t.project===id).map(t=>taskWho(t)+' · '+t.title+' · '+(t.due||'时间待定')).join('\n')||'无')+row('参考来源',a.refs.map(r=>{let v=byId(s.assets,r);return v.title+' v'+v.ver+' · '+p(v.project).name}).join('\n')||'暂无')+hint('仅用于所内交接。'))
+ const a=p(id),term=deskTerms().project;openBox(term+'摘要',row(term,a.name+' · '+(a.closed?ended('已交付'):a.phase))+(a.client?row('客户',a.client):'')+row(designs()?'项目要求':'客户要求',a.brief||'未填写')+row('下一步',a.closed?ended('已交付'):a.next||'暂未安排')+row('当前未完',D.ledger(s).tasks.filter(t=>!t.finished&&t.project===id).map(t=>taskWho(t)+' · '+t.title+' · '+(t.due||'时间待定')).join('\n')||'无')+row('参考来源',a.refs.map(r=>{let v=byId(s.assets,r);return v.title+' v'+v.ver+' · '+p(v.project).name}).join('\n')||'暂无')+hint('只给公司里的人交接用。'))
 }
 const libFiltered=()=>!!(aTab||filterProject||filterStyle||q.trim())
 function assetGrid(arr,target=''){
  if(!arr.length)return view===2&&!project&&s.assets.length&&libFiltered()?blank('没有符合筛选条件的资料。',b('清空筛选','clearLib','plain','rotate-ccw')):blank('暂无资料。')
  return '<div class="assetGrid">'+paged('assets|'+target+'|'+arr.length+'|'+arr[0].id,arr,a=>{
  const linked=target&&p(target).refs.includes(a.id),lock=a.rights==='禁止复用'
- return '<article class="asset"><button class="assetOpen" data-act="'+h('asset:'+a.id)+'"><div class="media">'+thumb(a)+'<span class="badge">'+ic(kicons[kinds.indexOf(a.kind)])+h(a.kind)+'</span>'+(caption(a).startsWith('场景')?'<small class="illustration">场景示意</small>':'')+'</div><h3>'+h(a.title)+'</h3><small>'+h(p(a.project).name)+' · '+h(a.room)+' · v'+h(a.ver)+'</small></button><div class="line"><small>'+h(a.rights)+(a.path&&!a.file?' · 路径':'')+'</small>'+(linked&&!p(target).closed?b('取消引用','unlink:'+a.id+':'+target,'link'):!linked&&!lock?b('引用','link:'+a.id,'link','plus'):ib('查看资料','asset:'+a.id,'arrow-up-right'))+'</div></article>'
+ return '<article class="asset"><button class="assetOpen" data-act="'+h('asset:'+a.id)+'"><div class="media">'+thumb(a)+'<span class="badge">'+ic(kicons[kinds.indexOf(a.kind)])+h(assetKind(s,a.kind))+'</span>'+(caption(a).startsWith('场景')?'<small class="illustration">场景示意</small>':'')+'</div><h3>'+h(a.title)+'</h3><small>'+h([p(a.project).name,roomOf(a),'v'+a.ver].filter(Boolean).join(' · '))+'</small></button><div class="line"><small>'+h(a.rights)+(a.path&&!a.file?' · 路径':'')+'</small>'+(linked&&!p(target).closed?b('取消引用','unlink:'+a.id+':'+target,'link'):!linked&&!lock?b('引用','link:'+a.id,'link','plus'):ib('查看资料','asset:'+a.id,'arrow-up-right'))+'</div></article>'
  },{grid:true})+'</div>'
 }
 function filteredAssets(){
- return s.assets.filter(a=>(!aTab||kinds[aTab-1]===a.kind)&&(!filterProject||filterProject===a.project)&&(!filterStyle||filterStyle===p(a.project).style)&&(!pickFor||a.project!==pickFor)&&matches(q,a.title,a.room,a.kind,a.body,a.avoid,a.path,a.filename,a.file,(a.colors||[]).join(' '),p(a.project).style,p(a.project).name,p(a.project).palette,a.ver))
+ return s.assets.filter(a=>(!aTab||kinds[aTab-1]===a.kind)&&(!filterProject||filterProject===a.project)&&(!filterStyle||filterStyle===p(a.project).style)&&(!pickFor||a.project!==pickFor)&&matches(q,a.title,a.room,a.kind,assetKind(s,a.kind),a.body,a.avoid,a.path,a.filename,a.file,(a.colors||[]).join(' '),p(a.project).style,p(a.project).name,p(a.project).palette,a.ver))
 }
 function libraryPage(){
- const styles=[...new Set(s.projects.map(a=>a.style))]
- const general=typeof deskUI==='function'&&deskUI()&&globalThis.deskPrefs?.library==='资料库'
- return head(general?'资料库':'设计库',b(general?'常用做法':'设计经验','oMethods','plain','layers')+(s.projects.length?b('添加资料','assetNew','mainBtn','plus'):b(general?'新建'+globalThis.deskPrefs.project:'新建项目','newProject','mainBtn','plus')),general?'':'找回交付过的图纸、模型和做法。')+
- (pickFor?'<div class="context">正在为「'+h(p(pickFor).name)+'」选资料'+b('返回项目','project:'+pickFor+':1','link','arrow-left')+'</div>':'')+
+ const styles=[...new Set(s.projects.map(styleOf).filter(Boolean))],general=!designs()
+ return head(libraryName(),b(general?'常用做法':'设计经验','oMethods','plain','layers')+(s.projects.length?b('添加资料','assetNew','mainBtn','plus'):b('新建'+deskTerms().project,'newProject','mainBtn','plus')),general?'':'找回交付过的图纸、模型和做法。')+
+ (pickFor?'<div class="context">正在为「'+h(p(pickFor).name)+'」选资料'+b('返回'+deskTerms().project,'project:'+pickFor+':1','link','arrow-left')+'</div>':'')+
  (general?(s.assets.length?'<div class="filters">'+search('查资料或文件',q)+(libFiltered()?b('清空筛选','clearLib','link','rotate-ccw'):'')+'</div>':''):
- '<div class="filters">'+pills(['全部',...kinds],aTab,'aTab')+search('查空间、材质、风格、文件',q)+'</div><div class="selects"><select id="byProject" aria-label="筛选项目">'+opts([['','全部来源项目'],...listP()],filterProject)+'</select><select id="byStyle" aria-label="筛选风格">'+opts([['','全部风格'],...styles],filterStyle)+'</select>'+(libFiltered()?b('清空筛选','clearLib','link','rotate-ccw'):'')+'</div>')+'<div id="results">'+assetGrid(filteredAssets(),pickFor)+'</div>'
+ '<div class="filters">'+pills(['全部',...kinds],aTab,'aTab')+search('查空间、材质、风格、文件',q)+'</div><div class="selects"><select id="byProject" aria-label="'+h('筛选'+deskTerms().project)+'">'+opts([['','全部来源'+deskTerms().project],...listP()],filterProject)+'</select><select id="byStyle" aria-label="筛选风格">'+opts([['','全部风格'],...styles],filterStyle)+'</select>'+(libFiltered()?b('清空筛选','clearLib','link','rotate-ccw'):'')+'</div>')+'<div id="results">'+assetGrid(filteredAssets(),pickFor)+'</div>'
 }
 function assetInfo(id){
  const a=byId(s.assets,id),source=p(a.project),used=s.projects.filter(v=>v.refs.includes(id))
  const next=s.assets.find(v=>v.prev===id)
  openBox(a.title,'<div class="preview">'+thumb(a)+'<small>'+h(caption(a))+'</small></div>'+(a.file==='table.obj'?'<label>旋转预览<input id="angle" type="range" min="0" max="628" value="62"></label>':'')+
- '<div class="chips">'+chip(a.kind)+chip('v'+a.ver)+chip(a.rights)+'</div>'+row('空间 / 项目',a.room+' / '+source.name)+(a.colors?.length?row('配色参考',a.colors.join('  ')):'')+row('可借鉴之处',a.body)+row('限制与反例',a.avoid)+(a.path?row('原件路径（仅登记，未读取）',a.path):'')+
+ '<div class="chips">'+chip(assetKind(s,a.kind))+chip('v'+a.ver)+chip(a.rights)+'</div>'+(designs()?row('空间 / 项目',a.room+' / '+source.name):row(deskTerms().project,[source.name,roomOf(a)].filter(Boolean).join(' / ')))+(a.colors?.length?row('配色参考',a.colors.join('  ')):'')+row(designs()?'可借鉴之处':'内容',a.body)+row('限制与反例',a.avoid)+(a.path?row('原件路径（仅登记，未读取）',a.path):'')+
  (a.file?row('附带原件',a.filename||a.file)+b('下载原件','file:'+a.id,'smallBtn','download'):'')+
- assetReceipts(a.id)+row('引用项目',used.map(v=>v.name).join('、')||'暂无')+'<div class="tools">'+(a.prev?b('上一版','asset:'+a.prev,'link','history'):'')+(next?b('看新版','asset:'+next.id,'link','arrow-right'):b('登记新版','assetNext:'+a.id,'link','plus'))+b('来源项目','project:'+a.project,'link','arrow-up-right')+'</div>'+
- (a.rights!=='禁止复用'?'<div class="actions">'+b('引用到进行中项目','link:'+id,'mainBtn','layers')+'</div>':hint('未开放跨项目引用。')))
+ assetReceipts(a.id)+row('引用它的'+deskTerms().project,used.map(v=>v.name).join('、')||'暂无')+'<div class="tools">'+(a.prev?b('上一版','asset:'+a.prev,'link','history'):'')+(next?b('看新版','asset:'+next.id,'link','arrow-right'):b('登记新版','assetNext:'+a.id,'link','plus'))+b('来源'+deskTerms().project,'project:'+a.project,'link','arrow-up-right')+'</div>'+
+ (a.rights!=='禁止复用'?'<div class="actions">'+b('引用到进行中的'+deskTerms().project,'link:'+id,'mainBtn','layers')+'</div>':hint(deskSay('未开放跨项目引用。'))))
 }
 function newAsset(pid,prev,initial=null){
- const a=prev?byId(s.assets,prev):null
- const info=(prev?row('项目 / 类型',p(a.project).name+' / '+a.kind):duo(select('项目','project',listP(),pid),select('资料类型','kind',kinds,initial?.kind||'风格笔记')))+
-  field('资料名称','title',a?.title||initial?.title,'text',100)+duo(field('空间','room',a?.room||initial?.room,'text',60),field('版本号','ver',prev?'':'01','text',25))
- const scope=select('复用范围','rights',modes,a?.rights||initial?.rights||'禁止复用')+hint('仅供参考的资料不会带入设计任务。禁止复用的资料只在原案中留档。')+
-  field('参考色号（选填，如 #E1D2B9 #5A473B）','colors',a?.colors?.join(' '),'text',160,false)+area('哪些设计决定值得复用，为什么','body',a?.body||initial?.body,1800)+area('适用限制、反例或禁用项','avoid',a?.avoid||initial?.avoid,1000)
- const files=field('原件路径（只登记位置）','path','','text',500,false)+fileInput()+pictureField('配套预览图')+formNote('模型、设计图和效果图至少登记路径或附一份文件。超出大小的原件请留在原目录。')
- openBox(prev?'登记新版本':'登记设计资料',formSection('资料信息','file-text',info)+formSection('复用说明','layers',scope)+formSection('文件与预览','file-box',files),'asset:'+(prev||''),'保存资料',true)
+ const a=prev?byId(s.assets,prev):null,term=deskTerms().project,design=designs()
+ // The stored kinds stay the same for every trade; the list shows the words this one uses, the everyday ones first.
+ const kindList=(design?kinds:['材料','设计图','效果图','风格笔记',...(initial?.kind==='模型'?['模型']:[])]).map(k=>[k,assetKind(s,k)])
+ const info=(prev?row(term+' / 类型',p(a.project).name+' / '+assetKind(s,a.kind)):duo(select(term,'project',listP(),pid),select('资料类型','kind',kindList,initial?.kind||(design?'风格笔记':'材料'))))+
+  field('资料名称','title',a?.title||initial?.title,'text',100)+duo(design?field('空间','room',a?.room||initial?.room,'text',60):field('分类（选填）','room',(a?roomOf(a):'')||initial?.room,'text',60,false),field('版本号','ver',prev?'':'01','text',25))
+ const scope=select('复用范围','rights',modes,a?.rights||initial?.rights||'禁止复用')+hint(design?'仅供参考的资料不会带入设计任务。禁止复用的资料只在原案中留档。':deskSay('禁止复用的资料只留在原来的项目里。'))+
+  (design||a?.colors?.length?field('参考色号（选填，如 #E1D2B9 #5A473B）','colors',a?.colors?.join(' '),'text',160,false):'')+area(design?'哪些设计决定值得复用，为什么':'内容要点','body',a?.body||initial?.body,1800)+area(design?'适用限制、反例或禁用项':'用的时候要注意什么','avoid',a?.avoid||initial?.avoid,1000)
+ const files=field('原件路径（只登记位置）','path','','text',500,false)+fileInput()+pictureField('配套预览图')+formNote((design?'模型、设计图和效果图':'文档和图片')+'至少登记路径或附一份文件。超出大小的原件请留在原目录。')
+ openBox(prev?'登记新版本':design?'登记设计资料':'登记资料',formSection('资料信息','file-text',info)+formSection('复用说明','layers',scope)+formSection('文件与预览','file-box',files),'asset:'+(prev||''),'保存资料',true)
  if(initial?.binary?.size){
   const el=$('form').elements.binary
   try{const batch=new DataTransfer();batch.items.add(initial.binary);el.files=batch.files;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -412,15 +449,15 @@ function newAsset(pid,prev,initial=null){
 function linkAsset(id){
  const a=byId(s.assets,id),targets=live().filter(r=>r.id!==a.project&&!r.refs.includes(id))
  const focus=pickFor||project
- openBox('引用到项目',row(a.kind+' · v'+a.ver,a.title)+row('来源',p(a.project).name)+row('适用限制',a.avoid)+
- (targets.length?select('目标项目','project',targets.map(r=>[r.id,r.name]),focus)+hint(a.rights==='仅供参考'?'只挂参考条目，不带入 AI 设计任务。':'固定引用本版本。原件仍在原项目，新版不会自动替换。'):hint('没有可添加的项目，可能已经引用该版本。')),'link:'+id,targets.length?'确认引用':'')
+ openBox('引用到'+deskTerms().project,row(assetKind(s,a.kind)+' · v'+a.ver,a.title)+row('来源',p(a.project).name)+row('适用限制',a.avoid)+
+ (targets.length?select('目标'+deskTerms().project,'project',targets.map(r=>[r.id,r.name]),focus)+hint(a.rights==='仅供参考'&&designs()?'只挂参考条目，不带入 AI 设计任务。':deskSay('固定引用本版本。原件仍在原项目，新版不会自动替换。')):hint(deskSay('没有可添加的项目，可能已经引用该版本。'))),'link:'+id,targets.length?'确认引用':'')
 }
-function jobRow(j){return '<button class="jobRow" data-act="'+h('job:'+j.id)+'"><span>'+ic('sparkles')+'<b>'+h(j.packet.purpose)+'</b><small>'+h(j.created)+' · '+j.packet.sources.length+' 份参考</small></span><span>'+h(j.status)+ic('chevron-right')+'</span></button>'}
+function jobRow(j){return '<button class="jobRow" data-act="'+h('job:'+j.id)+'"><span>'+ic('message-circle')+'<b>'+h(j.packet.purpose)+'</b><small>'+h(j.created)+' · '+j.packet.sources.length+' 份参考</small></span><span>'+h(j.status)+ic('chevron-right')+'</span></button>'}
 function jobForm(id,pre=null){
  const a=p(id)
  const refs=s.assets.filter(r=>(a.refs.includes(r.id)||r.project===id)&&r.rights==='内部复用')
  openBox('新建设计任务',select('产出目标','purpose',purposes,pre?.v.purpose)+area('要解决的设计问题','goal',pre?.prompt||a.next||a.brief,1200)+jobSkillConfig()+
- (refs.length?bar('勾选本次使用的资料')+refs.map(v=>'<label class="tick"><input type="checkbox" name="selection" value="'+h(v.id)+'" '+(a.refs.includes(v.id)?'checked':'')+'>'+h(v.title+' v'+v.ver+' · '+p(v.project).name)+'</label>').join(''):hint('暂时没有可用参考。仍可仅凭项目需求建任务。'))+hint('仅供参考和禁止复用的资料不能勾选。原件可另存为所内包，不会发送给文本模型。')+b('去设计库选资料','pick:'+id,'link','layers'),'job:'+id,'建立任务',true)
+ (refs.length?bar('勾选本次使用的资料')+refs.map(v=>'<label class="tick"><input type="checkbox" name="selection" value="'+h(v.id)+'" '+(a.refs.includes(v.id)?'checked':'')+'>'+h(v.title+' v'+v.ver+' · '+p(v.project).name)+'</label>').join(''):hint('暂时没有可用参考。仍可仅凭项目需求建任务。'))+hint('仅供参考和禁止复用的资料不能勾选。原件可以另外打包保存，不会发送给文本模型。')+b('去'+deskTerms().library+'选资料','pick:'+id,'link','layers'),'job:'+id,'建立任务',true)
  updateChoice(pre?.v.id||'',pre?.sample||false)
 }
 function jobInfo(id){
@@ -428,7 +465,7 @@ function jobInfo(id){
  const runs=j.runs||[]
  openBox(j.packet.purpose+' · '+j.status,row('需求与目标',j.packet.goal)+row('固定输入',j.created+' · '+j.packet.sources.length+' 份设计依据')+jobSkillInfo(j)+
  '<details><summary>查看发送给模型的完整文字</summary><pre>'+h(instructions(j.packet))+'</pre></details><div class="tools">'+b('含原件的任务包','bundle:'+id,'link','archive')+b('导出任务 JSON','packet:'+id,'link','download')+b('复制任务书','copyJob:'+id,'link','copy')+'</div>'+
- (!readonly?bar('选择处理方式')+'<div class="stack">'+b('执行本地检查并留档','outline:'+id,'plain','clipboard-list')+b('粘贴自有 AI 的回复','paste:'+id,'plain','notebook-pen')+models.map(m=>b('预览发送给 '+m.title,'model:'+id+':'+m.id,'plain','sparkles')).join('')+'</div>'+hint('本地清单使用规则生成。外部模型需要工作站配置并逐次确认，不会自动发送。'):'')+
+ (!readonly?bar('选择处理方式')+'<div class="stack">'+b('执行本地检查并留档','outline:'+id,'plain','clipboard-list')+b('粘贴自有 AI 的回复','paste:'+id,'plain','notebook-pen')+models.map(m=>b('预览发送给 '+m.title,'model:'+id+':'+m.id,'plain','message-circle')).join('')+'</div>'+hint('本地清单使用规则生成。外部模型需要工作站配置并逐次确认，不会自动发送。'):'')+
  (runs.length?bar('历次结果')+runs.map((r,i)=>runUI(j,r,i)).join(''):'')+
  (j.status==='待审核'&&!readonly?'<div class="actions">'+b('复核最新结果','adopt:'+id,'mainBtn','check')+'</div>':''),
  '','',true)
@@ -454,14 +491,14 @@ function taskList(arr){
  })
 }
 function taskForm(pid,who){
- if(!live().length){openBox('先建立项目',hint('当前没有进行中的项目。')+b('新建项目','newProject','mainBtn','plus'));return}
- openBox('登记派工',duo(select('进行中项目','project',listP(true),pid),select('交给谁','owner',listU(),who||'self'))+field('交付事项','title','','text',140)+area('交代内容、来源和完成标准','description')+duo(field('跟进截止日（选填）','due','','date',10,false),field('已确认约定（选填）','appt','','date',10,false))+hint('登记后列为待接单。未确认日期请留空，不自动外发。'),'task','登记派工')
+ if(!live().length){openBox('先建一个'+deskTerms().project,hint(deskSay('当前没有进行中的项目。'))+b('新建'+deskTerms().project,'newProject','mainBtn','plus'));return}
+ openBox('登记派工',duo(select('进行中的'+deskTerms().project,'project',listP(true),pid),select('交给谁','owner',listU(),who||'self'))+field('交付事项','title','','text',140)+area('交代内容、来源和完成标准','description')+duo(field('跟进截止日（选填）','due','','date',10,false),field('已确认约定（选填）','appt','','date',10,false))+hint('登记后列为待接单。未确认日期请留空，不自动外发。'),'task','登记派工')
 }
 function taskInfo(id){
  const t=byId(s.tasks,id),can=!p(t.project).closed
  openBox(t.title, '<div class="chips">'+chip(t.state)+chip(u(t.owner).name)+chip(p(t.project).name)+'</div>'+row('交代内容',t.description)+row('派工日 / 跟进截止 / 约定',t.assigned+' / '+(t.due||'待定')+' / '+(t.appt||'待定'))+(t.evidence?row('交付依据',t.evidence):'')+
  '<div class="tools">'+(can?(t.finished?b('重新打开','progress:'+id+':1','plain','rotate-ccw'):(t.state==='待验收'?b('验收通过','progress:'+id+':3','mainBtn','check')+b('退回修改','progress:'+id+':1','plain'):b('更新进展','progress:'+id+':1','mainBtn','pencil')+b('登记交付','progress:'+id+':2','plain','upload'))+b('拟跟进','chase:'+id,'link','send')+(t.state!=='待验收'?(t.appt?b('撤下原约','cancelDate:'+id,'link','calendar-days'):(/联系|预约|约时间|确认.*时间|确认.*日期/.test(t.title)&&!t.parent?b('确认约定并接续','book:'+id,'link','calendar-days'):'')):'')):'')+'</div>'+bar('历史与依据')+t.logs.map(l=>row(l.on+' · '+u(l.owner).name+' · '+l.state,l.body+(l.evidence&&l.evidence!==l.body?'\n依据　'+l.evidence:'')+(l.appt?'\n约定　'+l.appt:''))).join('')+
- b('打开项目','project:'+t.project,'link','arrow-up-right'))
+ b('打开'+deskTerms().project,'project:'+t.project,'link','arrow-up-right'))
 }
 function progressForm(id,i){
  const t=byId(s.tasks,id),dest=statuses[+i],final=dest==='已完成'
@@ -478,14 +515,16 @@ function todayPage(){
  const drawDay=shift(d,teaDay)
  const schedule=queue.filter(t=>t.due===drawDay||t.appt===drawDay)
  return head(fmt(d)+' · '+wday(d),b('随手记','note','plain','notebook-pen')+b('派活','task','mainBtn','plus'),'优先处理 '+priority.length+' 件，今天新派 '+s.tasks.filter(t=>t.assigned===d&&t.owner!=='self').length+' 件')+
- '<div class="split"><div>'+bar('需要我跟进',b('全部事项','allTasks','link','list'))+taskList(priority)+dueReviews()+bar('没有跟进日期')+taskList(queue.filter(t=>!t.due&&!t.appt))+'</div><div>'+bar('未来七天')+'<div class="week">'+Array.from({length:7},(_,i)=>{const dt=shift(d,i);return '<button data-act="teaDay:'+i+'" aria-pressed="'+(teaDay===i)+'"><small>'+wday(dt)+'</small><b>'+Number(dt.slice(-2))+'</b><i>'+(queue.some(t=>t.due===dt||t.appt===dt)?'•':'')+'</i></button>'}).join('')+'</div>'+taskList(schedule)+bar('项目补记',b('查看简报','nav:4','link'))+(s.notes.slice(0,4).map(n=>row(p(n.project).name+' · '+n.source,n.body)).join('')||hint('这里显示电话、会议和现场补记。'))+'</div></div>'
+ '<div class="split"><div>'+bar('需要我跟进',b('全部事项','allTasks','link','list'))+taskList(priority)+dueReviews()+bar('没有跟进日期')+taskList(queue.filter(t=>!t.due&&!t.appt))+'</div><div>'+bar('未来七天')+'<div class="week">'+Array.from({length:7},(_,i)=>{const dt=shift(d,i);return '<button data-act="teaDay:'+i+'" aria-pressed="'+(teaDay===i)+'"><small>'+wday(dt)+'</small><b>'+Number(dt.slice(-2))+'</b><i>'+(queue.some(t=>t.due===dt||t.appt===dt)?'•':'')+'</i></button>'}).join('')+'</div>'+taskList(schedule)+bar('补记',b('查看简报','nav:4','link'))+(s.notes.slice(0,4).map(n=>row(p(n.project).name+' · '+n.source,n.body)).join('')||hint('这里显示电话、会议和现场补记。'))+'</div></div>'
 }
+// What a task last said, up to a day. Records are kept newest first; the sample company keeps them the other way round.
+const lastLog=(t,day='9999')=>(t.logs||[]).filter(l=>!l.undone&&l.on<=day).reduce((a,l)=>!a||l.on>a.on?l:a,null)
 function reportPage(){
- const dt=reportDate,rows=D.ledger(s).tasks.map(t=>{let l=t.logs.find(l=>l.on<=dt);return l?{...t,...l,finished:l.state==='已完成'?l.on:'',appt:l.appt||'',mark:l.on}:null}).filter(Boolean)
+ const dt=reportDate,rows=D.ledger(s).tasks.map(t=>{const l=lastLog(t,dt);return l?{...t,...l,finished:l.state==='已完成'?l.on:'',appt:l.appt||'',mark:l.on}:null}).filter(Boolean)
  const changed=rows.filter(t=>t.mark===dt),open=rows.filter(t=>!t.finished)
  return head('工作简报','<input id="reportDay" type="date" aria-label="简报日期" max="'+d+'" value="'+dt+'">'+b('回到今天','dayNow','plain'),dt+'　·　'+changed.length+' 件有进展，'+open.length+' 件未完成')+
- hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部聊天记录或现场进展。')+
- '<div class="split"><div>'+bar('当天有变化')+taskList(changed)+bar('现场与会议')+(s.notes.filter(v=>v.created===dt).map(n=>row(p(n.project).name,n.body)).join('')||hint('当天没有补记。'))+'</div><div>'+bar('当日仍未完成')+taskList(sorted(open))+'</div></div>'
+ hint('按登记日回看当日最后状态。点事项查看最新情况和历史。仅含已登记内容，不代表全部聊天记录'+(designs()?'或现场':'和实际')+'进展。')+
+ '<div class="split"><div>'+bar('当天有变化')+taskList(changed)+bar(designs()?'现场与会议':'当天的动态')+(s.notes.filter(v=>v.created===dt).map(n=>row(p(n.project).name,n.body)).join('')||hint('当天没有补记。'))+'</div><div>'+bar('当日仍未完成')+taskList(sorted(open))+'</div></div>'
 }
 function initials(a){return memberPhoto(a)}
 function personInfo(id,tab='0'){
@@ -508,9 +547,9 @@ function staffForm(a){
 function importBox(reset=true){
  if(reset){importData=space==='demo'?groupSamples(d):null;importIds=[]}
  const groups=importData?recentGroups(importData,d):[]
- openBox('选择员工群',hint('第一步 · 近 30 天（'+shift(d,-29)+' 至 '+d+'）有活动的群。可多选。')+
+ openBox(deskSay('选择员工群'),hint('第一步 · 近 30 天（'+shift(d,-29)+' 至 '+d+'）有活动的群。可多选。')+
  '<div class="context">'+(space==='demo'&&importData?.scope==='demo'?'当前为虚构群样例':'只读取你选取的授权名单')+'，没有连接聊天账号。完整名单含未发言者，仅有发言记录的群可能缺人。</div>'+
- '<label class="upload">导入群名单 JSON<input type="file" id="groupFile" accept=".json,application/json"></label>'+b('下载格式样例','exampleGroups','link','download')+
+ '<label class="upload">导入群名单文件<input type="file" id="groupFile" accept=".json,application/json"></label>'+b('下载格式样例','exampleGroups','link','download')+
  (groups.length?groups.map(g=>'<label class="groupChoice"><input type="checkbox" name="groups" value="'+h(g.id)+'" '+(importIds.includes(g.id)?'checked':'')+'><span><b>'+h(g.name)+'</b><small>'+h(g.date)+' · '+(g.complete?'完整名单':'仅发言人')+'</small></span><small>'+candidates(s,importData,[g.id],d).length+' 人</small></label>').join(''):'<div class="blank">暂无可选群。请导入近 30 天的授权名单。</div>')+'<p id="groupInfo" class="hint"></p>','groups',groups.length?'下一步 · 核对成员':'')
  countCandidates()
 }
@@ -522,7 +561,7 @@ function membersForm(){
  importing=candidates(s,importData,importIds,d)
  ensure(importing.length,'这些群没有可导入的成员')
  const dupe=nick=>importing.filter(r=>r.nick===nick).length>1
- openBox('核对群成员',hint('第二步 · '+importing.length+' 位。仅勾选真实员工，未勾选者不导入。重名的不同账号要分别核对。')+
+ openBox('核对群成员',hint('第二步 · '+importing.length+' 位。仅勾选真实的同事，未勾选者不导入。重名的不同账号要分别核对。')+
  '<div class="line">'+b('重新选群','groupsBack','link','arrow-left')+b('选择全部新成员','chooseAll','link','check-check')+'</div>'+
  importing.map((a,i)=>{
   const existing=a.existing?u(a.existing):null
@@ -533,17 +572,18 @@ function membersForm(){
 }
 function countSelected(){if($('selectedCount'))$('selectedCount').textContent='已勾选 '+document.querySelectorAll('input[name=who]:checked').length+' 人。未填姓名时使用群内昵称。'}
 function noteForm(pid){
- if(!live().length)return openBox('请先创建一个进行中的项目',hint('现场补记需要归属项目。')+b('新建项目','newProject','mainBtn','plus'))
- openBox('补记项目动态',duo(select('项目','project',listP(true),pid),select('来源','source',['现场补记','消息摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint('补记保留在项目时间线。需要跟进时，请另外登记派工。'),'note','保存补记')
+ if(!live().length)return openBox(deskSay('请先建一个进行中的项目'),hint(deskSay('补记要归到一个项目里。'))+b('新建'+deskTerms().project,'newProject','mainBtn','plus'))
+ openBox('补记动态',duo(select(deskTerms().project,'project',listP(true),pid),select('来源','source',[designs()?'现场补记':'当面说的','消息摘录','电话纪要','会议纪要','个人备忘']))+area('原话与变化','body','',3000)+hint(deskSay('补记会留在项目的动态里。需要跟进时，请另外派活。')),'note','保存补记')
 }
 // Search covers decisions, deliveries, return reasons, project notes, jots, long-term memory and open proposals.
 // Several words narrow the result; when nothing has all of them, the closest partial matches are listed.
-function searchBox(){openBox('搜索工作台',search('项目、人名、做法、原话里的词')+'<div id="hits" aria-live="polite"></div>');$('q').focus();findAll('')}
+function searchBox(){openBox('搜索工作台',search('人名、事情、资料、经验里的词')+'<div id="hits" aria-live="polite"></div>');$('q').focus();findAll('')}
 function searchRows(){
  const rows=[],add=(kind,title,act,text,sub='')=>rows.push({kind,title:String(title||''),act,text:String(text||''),sub})
  const pn=id=>id?s.projects.find(x=>x.id===id)?.name||'':''
  const who=id=>id==='self'?'我':s.people.find(x=>x.id===id)?.name||''
- for(const r of s.projects)add('项目',r.name,'project:'+r.id,[r.style,r.type,r.brief,r.palette,r.next,r.summary].join(' '),r.closed?'已交付':r.phase)
+ const word=deskTerms()
+ for(const r of s.projects)add(word.project,r.name,'project:'+r.id,[r.client,styleOf(r),r.type,r.brief,r.palette,r.next,r.summary].filter(Boolean).join(' '),r.closed?ended('已交付'):r.phase)
  for(const t of s.tasks){
   add(t.finished?'已办完':'工作',t.title,'taskInfo:'+t.id,[t.description,t.said,t.evidence,who(t.owner)].join(' '),[pn(t.project)||'公司事务',who(t.owner),t.due?fmt(t.due):''].filter(Boolean).join(' · '))
   for(const l of t.logs||[]){
@@ -553,23 +593,32 @@ function searchRows(){
  }
  for(const x of D.state(s).work){
   const answers=x.submission?.answers?Object.values(x.submission.answers).join(' '):''
-  add(answers?'员工交回':'派活',x.title,'txDetail:'+x.id,[x.body,answers,cardOwner(x.owner)].join(' '),[x.project?pn(x.project):'公司事务',cardOwner(x.owner)].join(' · '))
+  add(answers?word.staff+'交回':'派活',x.title,'txDetail:'+x.id,[x.body,answers,cardOwner(x.owner)].join(' '),[x.project?pn(x.project):'公司事务',cardOwner(x.owner)].join(' · '))
  }
- for(const n of s.notes)add('项目动态',pn(n.project)+' · '+n.source,'project:'+n.project,n.body,n.created?fmt(n.created):'')
+ for(const n of s.notes)add(word.project+'动态',pn(n.project)+' · '+n.source,'project:'+n.project,n.body,n.created?fmt(n.created):'')
  for(const j of s.office?.jots||[])add(j.todo?'我的待办':'随手记',j.title||cut(j.body,30),'oList:jots',j.body,[pn(j.project),j.on?fmt(j.on):''].filter(Boolean).join(' · '))
  for(const m of s.memory||[])add('长期记忆',cut(m.text,30),'srchMem:'+m.id,[m.text,(m.tags||[]).join(' ')].join(' '))
  for(const i of (s.inbox||[]).filter(i=>i.status==='open'))add('待确认',cut(i.quote||Object.values(i.payload||{}).filter(v=>typeof v==='string').join(' '),30),'srchInbox:'+i.id,[i.quote,i.speaker,i.source?.name,...Object.values(i.payload||{}).filter(v=>typeof v==='string')].join(' '),i.source?.name||'')
- for(const r of s.assets)add(r.kind,r.title,'asset:'+r.id,[r.room,r.body,r.avoid,r.path,r.filename,(r.colors||[]).join(' ')].join(' '),pn(r.project))
- for(const r of s.people)add('员工',r.name,'person:'+r.id,[r.nick,r.role,(r.aliases||[]).join(' ')].join(' '),r.left?'已离岗':r.role)
- if(typeof P!=='undefined'&&P.entries)try{for(const e of P.entries(s))if(e.src==='lesson'&&e.status!=='停用')add('经验',e.title,'slLesson:'+e.id,[...new Set([e.said,e.when,...(e.do||[]),...(e.dont||[]),...(e.checklist||[]),...(e.tags||[])].filter(v=>v&&v!==e.title))].join(' '),e.project?pn(e.project):'所里通用')}catch{}
- if(typeof slSnapshot==='function')try{for(const {f,v} of slSnapshot().items)add('技能',v.title,'slDetail:'+v.id,[v.trigger,v.match,typeof scopeText==='function'?scopeText(f):''].join(' '))}catch{}
+ for(const r of s.assets)add(assetKind(s,r.kind),r.title,'asset:'+r.id,[roomOf(r),r.body,r.avoid,r.path,r.filename,(r.colors||[]).join(' ')].join(' '),pn(r.project))
+ for(const r of s.people)add(word.staff,r.name,'person:'+r.id,[r.nick,r.role,(r.aliases||[]).join(' ')].join(' '),r.left?'已离岗':r.role)
+ if(typeof P!=='undefined'&&P.entries)try{for(const e of P.entries(s))if(e.src==='lesson'&&e.status!=='停用')add('经验',e.title,'slLesson:'+e.id,[...new Set([e.said,e.when,...(e.do||[]),...(e.dont||[]),...(e.checklist||[]),...(e.tags||[])].filter(v=>v&&v!==e.title))].join(' '),e.project?pn(e.project):'公司通用')}catch{}
+ const co=s.company||{},text=v=>Array.isArray(v)?v.join(' '):String(v??'')
+ for(const e of co.events||[])add('日程',e.title,'co:event:'+e.id,[e.place,e.note,text(e.who)].join(' '),e.on?fmt(e.on)+(e.start?' '+e.start:''):'')
+ for(const l of co.ledgers||[])add('台账',l.name,'co:ledger:'+l.id,l.about,'')
+ for(const e of co.entries||[]){
+  if(e.archived)continue
+  const l=(co.ledgers||[]).find(x=>x.id===e.ledger);if(!l)continue
+  const shown=l.fields.filter(f=>e.values?.[f.key]!=null&&e.values[f.key]!=='').map(f=>text(e.values[f.key]))
+  add(l.name,shown[0]||l.name,'co:entry:'+e.id,[...shown,e.note].join(' '),shown.slice(1,3).join(' · '))
+ }
+ if(typeof slSnapshot==='function')try{for(const {f,v} of slSnapshot().items)add('做法',v.title,'slDetail:'+v.id,[v.trigger,v.match,typeof scopeText==='function'?scopeText(f):''].join(' '))}catch{}
  return rows
 }
 const marked=(text,terms,width)=>snippetParts(text,terms,width).map(p=>p.mark?'<mark>'+h(p.text)+'</mark>':h(p.text)).join('')
 function findAll(term){
  const box=$('hits');if(!box)return
  const terms=searchTerms(term)
- if(!terms.length){morph(box,hint('输入项目、人名、做法或原话里的词。多个词用空格分开，比如「餐厅 移门」。'));return}
+ if(!terms.length){morph(box,hint('输入人名、事情、资料或经验里的词。多个词用空格分开，比如「周五 报价」。'));return}
  let scored=searchRows().map(r=>{const all=r.title+' '+r.kind+' '+r.text+' '+r.sub;return {...r,hits:searchScore(all,terms),inTitle:searchScore(r.title,terms)}}).filter(r=>r.hits)
  // No record holds the words as written (「餐桌排布」): fall back to two-character pieces (CVA-2).
  let near=false
@@ -578,16 +627,16 @@ function findAll(term){
  morph(box,list.length?hint('找到 '+list.length+' 条'+(full.length||terms.length<2&&!near?'':'，没有同时含全部词的，下面是最接近的')+'（↑↓ 选择，回车打开）。')+list.map((r,i)=>{
   const snip=searchScore(r.text,terms)?marked(r.text,terms,64):''
   return '<button type="button" class="hit searchHit" aria-selected="'+(i===0)+'" data-act="'+h(r.act)+'" data-key="'+h(r.kind+'|'+r.act+'|'+r.title)+'"><span class="hitKind">'+h(r.kind)+'</span><span class="hitBody"><b>'+marked(r.title,terms,120)+'</b>'+(r.sub?'<small>'+h(r.sub)+'</small>':'')+(snip?'<span class="hitSnip">'+snip+'</span>':'')+'</span>'+ic('arrow-up-right')+'</button>'
- }).join(''):blank('没有找到。换个说法，或少写几个词试试。'))
+ }).join(''):blank('没有找到。换个说法，或少写几个词试试。',typeof BossChat!=='undefined'?b('让助手找找','chat:find','plain','search'):''))
 }
 function memoryInfo(id){
  const m=(s.memory||[]).find(x=>x.id===id);ensure(m,'这条长期记忆已经不在了')
- openBox('长期记忆',row('内容',m.text)+(m.tags?.length?row('标签',m.tags.join('、')):'')+(m.at?row('记下时间',String(m.at).slice(0,10)):'')+hint('长期记忆会作为背景交给内置 AI 和你自己的 AI 参考。'))
+ openBox('长期记忆',row('内容',m.text)+(m.tags?.length?row('标签',m.tags.join('、')):'')+(m.at?row('记下时间',String(m.at).slice(0,10)):'')+hint('长期记忆会作为背景交给助手和你自己的 AI 参考。'))
 }
 function inboxInfo(id){
  const it=(s.inbox||[]).find(x=>x.id===id);ensure(it,'这条提议已经处理过了')
  const pre=typeof inboxPreview==='function'?inboxPreview(s,it,d):null
- openBox('待确认的提议',row('将会发生什么',pre?.text||'')+(it.quote?row('原话',it.quote):'')+row('来源',[it.source?.name,it.speaker,it.when].filter(Boolean).join(' · '))+hint('回到首页「有待你确认」那张卡里确认、修改或放弃。'))
+ openBox('待确认的提议',row('将会发生什么',inboxSay(pre?.text||''))+(it.quote?row('原话',it.quote):'')+row('来源',[it.source?.name,it.speaker,it.when].filter(Boolean).join(' · '))+hint('回到首页「有待你确认」那张卡里确认、修改或放弃。'))
 }
 function results(){
  const box=$('results')
@@ -601,14 +650,13 @@ async function action(act,node){
  if(kind==='moreRows')return moreRows(a,node)
  if(kind==='wfRestore')return restoreEditor()
  if(kind==='sheetBack')return sheetBack()
- if(kind==='set'||kind==='setGo')return Settings.act(act,node)
- if(kind==='day'&&DayView.enabled())return DayView.act(a,z)
- if(kind==='oSettings'||kind==='settings'){
-  if(deskUI()){if(sheetShown())dismissEditor(true);return SideDesk.open('settings')}
-  return navigate('settings')
- }
+ if(kind==='set'||kind==='setGo'||kind==='setAll')return Settings.act(act,node)
+ if(kind==='chat')return BossChat.act(a,z,node)
+ if(kind==='co')return CompanyUI.act(a,z,node)
+ if(kind==='day')return DayView.act(a,z)
+ if(kind==='oSettings'||kind==='settings')return navigate('settings')
  if(showcase&&['oSpace','swap'].includes(kind))return showcaseGuide()
- if(kind==='oSpace')return deskUI()?ownerSpace():spaceSheet()
+ if(kind==='oSpace')return spaceSheet()
  if(kind==='srchMem')return memoryInfo(a)
  if(kind==='srchInbox')return inboxInfo(a)
  if(showcase&&kind==='demoReceipt')return previewReceipt(a)
@@ -628,10 +676,10 @@ async function action(act,node){
  case 'summary':return summary(a)
  case 'deliver':{
   const left=activeTasks().filter(t=>t.project===a),drafts=s.jobs.filter(j=>j.project===a&&j.status!=='已采纳')
-  if(left.length)return openBox('还有 '+left.length+' 项未完成',hint('请先核对以下事项，再归档项目。')+taskList(left))
-  return openBox('交付并归档',hint('交付后转入案例库，仍可补充资料。已有版本保留各自的授权范围。'+(drafts.length?'还有 '+drafts.length+' 个设计任务未采纳，归档后只读。':''))+area('复盘 · 最成功的选择、做法和限制','summary','',1600),'deliver:'+a,'确认交付')
+  if(left.length)return openBox('还有 '+left.length+' 项未完成',hint(deskSay('请先核对以下事项，再归档项目。'))+taskList(left))
+  return openBox(ended('交付并归档'),hint((designs()?ended('交付后转入案例库，仍可补充资料。'):deskSay(ended('交付后收进已交付的项目，仍可补充资料。')))+'已有版本保留各自的授权范围。'+(drafts.length?'还有 '+drafts.length+' 个设计任务未采纳，归档后只读。':''))+area(designs()?'复盘 · 最成功的选择、做法和限制':'回顾：做了什么、结果怎样、下次注意什么','summary','',1600),'deliver:'+a,ended('确认交付'))
  }
- case 'reopen':return openBox('重新开展项目',hint('将恢复到之前的项目阶段，保留历史记录。'),'reopen:'+a,'重新开展')
+ case 'reopen':return openBox(deskSay('重新开展项目'),hint('会回到之前的阶段，历史记录都保留。'),'reopen:'+a,'重新开展')
  case 'taskInfo':return ownerTask(a)
  case 'task':return view===7||view===6?taskForm(a):captureOne(a||'')
  case 'assign':return captureOne('',a)
@@ -654,7 +702,7 @@ async function action(act,node){
  case 'pick':pickFor=a;filterProject=filterStyle='';aTab=0;return goto(2)
  case 'reuse':filterProject=a;pickFor=filterStyle='';aTab=0;return goto(2)
  case 'link':return linkAsset(a)
- case 'unlink':return openBox('取消这条引用',hint('原项目、原件和已建立的设计任务不会改变。'),'unlink:'+a+':'+z,'确认取消引用')
+ case 'unlink':return openBox('取消这条引用',hint(deskSay('原项目和原件不会改变。')),'unlink:'+a+':'+z,'确认取消引用')
  case 'file':{
   const r=byId(s.assets,a)
   if(sampleFiles[r.file])return download(r.file,sampleFiles[r.file])
@@ -664,7 +712,7 @@ async function action(act,node){
  case 'clearLib':filterProject=filterStyle=q='';aTab=0;break
  case 'jobNew':return jobForm(a)
  case 'job':return view===5||view===6?jobInfo(a):plainJob(a)
- case 'bundle':return openBox('导出所内设计任务包',hint('本地 ZIP 含勾选且允许内部复用的原件、资料清单和设计说明。仅登记路径的文件不会打包。请确认资料用途后再交给其他工具。'),'bundle:'+a,'确认下载 ZIP')
+ case 'bundle':return openBox('导出设计任务包',hint('本地 ZIP 含勾选且允许内部复用的原件、资料清单和设计说明。仅登记路径的文件不会打包。请确认资料用途后再交给其他工具。'),'bundle:'+a,'确认下载 ZIP')
  case 'packet':return download('设计任务-'+a+'.json',JSON.stringify(byId(s.jobs,a).packet,null,2))
  case 'copyJob':return copyText(instructions(byId(s.jobs,a).packet))
  case 'outline':await save({type:'outline',job:a});return jobInfo(a)
@@ -683,24 +731,17 @@ async function action(act,node){
  case 'exampleGroups':return download('虚构群成员样例.json',JSON.stringify(groupSamples(d),null,2))
  case 'search':return searchBox()
  case 'swap':{
-  if(deskUI()){
-   const next=space==='demo'?'private':'demo'
-   location.assign('/?space='+next)
-   return
-  }
   if(!dbOk)return notice('这个页面不能保存，请先导出现有记录。')
-  if(typeof ProvisionUI!=='undefined')ProvisionUI.leave()
-  if(typeof AgentUI!=='undefined')AgentUI.leave()
   const old=space
-  if(DayView.enabled())SideDesk.dismiss()
   space=space==='demo'?'private':'demo'
   try{
-   if(DayView.enabled())DayView.reset()
+   DayView.reset()
    await loadSpace(false);closeDialog();window.scrollTo(0,0)
   }catch(e){space=old;throw e}
   return
  }
  case 'export':return download((space==='demo'?'示例数据':firmName())+'-导出-'+d+'.json',JSON.stringify(s,null,2))
+ case 'rescueList':closeDialog();return Settings.open('data')
  case 'reload':closeDialog();await loadSpace();return
  case 'logout':clearURLs();sessionStorage.removeItem('studio.session');token='';s=null;closeDialog();parkToast();$('dlg').innerHTML='';return login()
  case 'pTab':pTab=+a;break
@@ -712,6 +753,11 @@ async function action(act,node){
  case 'dayNow':reportDate=d;break
  }
  draw()
+}
+// The person page is drawn by crew.js; its head gets the same quiet door to the assistant.
+if(typeof crewDetails==='function'&&typeof askButton==='function'){
+ const plain=crewDetails
+ crewDetails=()=>{const html=plain(),who=teamMember(crewId);return who&&!html.includes('askChat')?html.replace('<div class="heroControls">',m=>m+askButton('person:'+who.id,who.name,'personAsk')):html}
 }
 // One lock for the whole submission, uploads included: a second click or Ctrl+Enter cannot create a second record.
 async function submit(form){
@@ -728,19 +774,39 @@ async function submit(form){
   form.querySelector('.uploadBar')?.remove()
  }
 }
+// The record file was damaged and a backup took its place (datadir.mjs): said once on every screen he uses.
+let rescuedInfo=null
+function sayRescued(){
+ const x=rescuedInfo,key='studio.rescued.v1'
+ if(!x?.at)return
+ try{if(localStorage.getItem(key)===x.at)return;localStorage.setItem(key,x.at)}catch{}
+ openBox(!x.from?'记录文件坏了一处，已经修好':x.aside?'记录文件坏了，已经换成备份':'记录文件不见了，已经换成备份',hint((x.aside?'原来的记录文件'+(x.lost?'有地方':'')+'读不出来':'原来的记录文件不在了')+'，'+(x.from?'工作台用了 '+setWhen(x.from)+' 的备份接着开。':'也没有找到备份，工作台把读得出来的都搬进了一个新文件。')+(!x.lost?'那以后到 '+setWhen(x.at)+' 之间记的东西，这里没有，麻烦看一眼，缺的补上。':x.lost.length?'坏的只是一部分：'+x.lost.join('、')+'里有几处读不出来，'+(x.from?'那几处停在备份那一刻':'那几处没有了')+'，麻烦看一眼，缺的补上。其余的都从原来的文件里搬过来了，是最新的。':'原来的内容都还读得出来，已经全部搬过来，没有少东西。'))+(x.aside?hint('坏的文件没有删，叫「'+x.aside+'」，在记录文件夹里。里面有要紧的内容，可以交给帮你安装的人试着取出来。'):''))
+ viewActions(b('看看有哪些备份','rescueList','plain')+'<span class="spacer"></span>'+b('知道了','close','mainBtn'))
+}
+// Links from outside: /?assistant=open and /?assistant=settings.
+function openAsked(){
+ const at=new URL(location.href),want=at.searchParams.get('assistant')
+ if(want==null)return
+ at.searchParams.delete('assistant')
+ try{history.replaceState(history.state,'',at.pathname+at.search+at.hash)}catch{}
+ if(want==='open')BossChat.open({})
+ if(want==='settings')Settings.open('assistant')
+}
 async function submitForm(form){
  const [key,a,z]=form.dataset.form.split(':')
  const data=new FormData(form),v=Object.fromEntries(data)
  if(showcase&&key==='demoRestart'){closeDialog();await loadSpace(false);window.scrollTo(0,0);return}
- if(key==='dayTodo'&&DayView.enabled())return save({type:'o-entry',body:v.body,owner:'self',due:v.due||''},()=>{DayView.reset()})
+ if(key==='dayTodo')return save({type:'o-entry',body:v.body,owner:'self',due:v.due||''},()=>{DayView.reset()})
+ if(key==='dayMove'){const c=DayView.moved(a,v.due);return c?save(c,()=>DayView.reset()):undefined}
  if(key==='slApply')return slSave(a,form)
  if(key==='slComment')return slSaveComment(a,v)
  if(key.startsWith('tx'))return txSubmit(key,a,z,v)
  if(/^o[A-Z]/.test(key))return managerSubmit(key,a,v)
  if(key.startsWith('sk'))return practiceSubmit(form,key,a,z,v,data)
+ if(key.startsWith('co'))return CompanyUI.submit(form.dataset.form,form)
  switch(key){
  case 'bundle':return exportPackage(a)
- case 'project':if(v.picture?.size)[v.cover,v.coverType]=await attachPicture(v.picture);delete v.picture;return save({...v,type:'project',size:v.size?Number(v.size):null,art:Number(v.art),id:a},ev=>{project=ev.project;view=1;detailTab=0;q='';pTab=0})
+ case 'project':if(v.picture?.size)[v.cover,v.coverType]=await attachPicture(v.picture);delete v.picture;return save({...v,type:'project',category:v.category?.trim()||'其他',size:v.size===undefined?undefined:v.size?Number(v.size):null,art:Number(v.art),id:a},ev=>{project=ev.project;view=1;detailTab=0;q='';pTab=0})
  case 'task':return save({...v,type:'task'},()=>{if(view===3)teamTab=1;if(project)detailTab=0;q=''})
  case 'progress':{
   if(!v.next&&(v.nextDue||v.nextAppt))throw Error('请填写下一件事的名称')
@@ -778,7 +844,7 @@ async function submitForm(form){
  case 'groups':importIds=data.getAll('groups');ensure(importIds.length,'至少选择一个群');return membersForm()
  case 'members':{
   const rows=data.getAll('who').map(i=>({...importing[i],name:v['name'+i]?.trim()||importing[i].nick,role:v['role'+i]?.trim()||'未设岗位'}))
-  ensure(rows.length,'至少勾选一位员工')
+  ensure(rows.length,'至少勾选一位同事')
   return save({type:'import',rows},()=>{teamTab=0;q='';teamReset();importing=[];importData=null})
  }
  }
@@ -879,7 +945,14 @@ function putFiles(input,files){
  }catch{notice('这个浏览器不支持直接粘贴，请点「选文件」。')}
 }
 function fileSlot(images){return [...$('dlg').querySelectorAll('input[type=file]')].find(el=>!el.disabled&&!el.closest('[hidden]')&&(!images||takesImages(el)))}
+// The browser cuts what does not fit without a word; he would only find out when he misses it.
+function cutPaste(e){
+ const n=e.target,max=n?.maxLength,t=max>0?(e.clipboardData?.getData('text/plain')||'').replace(/\r\n?/g,'\n'):''
+ const over=t?n.value.length-((n.selectionEnd||0)-(n.selectionStart||0))+t.length-max:0
+ if(over>0)notice('这一格最多 '+max+' 字，最后 '+over+' 字没有放进来')
+}
 document.addEventListener('paste',e=>{
+ cutPaste(e)
  if(!sheetShown())return
  const files=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.test(f.type))
  if(!files.length)return
@@ -919,11 +992,8 @@ async function boot(){
  // JRN-1: a fresh install opens on the owner's own (empty) space so the first-run walk shows; the demo stays one tap away.
  if(!showcase)try{space=localStorage.getItem('owner.space')==='demo'?'demo':'private'}catch{space='private'}
  if(served){token=sessionStorage.getItem('studio.session')||'';localSeat=document.querySelector('meta[name=studio-seat]')?.content==='local';if(!localSeat&&!token)return login()}
- if(document.querySelector('meta[name="studio-conversation"]')){
-  // A sample is never the next day's startup workspace. Keep the records separate.
-  space=new URLSearchParams(location.search).get('space')==='demo'?'demo':'private'
-  sessionStorage.removeItem('desk-tour')
- }
- try{await loadSpace();if(typeof Onboarding!=='undefined')Onboarding.afterBoot();if(deskUI())await SideDesk.initial()}catch(err){if(served&&!localSeat)login();else if(localSeat)$('main').innerHTML=blank(link==='session'?'请双击「打开设计所工作台」重新进入。':'暂时连不上工作台。请确认所里那台电脑开着，再点重新连接。',link==='session'?'':b('重新连接','reload','plain','refresh-cw'));showError(err)}
+ if(served){const asked=new URLSearchParams(location.search).get('space');if(asked==='demo'||asked==='private')space=asked}
+ // Asked at once, so that the first dialog the boss opens already offers what the assistant can do.
+ try{await loadSpace();if(served&&typeof Assistant!=='undefined')Assistant.refresh();if(typeof Onboarding!=='undefined')Onboarding.afterBoot();if(served){openAsked();sayRescued()}}catch(err){if(served&&!localSeat)login();else if(localSeat)$('main').innerHTML=blank(link==='session'?howIn()+'重新进入。':'暂时连不上工作台。看看装了工作台的那台电脑开着没有，再点重新连接。',link==='session'?'':b('重新连接','reload','plain','refresh-cw'));showError(err)}
 }
 boot()

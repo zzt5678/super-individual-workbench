@@ -13,7 +13,7 @@ const b=(label,act,cls='')=>'<button type="button" class="'+h(cls)+'" data-act="
 const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8')
 function inbox(state){
  const env={document:{addEventListener(){}},Owner,Dispatch,shift,inboxGroups,inboxPreview,h,b,ic:()=>'',fmt:x=>String(x||''),s:state,d}
- return new Function(...Object.keys(env),read('inbox-ui.js')+';return {splitEntry,briefRules,owedLate,quietProjects,repeatReturns,shareableHint,careLines,sourceAct,sourceList,localAnswer,weekRecap,alike}')(...Object.values(env))
+ return new Function(...Object.keys(env),read('inbox-ui.js')+';return {splitEntry,briefRules,owedLate,quietProjects,repeatReturns,shareableHint,careLines,sourceAct,sourceList,localAnswer,alike}')(...Object.values(env))
 }
 const person=(s,name)=>s.people.find(p=>p.name===name).id
 test('一句话里交给不同的人：按人拆成几条，各自带日期；只有一个人或认不出人时不拆',()=>{
@@ -93,7 +93,7 @@ test('来源列表：每条能点开的都给出去处，找不到的只显示�
  assert(!html.includes('<img'));assert(html.includes('data-act="taskInfo:'+t.id+'"'));assert.match(html,/回答用到了/)
  assert.equal((html.match(/<button/g)||[]).length,1)
 })
-test('没接 AI 时问一句：按记录找出相关的事、项目动态和长期记忆',()=>{
+test('助手没开通时问一句：按记录找出相关的事、项目动态和长期记忆',()=>{
  let s=demoData(d)
  s=change(s,{type:'memory-add',text:'报价单一律发 PDF',weight:2},d,'m1')
  const ui=inbox(s)
@@ -101,16 +101,6 @@ test('没接 AI 时问一句：按记录找出相关的事、项目动态和长�
  assert(hits.some(x=>x.kind==='task'&&/餐厅平面图/.test(x.title)))
  assert(ui.localAnswer(s,'报价单发什么格式',d).some(x=>x.kind==='memory'))
  assert.deepEqual(ui.localAnswer(s,'',d),[])
-})
-test('这周回顾：AI 起草被采用、聊天确认、经验用上，没有就不出现',()=>{
- let s=demoData(d)
- const ui=inbox(s)
- assert(!ui.weekRecap(s,d).parts.some(p=>/AI 起草|聊天记录|经验用上/.test(p)))
- s=change(s,{type:'inbox-add',items:[{source:{kind:'ai',name:'平台 AI'},kind:'memory',payload:{text:'周五不约现场'},quote:'周五不约现场',confidence:0.9},{source:{kind:'chat',name:'聊天工具'},kind:'memory',payload:{text:'客户要 PDF'},quote:'客户要 PDF',confidence:0.9}]},d,'i1')
- for(const x of s.inbox.filter(x=>x.status==='open'))s=change(s,{type:'inbox-accept',id:x.id},d,'acc'+x.id)
- const r=inbox(s).weekRecap(s,d)
- assert.equal(r.ai,1);assert.equal(r.chat,1)
- assert(r.parts.includes('AI 起草被采用 1 次'));assert(r.parts.includes('从聊天记录确认 1 件事'))
 })
 test('长期记忆按相关性挑：相关的和重要的优先，字数放不下就跳过，换个问题挑的不同',()=>{
  let s={...demoData(d),memory:[]}
@@ -183,23 +173,17 @@ test('长期记忆页：按权重排，来源写清楚，文字全部转义',()=
  assert.equal(M.sourceLabel({source:{kind:'rule',name:'验收助手反馈'}}),'规则提醒 · 验收助手反馈')
  assert.match(memUI({...demoData(d),memory:[]}).render(),/还没有长期记忆/)
 })
-test('构建产物里带上长期记忆页，排在平台 AI 页面之后',()=>{
+test('构建产物里带上长期记忆页，排在助手的小活之后',()=>{
  const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8')
  assert.match(build,/read\('src\/ai-ui\.js'\),read\('src\/memory-ui\.js'\)/)
 })
-test('删掉内置 AI 的模型后，首页简报不再显示之前缓存的 AI 段落，回到规则版；写下的简报意见按 AI 方式显示',()=>{
- const src=read('manager.js'),part=src.slice(src.indexOf('const briefKey'),src.indexOf('const refAct'))
- const store=new Map(),localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
- const s=demoData(d),rule=inbox(s).briefRules(s,d),ref=Dispatch.home(s,d).items[0].ref
- store.set('studio.brief.demo',JSON.stringify({aiDay:d,ai:{first:ref,title:'先看这件',reason:'交回最久'}}))
- const briefAI=(on,mode='',st=s,MyAI)=>new Function('localStorage','space','d','s','D','aiOn','showcase','Assistant','view','project','draw','myMode','MyAI',part+';return briefAI')(localStorage,'demo',d,st,Dispatch,()=>on,false,{},0,'',()=>{},()=>mode,MyAI)
- assert.equal(briefAI(true)(rule)?.first,ref,'有模型时照常显示')
- assert.equal(briefAI(false)(rule),null,'没有可用模型时不显示缓存')
- // A brief written by the owner's AI (state.aiNotes) shows in any way but 不用 AI, with who wrote it.
- const note={kind:'brief',key:d,text:'先把交回最久的看了',first:ref,by:'我的 Claude',at:d+'T08:00:00.000Z'}
- const My={note:(k,key)=>k==='brief'&&key===d?note:null,byline:n=>n.by+' 起草'}
- assert.equal(briefAI(false,'mine',s,My)(rule)?.by,'我的 Claude')
- assert.equal(briefAI(false,'mine',s,My)(rule)?.reason,'先把交回最久的看了')
- assert.equal(briefAI(true,'off',s,My)(rule),null,'不用 AI 时一律不显示')
- assert.equal(briefAI(false,'mine',s,{...My,note:()=>({...note,first:'task:不存在'})})(rule),null,'指向的事已经不在了就不显示')
+test('今日简报里助手排的先后：写上谁写的；指向的事已经办掉就不显示；没开通时只给「复制给 AI」',()=>{
+ const src=read('manager.js'),part=src.slice(src.indexOf('const briefNote'),src.indexOf('async function briefByAssistant'))
+ const s=demoData(d),ref=Dispatch.home(s,d).items[0].ref,title=Dispatch.home(s,d).items[0].title
+ const show=(on,note)=>new Function('s','d','D','h','b','hint','toolsBar','aiOn','packBtn','remindButton','MyAI',part+';return briefExtra()')(s,d,Dispatch,h,b,t=>'<p>'+h(t)+'</p>',(...x)=>x.join(''),()=>on,()=>on?'':b('复制给 AI','oPack:today:'),()=>b('每天早上提醒我','oRemind'),{note:()=>note,byline:n=>n.by+' 起草'})
+ const note={kind:'brief',key:d,text:'交回最久，<b>先看</b>',first:ref,by:'助手'}
+ const html=show(true,note)
+ assert.match(html,/助手 起草/);assert(html.includes('先办「'+h(title)+'」'));assert(!html.includes('<b>先看'));assert.match(html,/让助手再排一次/);assert.match(html,/每天早上提醒我/)
+ const old=show(true,{...note,first:'task:不存在'});assert.doesNotMatch(old,/助手 起草/);assert.match(old,/让助手排一排先办哪件/)
+ const off=show(false,null);assert.doesNotMatch(off,/oBriefAI/);assert.match(off,/复制给 AI/)
 })

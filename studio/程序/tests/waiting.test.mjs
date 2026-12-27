@@ -141,12 +141,12 @@ test('同一份数据下，首页副标题、派出去的活、派活页、Dispa
  s=accept(s,item({who:'甲女士',body:'我明天把户型图发给你',due:'2026-12-22'},{when:'2026-12-20 18:00'}))
  const hm=D.home(s,d),c=hm.counts
  assert(c.waiting>=4,'造的几条都在')
- // 首页副标题 and 派出去的活 (manager.js) are built from hm.owed / hm.counts only.
+ // 首页「跟进」 (owner-day.js) and 派出去的活 (manager.js) are built from hm.owed / hm.counts only.
  const manager=read('manager.js')
  const owedRows=new Function('s','d','D','assignment','byId',manager.slice(manager.indexOf('function owedRows'),manager.indexOf('function owedRow(r)'))+';return owedRows')(s,d,D,id=>D.lookup(s,id),(arr,id)=>arr.find(v=>v.id===id))
  assert.equal(owedRows(hm).length,c.waiting)
  assert.equal(owedRows(hm).filter(r=>r.unsent).length,c.unsent)
- assert.match(manager,/c\.waiting\?b\(c\.waiting\+' 条等交回'\+\(c\.unsent\?/,'首页副标题用 counts.waiting / counts.unsent')
+ assert.match(read('owner-day.js'),/c\.waiting\?button\('oList:owed','<span>等交回<\/span><b>'\+c\.waiting\+'<\/b>'\+\(c\.unsent\?/,'首页「等交回」用 counts.waiting / counts.unsent')
  // 派活页 (board.js bagOfWork): 等交回 = the same rows, 等你处理 = 首页「等你验收」+「进度受阻」.
  const board=read('board.js')
  const bag=new Function('s','d','D','u',board.slice(board.indexOf('function bagOfWork'),board.indexOf('const assignment'))+';return bagOfWork')(s,d,D,id=>id==='self'?{name:'我'}:s.people.find(p=>p.id===id))()
@@ -157,7 +157,7 @@ test('同一份数据下，首页副标题、派出去的活、派活页、Dispa
  // late in get_today counts the rows it lists with late (past their due day), the same as each row's late (SPEC2 2-7).
  assert.deepEqual({...today.counts,late:c.late},c);assert.equal(today.owed.length,c.waiting)
  assert.equal(today.counts.late,[...today.sections.review,...today.sections.blocked,...today.sections.decide,...today.owed].filter(r=>r.late).length)
- // 今日简报: the rule brief and the material the platform AI gets.
+ // 今日简报: the rule brief and the material the assistant gets.
  const env={document:{addEventListener(){}},Owner,Dispatch:D,shift,h:String,b:String,ic:()=>'',fmt:String,s,d}
  const ui=new Function(...Object.keys(env),read('inbox-ui.js')+';return {briefRules,owedLate}')(...Object.values(env))
  const brief=ui.briefRules(s,d)

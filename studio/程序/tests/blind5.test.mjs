@@ -182,9 +182,9 @@ test('B-F15 导出包：description 标点、不适用条件和案例；规矩�
  const md=files.find(f=>/\/SKILL\.md$/.test(f.path)&&/跨项目模型导入尺度复核/.test(f.text)).text
  const desc=/description: (".*")/.exec(md)[1]
  assert.doesNotMatch(JSON.parse(desc),/。。/);assert.match(JSON.parse(desc),/不适用：/)
- assert.match(md,/## 依据的案例（所里核实过的）/)
+ assert.match(md,/## 依据的案例（公司里核实过的）/)
  const agents=files.find(f=>f.path==='AGENTS.md').text
- const rulesAgents=(agents.split('## 所里的规矩与偏好')[1]||'').split('\n').filter(l=>l.startsWith('- ')).length
+ const rulesAgents=(agents.split('## 公司的规矩与偏好')[1]||'').split('\n').filter(l=>l.startsWith('- ')).length
  const facts=(s.memory||[]).filter(m=>Practice.isFact(m)).length
  assert.equal(rulesAgents,(s.memory||[]).length-facts)
 })
@@ -197,7 +197,7 @@ test('A-F10 交回时间按老板的时区写成「几点前」',()=>{
 
 async function boot(t){
  const folder=mkdtempSync(join(tmpdir(),'b5-q-')),key=randomBytes(30).toString('hex')
- const server=app({folder,key,maintenance:false,transport:async()=>{throw Error('provider forbidden')}})
+ const server=app({folder,key,maintenance:false,brainOptions:{env:{STUDIO_LINK:'off'}},transport:async()=>{throw Error('provider forbidden')}})
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)})
  t.after(()=>new Promise(ok=>server.close(()=>{rmSync(folder,{recursive:true,force:true});ok()})))
  const base='http://127.0.0.1:'+server.address().port

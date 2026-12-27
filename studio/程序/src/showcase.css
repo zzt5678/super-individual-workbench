@@ -6,7 +6,6 @@
 .showcaseBanner svg{width:14px;height:14px}
 .showcaseBanner b{font-weight:600}
 .demoTop+ .ticketRoot .ticketMore:has([hidden]){display:none}
-body:has(.showcaseBanner) .spaceBtn{background:var(--ok-wash);color:var(--ok)}
 @media(max-width:720px){
  .showcaseBanner{font-size:12px;letter-spacing:0;gap:6px;min-height:27px;padding:4px 8px}
  .showcaseBanner svg{display:none}
