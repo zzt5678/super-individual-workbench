@@ -535,7 +535,7 @@ test('工作台刚启动就开始干活：清理上次留下的，不会把这�
   // Left by a run that died: same workbench, but nobody watches it any more.
   const code=`const {openStore}=await import(${JSON.stringify(pathToFileURL(join(HERE,'src/store.mjs')).href)}),{createWorkshop}=await import(${JSON.stringify(pathToFileURL(join(HERE,'src/brain/workshop.mjs')).href)})
 createWorkshop({store:openStore(${JSON.stringify(b.data)}),home:${JSON.stringify(b.home)}}).run('private',${JSON.stringify(s.id)},{command:${JSON.stringify(DAEMON+'; sleep 60')}});setInterval(()=>{},1000)`
-  rmSync(join(dir,'pid'),{force:true});const kid=spawn(process.execPath,['--input-type=module','-e',code],{stdio:'ignore'});t.after(()=>kid.kill('SIGKILL'));assert.ok(await until(()=>existsSync(join(dir,'pid'))));const pid=Number(readFileSync(join(dir,'pid'),'utf8'));kid.kill('SIGKILL');await nap(2600);assert.ok(!gone(pid),'这一步要有一个留下来的程序')
+  rmSync(join(dir,'pid'),{force:true});const kid=spawn(process.execPath,['--input-type=module','-e',code],{stdio:'ignore'});t.after(()=>kid.kill('SIGKILL'));let pid=0;assert.ok(await until(()=>existsSync(join(dir,'pid'))&&(pid=Number(readFileSync(join(dir,'pid'),'utf8')))>1),'文件刚建好时还是空的，要等编号写进去');kid.kill('SIGKILL');await nap(2600);assert.ok(!gone(pid),'这一步要有一个留下来的程序')
   const w=b.again(),begun=w.start();await nap(wait)
   const [r,v]=await Promise.all([w.run(SP,s.id,{command:'sleep 1; echo 还在'}),w.serve(SP,s.id,{command:'exec python3 -m http.server $PORT --bind 127.0.0.1'})]);await begun
   assert.equal(r.out,'还在');assert.equal(v.service.state,'running');assert.equal(await open(v.service.port),true);assert.ok(await until(()=>gone(pid),20000),'上次留下的没有清掉');await w.close()

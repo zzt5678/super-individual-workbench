@@ -310,6 +310,28 @@ test('说了要做就做完：停在「接下来」会被接着推，做过几�
  const k=loopWith([{text:'三家都比过了，甲家最便宜。需要的话，我可以接着帮你拟一条询价的消息'}]);assert.match((await k.run()).text,/甲家最便宜/);assert.equal(k.log.length,1)
  let n=0;const j=loopWith([{text:'我先查一下'}],{emit:e=>{if(e.type==='step')n++}});assert.match((await j.run()).text,/我先查一下/);assert.equal(n,3,'推三次还只说不做，就把话照样给老板')
 })
+test('同一段回答不会重复：等老板回话的承诺不催；完整的回答只在后台问一次；真要接着办的，结果写在下面',async()=>{
+ const asks=async(...answers)=>{const ev=[];let n=0;const l=loopWith(answers.map(x=>()=>{n++;return x}),{emit:e=>ev.push(e)}),r=await l.run();paired(l.log);return {text:r.text,n,ev:ev.filter(e=>e.type!=='text'),log:l.log}}
+ for(const end of ['你把糯米每袋进价告诉我，我马上算出八折还剩多少毛利。','你先去处理人，回来跟我说一声伤者去了哪家医院，我接着记。','接下来要办的事，比如选址、办证，你说一声，我就记到这个项目里。','押金交不交，你定一下，我来安排赵强去办。','对方回了哪天付，发给我，我马上记进台账。']){
+  const x=await asks({text:'先别给八折。\n\n'+end});assert.equal(x.n,1,end);assert.equal(x.ev.length,0,end)
+  assert.equal((await asks({text:end})).n,1,end)
+ }
+ // Still pushed on: nothing here waits for him.
+ for(const end of ['这件事交给我，我马上整理。','你发来的图我收到了，我先看一下。','你定的规矩我记得，接下来我把报价算出来。']){const x=await asks({text:end},{text:'好了，一共 3 项。'});assert.equal(x.n,2,end);assert.equal(x.text,'好了，一共 3 项。')}
+ const long='**先救人。**\n\n1. 马上打 120，说清地址和伤情。\n2. 用干净的布按住伤口，别扶他起来走动。\n\n人送走以后，接下来我把这次受伤记进工作台。'
+ const a=await asks({text:long},{text:'不用改'});assert.equal(a.text,long);assert.equal(a.n,2);assert.deepEqual(a.ev.map(e=>e.type),['check','checked'])
+ const b=await asks({text:long},{text:long});assert.equal(b.text,long);assert.equal(b.ev.at(-1).text,long);assert.equal(b.ev.at(-1).more,undefined)
+ const c=await asks({text:long},{calls:[{name:'w'}]},{text:'已经记进工作台，也排了一次登高作业检查。'});assert.equal(c.text,long+'\n\n已经记进工作台，也排了一次登高作业检查。');assert.equal(c.ev.at(-1).more,'已经记进工作台，也排了一次登高作业检查。')
+ // The work is done and what he hears at the end is a whole new answer that itself ends in a promise: it is not thrown away.
+ const d=await asks({text:long},{calls:[{name:'w'}]},{text:'两件都记好了：\n- 受伤经过\n- 费用\n\n现在就整理成一页给你看。'});assert.match(d.text,/两件都记好了/);assert.match(d.text,/先救人/)
+})
+test('不管怎么来的，同一段回答在对话里只留一遍',async t=>{
+ const say='加好了，明天早上我先提醒你一次。';const x=await setup(t,script([()=>say])),r=await x.say('明早提醒我开会')
+ assert.equal(r.turn.items.filter(i=>i.k==='text').length,1);assert.equal(texts(r),say)
+ const whole='**一共欠 60,000 元。**\n\n- 甲店 40,000 元，过期 12 天\n- 乙店 20,000 元，过期 3 天\n\n先催甲店，金额大，拖得也久：'
+ let n=0;const y=await setup(t,script([()=>n++<2?whole:whole.replace(/：$/,'。')])),q=await y.say('谁欠我们钱')
+ assert.equal(q.turn.items.filter(i=>i.k==='text').length,1);assert.match(texts(q),/拖得也久。$/)
+})
 test('核对时老板看到的回答不会消失：不用改就留着，改了才换',async()=>{
  const ev=[],l=loopWith([{text:'一共 100 元。'},{text:'不用改'}],{review:(()=>{let n=0;return ()=>n++?'':{note:'核对一下',again:true}})(),emit:e=>ev.push(e)})
  assert.equal((await l.run()).text,'一共 100 元。');assert.deepEqual(ev.filter(e=>e.type!=='text').map(e=>e.type),['check','checked']);assert.equal(ev.at(-1).text,'一共 100 元。')

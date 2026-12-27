@@ -314,9 +314,10 @@ function run([wait,...names]){
  return ended.size+' '+now.length
 }`
 const me=win?-1:process.getuid()
+// E: on its way out (Mac). On a busy computer that takes a moment, and an 「ls」 was told it had left a program behind.
 async function processes(){
  const t=await quiet('ps',['-axo','pid=,pgid=,uid=,stat='])
- return t.split('\n').map(l=>l.trim().split(/\s+/)).filter(x=>x.length>3).map(([pid,group,uid,stat])=>({pid:+pid,group:+group,uid:+uid,dead:stat[0]==='Z'})).filter(r=>!r.dead&&r.pid>1)
+ return t.split('\n').map(l=>l.trim().split(/\s+/)).filter(x=>x.length>3).map(([pid,group,uid,stat])=>({pid:+pid,group:+group,uid:+uid,dead:stat[0]==='Z'||mac&&stat.includes('E')})).filter(r=>!r.dead&&r.pid>1)
 }
 const freeOn=p=>{try{const s=statfsSync(p);return s.bavail*s.bsize}catch{return Infinity}}
 // id: which workbench this is, so that after a crash the next start finds what the last one left. room, ate: when

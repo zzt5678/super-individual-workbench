@@ -147,6 +147,7 @@ test('待办：改一次就换新行，拿着旧编号也找得到；办完、�
  await w.good('update_work',{ref:old,action:'edit',due:'2026-12-30'});r=await w.good('update_work',{ref:old,action:'edit',due:'2026-12-31'});assert.equal(r.data.due,'2026-12-31');assert.equal(w.state.office.jots.filter(j=>!j.closed&&j.title==='买咖啡豆').length,1)
  r=await w.good('undo',{});assert.equal(r.data.now.due,'2026-12-30')
  await andBack(w,'update_work',{ref:old,action:'progress',note:'问过两家'});await andBack(w,'update_work',{ref:old,action:'done'});r=await andBack(w,'update_work',{ref:old,action:'edit',who:'灰鲸'});assert.match(r.data.ref,/^work:/);assert.equal(r.data.who,'灰鲸')
+ const sent=(await w.good('update_work',{ref:old,action:'edit',who:'灰鲸'})).data.ref,both=await andBack(w,'update_work',{ref:sent,action:'edit',due:'2027-01-03',detail:'要深烘的'});assert.match(both.receipts[0].text,/」改到1月3日，要求也改了/);assert.match((await andBack(w,'update_work',{ref:sent,action:'edit',detail:'要浅烘的'})).receipts[0].text,/」的要求改了/);await w.good('undo',{})
  await w.good('update_work',{ref:old,action:'cancel'});await andBack(w,'update_work',{ref:old,action:'restore'})
  await w.bad('update_work',{ref:old,action:'done'},/已办完/)
 })

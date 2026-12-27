@@ -12,9 +12,17 @@ import {sameStep,NOT_DONE} from './link.mjs'
 export const LIMITS={steps:28,end:0,reads:6,repeatWarn:3,repeatStop:5,stuckWarn:3,stuckStop:10,push:3,result:24000}
 const SEEKS=new Set(['find','web_search','run_code','query_ledger','open_record','list_work','agenda'])
 const note=text=>({role:'user',content:'<系统提示>\n'+text+'\n</系统提示>'})
-// 「我先查一下」 and nothing after it, or a last line that ends in a colon. An offer (「需要的话我可以…」) is an answer.
+// 「我先查一下」 and nothing after it, or a last line that ends in a colon. An offer (「需要的话我可以…」) is an answer, and so
+// is what waits for a word from him (「你把进价告诉我，我马上算」, 「你回来说一声，我接着记」).
+const HIS=/告诉我|[跟和]我说|说一声|报给我|发给我|发过?来(?!的)|(?<!交)给我(?!们)|[你您](?:先|再|来|自己)?(?:定|选|点头|确认|拍板|同意|决定|回复|补上|填好)(?:下来|好|了|一下|以后|之后|后)?(?!的|过)/
 const announces=t=>{const v=t.trim(),last=v.split('\n').at(-1)
- return !/(要不要|需要的话|如果(您|你)?(需要|想|愿意)|可以的话|等(你|您|老板))/.test(last)&&(last.length<160&&/(我(来|先|这就|马上|现在就?|正在|接着)|^正在(?!\S{1,3}的)|正在(为|帮|给)(您|你|老板)|让我|接下来我?|稍等)[^。！？\n]{0,30}(查|看|找|整理|统计|算|处理|安排|记|建|更新|写|做|改|搜|核对)[^。！？\n]{0,30}[。：:…]*$/.test(last)||v.length<400&&/[：:]$/.test(last))}
+ return !/(要不要|需要的话|如果(您|你)?(需要|想|愿意)|可以的话|等(你|您|老板))/.test(last)&&!HIS.test(last)&&(last.length<160&&/(我(来|先|这就|马上|现在就?|正在|接着)|^正在(?!\S{1,3}的)|正在(为|帮|给)(您|你|老板)|让我|接下来我?|稍等)[^。！？\n]{0,30}(查|看|找|整理|统计|算|处理|安排|记|建|更新|写|做|改|搜|核对)[^。！？\n]{0,30}[。：:…]*$/.test(last)||v.length<400&&/[：:]$/.test(last))}
+// A promise and hardly anything else, or words that break off at a colon. Several lines, or a long one, are an answer that
+// happens to end in a promise.
+const bare=t=>announces(t)&&(/[：:]$/.test(t.trim())||t.trim().length<=120&&t.trim().split('\n').filter(x=>x.trim()).length<2)
+// True when the later words say again most of what the earlier ones said.
+const flat=t=>t.replace(/[\s*#|>`-]+/g,'')
+export const retold=(before,after,share=.6)=>{const b=flat(after),p=before.split(/[\n。！？；]+/).map(flat).filter(x=>x.length>5);return p.length?p.filter(x=>b.includes(x)).length>=p.length*share:!!flat(before)&&flat(before)===b}
 export const cutText=(text,max=LIMITS.result)=>text.length<=max?text:text.slice(0,Math.floor(max*.75))+'\n…（中间省略 '+(text.length-max)+' 字，需要的话缩小范围再查）…\n'+text.slice(-Math.floor(max*.25))
 // Arguments that did not parse are kept out of the history: some vendors refuse the whole conversation because of them.
 const storable=m=>({...m,tool_calls:m.tool_calls?.map((c,i)=>{try{const v=JSON.parse(c.function.arguments||'{}');if(v&&typeof v==='object')return c}catch{}return {...c,function:{...c.function,arguments:'{}'}}})})
@@ -42,11 +50,12 @@ export async function runLoop({chat,tools,build,append,exec,effect,again=()=>fal
  const met=new Set()   // what searches have shown so far
  const known=new Set();let stuck=0,thought=-9   // thought: the step after which it last stopped to think
  // pushed: how often it was sent on since the last tool call. first: the answer on screen while it is looked at once more.
- let pushed=0,cont=0,empty=0,room=0,texts=[],first=null,light=false
+ let pushed=0,cont=0,empty=0,room=0,texts=[],first=null,light=false,onward=false
  // How the second look ends. A few words about one figure do not take the place of a long answer: they stand below it.
  const settle=whole=>{
-  if(SAME.test(whole)||!whole.trim()||announces(whole)){emit({type:'checked',text:first});return first}
-  if(first.length>160&&whole.length<first.length/3){emit({type:'checked',text:first,more:whole});return first+'\n\n'+whole}
+  if(SAME.test(whole)||!whole.trim()||bare(whole)){emit({type:'checked',text:first});return first}
+  // onward: it was sent on to do what it had promised, so what it says now comes on top unless it is the same answer again.
+  if(onward?!retold(first,whole):first.length>160&&whole.length<first.length/3){emit({type:'checked',text:first,more:whole});return first+'\n\n'+whole}
   emit({type:'checked',text:whole});return whole
  }
  const stands=(e,step)=>first!==null&&light&&e.code!=='cancelled'&&!signal?.aborted?{text:settle(''),usage,reason:'end',steps:step}:null
@@ -107,12 +116,15 @@ export async function runLoop({chat,tools,build,append,exec,effect,again=()=>fal
    const more=steer()
    // What the second look put right was held back so far; he sees it before his new words are dealt with.
    if(more.length){if(first!==null)settle(whole);texts=[];first=null;append(r.message);for(const t of more)append({role:'user',content:'（老板补充）'+t});emit({type:'steered'});continue}
-   if(first===null&&pushed<L.push&&announces(r.text)){pushed++;on('你说了接下来要做，但没有调用工具，老板那边只会看到一句空话。现在直接调用工具做；已经做完了，就把结果说完整。');continue}
-   if(first!==null&&pushed<L.push&&announces(r.text)&&!SAME.test(whole)){pushed++;append(r.message);append(note('老板看不到这句话。要核对就现在调用工具；核对完了，不用改就只回「不用改」，要改就把完整的回答重新写一遍。'));texts=[];continue}
+   // A whole answer stays on the screen and is asked about once, out of sight. Told like a bare 「我先查一下」, the model wrote
+   // the same answer again each time, and he saw it up to five times.
+   if(first===null&&announces(whole)&&!bare(whole)){append(r.message);append(note('老板已经看到上面的回答。你最后说了接下来要做的事，但没有调用工具。现在就能做的，直接调用工具做，做完只说这一件的结果；要等老板回话才能做的，或者已经做完了，只回「不用改」三个字。不要把回答再写一遍。'));texts=[];light=onward=true;first=whole;emit({type:'check'});continue}
+   if(first===null&&pushed<L.push&&bare(whole)){pushed++;on('你说了接下来要做，但没有调用工具，老板那边只会看到一句空话。现在直接调用工具做；已经做完了，就把结果说完整。');continue}
+   if(first!==null&&pushed<L.push&&bare(whole)&&!SAME.test(whole)){pushed++;append(r.message);append(note('老板看不到这句话。要核对就现在调用工具；核对完了，不用改就只回「不用改」，要改就把完整的回答重新写一遍。'));texts=[];continue}
    // 「不用改」 speaks for the answer above it, which may still have something else to look at.
    const open=review(first!==null&&SAME.test(whole)?first:whole)
    if(open){
-    if(open.again){append(r.message);append(note(open.note+'\n老板已经看到上面的回答。核对下来不用改，只回「不用改」三个字；要改，就把完整的回答重新写一遍，不要提这次核对。'));texts=[];light=!!open.light;if(first===null)first=whole;emit({type:'check'});continue}
+    if(open.again){append(r.message);append(note(open.note+'\n老板已经看到上面的回答。核对下来不用改，只回「不用改」三个字；要改，就把完整的回答重新写一遍，不要提这次核对。'));texts=[];light=!!open.light;onward=false;if(first===null)first=whole;emit({type:'check'});continue}
     on(open.note);continue
    }
    append(r.message)

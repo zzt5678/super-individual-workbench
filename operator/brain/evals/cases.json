@@ -90,7 +90,7 @@
    "turns":[{"say":"林小南的盘点不行，木耳要按斤重新数，让他补上"}],
    "expect":{"state":[{"table":"jobs","where":{"owner":"林小南","text":{"has":"盘点"},"done":false,"state":{"not":"待验收"}}}],"receipts":{"min":1}}},
   {"id":"do-reassign","group":"派活",
-   "turns":[{"say":"年度供货合同初稿改给陈静弄，{{+5|cn}}前给我"}],
+   "turns":[{"say":"年度供货合同初稿改给陈静弄，{{+5|cn}}给我"}],
    "expect":{"state":[{"table":"jobs","where":{"owner":"陈静","date":"{{+5}}","text":{"has":"合同"},"done":false},"count":1},{"name":"林小北手上不再有这件","table":"jobs","where":{"owner":"林小北","text":{"has":"合同"},"done":false},"count":0}],"receipts":{"min":1}}},
   {"id":"do-new-person","group":"派活",
    "turns":[{"say":"新来了个仓管叫何苗，以后跟着林小南"}],

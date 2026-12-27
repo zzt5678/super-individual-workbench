@@ -1,7 +1,7 @@
 // One turn of the built-in assistant, from the boss's words to the last receipt.
 // A turn runs on the server and keeps going when the page is closed; the page watches a numbered event list and can
 // pick it up again at any point. Everything the boss sees is also stored, so history looks the same after a restart.
-import {runLoop,tokensOf} from './loop.mjs'
+import {retold,runLoop,tokensOf} from './loop.mjs'
 import {brainError,BrainError,plain,roomOf,fitted,told} from './model.mjs'
 import {ID,UNKNOWN,newId} from './session.mjs'
 import {systemPrompt,contextBlock,COMPACT,tame} from './prompt.mjs'
@@ -185,6 +185,8 @@ export function createAgent({store,model,sessions,memory,tools,packs,routines=nu
    final=r.text;unheard=[];handOut(run)
    if(!final.trim()&&r.reason!=='stop')throw brainError('empty')
    if(final.trim()&&!live&&r.reason!=='stop')add(run,{k:'text',text:final})
+   // Whatever led to it, the same answer never stands there twice: the last one stays.
+   const told=turn.items.filter(x=>x.k==='text'&&x.text.trim());told.forEach((x,i)=>{if(told.slice(i+1).some(y=>retold(x.text,y.text,.7)))put(run,Object.assign(x,{text:''}))})
    turn.items=turn.items.filter(x=>x.k!=='text'||x.text.trim())
    turn.status=routine&&QUIET.test(final)&&!turn.items.some(x=>x.k!=='text'&&x.k!=='tool')?'quiet':'done'
   }catch(e){

@@ -825,7 +825,7 @@ function act(ctx,ref,a){
   return done()
  }
 }
-const changed=({newDue,newTitle,newBody,due,title,x,place})=>[newDue&&(due==='clear'?'不限日期了':'改到'+md(due)),newTitle&&'改名为'+say(title),newBody&&!newTitle&&'的要求改了',place&&'改挂到项目「'+place.name+'」'].filter(Boolean).join('，')
+const changed=({newDue,newTitle,newBody,due,title,x,place})=>[newDue&&(due==='clear'?'不限日期了':'改到'+md(due)),newTitle&&'改名为'+say(title),newBody&&!newTitle&&(newDue?'要求也改了':'的要求改了'),place&&'改挂到项目「'+place.name+'」'].filter(Boolean).join('，')
 W.push({name:'update_work',title:'改一件事',effect:'write',
  // Several things thrown away at once, or a long list changed at once, wait for the boss.
  effects:a=>{const n=uniq([...list(a?.refs),...(a?.ref?[a.ref]:[])]).length;return n>20||a?.action==='cancel'&&n>1?'confirm':'write'},
