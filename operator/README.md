@@ -38,4 +38,4 @@ node --test operator/tests/*.test.mjs
 
 ## 从 1.8 升级时要知道的
 
-2.0 只有一个助手，由上面的网关或专线开通。1.5 到 1.8 的部署卡、每日自动任务卡和 `/v1/assist` 服务已经不用，源码里也没有了。以前在服务器上装过那个服务（`studio-assist.service`，端口 4781）的，确认没有客户还在用 1.8 的卡以后，可以停掉它；账本自己留一份。专线的环境文件 `/etc/studio-assist/provider.env` 还在用，别一起删。
+2.0 只有一个助手，由上面的网关或专线开通。1.5 到 1.8 的部署卡、每日自动任务卡和 `/v1/assist` 服务已经不用，源码里也没有了。以前在服务器上装过那个服务（`studio-assist.service`，端口 4781）的，确认没有客户还在用 1.8 的卡以后，可以停掉它；账本自己留一份。专线的环境文件 `/etc/studio-assist/provider.env` 和它用的 Node（`/opt/studio-assist/node`）还在用，别一起删。

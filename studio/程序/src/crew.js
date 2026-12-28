@@ -13,7 +13,7 @@ const workWho=x=>!x?.owner&&x?.wait?.who?x.wait.who:cardOwner(x?.owner)
 const projectName=id=>id?p(id).name:'公司事务'
 const teamStat=id=>D.overview(s,id,d)
 const dayName=day=>!day?'未设期限':day===d?'今天':day===shift(d,1)?'明天':fmt(day)
-const entryName=v=>v.length>24?v.slice(0,23)+'…':v
+const entryName=t=>{const v=t.replace(/[，,、；;：:。\s]+$/,'')||t;return v.length>24?v.slice(0,23)+'…':v}
 const prefMotion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches
 function memberPhoto(a,size=''){
  if(a.avatar)return '<span aria-hidden="true" class="portrait '+size+'"><img data-file="'+h(a.avatar)+'" data-type="'+h(a.avatarType)+'" alt=""></span>'
@@ -68,10 +68,57 @@ function crewDetails(){
 }
 function teamWork(a,st){
  const labels={open:'手头工作',review:'等你验收',recent:'交回记录',assigned:'今天交代的事'}
- const tasks=st[crewFilter]||st.open
- return '<div class="teamWorkHeader"><h2>'+labels[crewFilter]+' <span>'+tasks.length+'</span></h2>'+b('全部记录','oFullPerson:'+a.id,'subAction','arrow-right')+'</div>'+
+ const tasks=st[crewFilter]||st.open,rest=a.left||!['open','assigned'].includes(crewFilter)?0:D.unsaid(s,a.id,d).length
+ return '<div class="teamWorkHeader"><h2>'+labels[crewFilter]+' <span>'+tasks.length+'</span></h2><span class="headActs">'+(rest>1?b('没发的 '+rest+' 件一起复制','oBundle:'+a.id,'workButton',sayIcon()):'')+b('全部记录','oFullPerson:'+a.id,'subAction','arrow-right')+'</span></div>'+
  (tasks.map((t,i)=>crewWorkRow(t,i)).join('')||'<div class="noCrewWork">'+ic('circle-check')+hint(({open:'没有未完成的工作。',recent:'最近 30 天还没有交付记录。',review:'暂时没有需要验收的交付。',assigned:deskSay('今天还没有给这位员工派活。')})[crewFilter])+'</div>')+
  ((a.left||!st.all.length)?'':b('处理反馈或整理资料','txChoose:'+a.id,'moreFeedback','layers'))
+}
+// What a button puts on the clipboard stands in front of it: the words for the employee, or the follow-up (chase).
+// A phone opens its own share sheet instead of copying, so there the button says so.
+const canShare=()=>typeof navigator!=='undefined'&&!!navigator.share&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+const sayWord=(resend=false)=>resend?(canShare()?'发修改要求':'复制修改要求'):canShare()?'发出去':'复制指令'
+const sayIcon=()=>canShare()?'send':'copy'
+function sayText(kind,id,chase=false,url=''){
+ if(kind==='work'){const x=assignment(id);return chase?nudgeText(x):D.broadcast(s,x,url,d)}
+ return taskMessage(byId(s.tasks,id),chase)
+}
+const sayLine=(kind,id)=>'<span class="sayLine">'+h(sayText(kind,id).replace(/\s*\n\s*/g,' '))+'</span>'
+// kept: the text as the boss last left it, shown again after a copy.
+function sayBox(kind,id,chase=false,status='',kept=''){
+ const x=kind==='work'?assignment(id):byId(s.tasks,id),resend=kind==='task'&&needsResend(x),sent=!!x.sent&&!resend,promised=kind==='work'&&sent&&!!D.waitOf(x)
+ const who=kind==='work'?workWho(x):u(x.owner).name,text=kept||sayText(kind,id,chase),open=!sent&&!chase
+ return '<section class="sayBox"><div class="sayHead"><b>'+h((promised?'催':'发给')+who+'的话')+'</b>'+(promised||resend||!sent&&(kind==='work'||x.state==='待接单')?'':'<div class="pills sayPick" role="group" aria-label="看哪一段">'+[['say','派活'],['nudge','催一下']].map(([k,n])=>'<button type="button" data-act="oSay:'+k+'" aria-pressed="'+((k==='nudge')===chase)+'">'+n+'</button>').join('')+'</div>')+'</div>'+
+  '<textarea id="changeMessage" aria-label="'+h('发给'+who+'的话')+'" rows="'+Math.min(12,text.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/32)),0))+'" maxlength="5000" data-card="1" data-'+(kind==='work'?'receipt':'task')+'="'+h(id)+'"'+(chase?' data-chase="1"':'')+'>'+h(text)+'</textarea>'+
+  '<div class="sayFoot"><p id="clipHint" class="hint" role="status">'+h(status||(chase?(sent?sentLabel(x,d)+'。':'')+'复制后记下今天催过。':sent?sentLabel(x,d):'可以先改字。复制后记成「已发出」。'))+'</p>'+(sent&&!promised&&!chase?b('改回还没发','oUnsent:'+kind+':'+id,'link'):'')+
+  b(canShare()?'发给'+who:chase?'复制这句':sayWord(resend),'txCopyDraft',open?'mainBtn':'plain',sayIcon())+'</div></section>'
+}
+// With pages for employees on the internet the message carries the address of this one, which has to be asked for.
+async function sayAddress(){
+ const el=$('changeMessage'),id=el?.dataset.receipt,was=el?.value
+ if(!id||el.dataset.chase||!receiver?.external)return
+ const info=await getFieldLink(assignment(id)).catch(()=>null)
+ if(info?.external&&el.isConnected&&el.value===was)el.value=sayText('work',id,false,info.url)
+}
+function saySwitch(chase){
+ const el=$('changeMessage'),box=el?.closest('.sayBox');if(!box)return
+ box.outerHTML=sayBox(el.dataset.receipt?'work':'task',el.dataset.receipt||el.dataset.task,chase);hydrate($('dlg').querySelector('.sayBox'));sayAddress()
+}
+// 「没发的几件一起复制」: one message instead of one for each.
+function bundleCard(who){
+ const list=D.unsaid(s,who,d);if(!list.length)return ownerToast('没有还没发的了')
+ openBox('发给'+cardOwner(who)+' · '+list.length+' 件事','<label>发给对方的话<textarea id="changeMessage" rows="'+Math.min(16,list.length*2+3)+'" maxlength="20000">'+h(D.bundle(s,who,d,list))+'</textarea></label><p id="clipHint" class="hint" role="status">可以先改字。复制后，这 '+list.length+' 件都记成「已发出」。</p>','','',true)
+ viewActions('<span class="spacer"></span>'+b(canShare()?'发给'+cardOwner(who):'复制指令','oBundleCopy:'+who,'mainBtn',sayIcon()))
+}
+async function bundleCopy(who,node){
+ const list=D.unsaid(s,who,d),done=await handOver($('changeMessage').value,node);if(!list.length)return
+ if(!done)return offerManual('oBundleSent:'+who,'复制好、发出去以后，点这里记一下')
+ return bundleSent(who,'已复制，请粘贴发送。')
+}
+async function bundleSent(who,said=''){
+ const list=D.unsaid(s,who,d);if(!list.length)return
+ const mark=undo=>list.reduce((p,r)=>p.then(()=>save({type:r.kind==='work'?'d-mark-sent':'o-mark-sent',id:r.id,...(undo?{undo:true}:{time:clockNow()})})),Promise.resolve())
+ await mark(false)
+ ownerNotice(said+list.length+' 件都记成「已发出」了','撤回',()=>mark(true),'')
 }
 function crewWorkRow(t,i){
  const wo=t.sub?t:D.forTask(s,t.id)
@@ -82,12 +129,13 @@ function crewWorkRow(t,i){
  let side=''
  if(t.status==='review'||t.status==='blocked'&&wo)side=b(t.status==='blocked'?'看困难':'看结果',action,'workButton solid','eye')
  else if(!t.finished&&wo&&!D.canReceive(wo,d))side=b('更新填写页','txRenew:'+wo.id,'workButton','refresh-cw')
- else if(!t.finished&&wo)side=wo.sent?b('催一下','oNudge:work:'+wo.id,'workButton','bell'):b('发出去','oSend:work:'+wo.id,'workButton copyWe','send')
- else if(!t.finished)side=needsResend(t.t)?b('复制修改要求','oSend:task:'+t.id,'workButton copyWe','send'):t.status==='ready'&&!t.t.sent?b('发出去','oSend:task:'+t.id,'workButton copyWe','send'):b('催一下','oNudge:task:'+t.id,'workButton','bell')
+ else if(!t.finished&&wo)side=wo.sent?b('催一下','oNudge:work:'+wo.id,'workButton','bell'):b(sayWord(),'oSend:work:'+wo.id,'workButton copyWe',sayIcon())
+ else if(!t.finished)side=needsResend(t.t)?b(sayWord(true),'oSend:task:'+t.id,'workButton copyWe',sayIcon()):t.status==='ready'&&!t.t.sent?b(sayWord(),'oSend:task:'+t.id,'workButton copyWe',sayIcon()):b('催一下','oNudge:task:'+t.id,'workButton','bell')
  else side=ib('查看交付 '+title,action,'arrow-up-right')
  const due=(t.finished?fmt(t.finished)+' 完成':t.due?dayName(t.due)+(late?' 已逾期':'到期'):'未约时间')
  const went=!t.finished&&(wo?.status==='waiting'||t.t&&t.status!=='review'&&(t.t.sent||t.status==='ready'))?sentLabel(wo?.status==='waiting'?wo:t.t,d):''
- return '<article class="workLine" style="--row:'+Math.min(i,5)+'"><button data-act="'+h(action)+'" class="workCore"><span class="workMark '+cls+'">'+ic(t.sub?D.specs[t.kind].icon:t.finished?'check-check':t.status==='blocked'?'circle-alert':t.status==='review'?'clipboard-check':'file-text')+'</span><span><strong>'+h(title)+'</strong><small><b class="'+cls+'">'+h(tag)+'</b>'+h([projectName(t.project),due,went!==tag&&went].filter(Boolean).join(' · '))+'</small></span></button><div class="lineRight">'+side+'</div></article>'
+ const send=/data-act="oSend:(work|task):([^"]+)"/.exec(side),say=send?sayLine(send[1],send[1]==='work'?wo.id:t.id):''
+ return '<article class="workLine" style="--row:'+Math.min(i,5)+'"><button data-act="'+h(action)+'" class="workCore"><span class="workMark '+cls+'">'+ic(t.sub?D.specs[t.kind].icon:t.finished?'check-check':t.status==='blocked'?'circle-alert':t.status==='review'?'clipboard-check':'file-text')+'</span><span><strong>'+h(title)+'</strong><small><b class="'+cls+'">'+h(tag)+'</b>'+h([projectName(t.project),due,went!==tag&&went].filter(Boolean).join(' · '))+'</small>'+say+'</span></button><div class="lineRight">'+side+'</div></article>'
 }
 function updateCrew(mode){
  const list=$('teamRoster'),target=$('teamDetail')
@@ -126,7 +174,7 @@ function directMessage(label,content,extra='',ref=''){
  openBox(label,'<label>发给对方的消息<textarea id="changeMessage" rows="6" maxlength="5000">'+h(content)+'</textarea></label>'+
  (t?hintsBlock(hintsFor(t.title+' '+t.description,t.project),'txHint'):'')+(extra?toolsBar(extra):'')+'<p id="clipHint" class="hint" role="status">'+h(t?'可以先改字。复制或分享后记成「已发出」，没发的话会留在首页「派出去的活」里提醒你。':'可以先改字再复制，由你自己发送。')+'</p>')
  if(taskId)$('changeMessage').dataset.task=taskId
- viewActions('<span class="spacer"></span>'+b(t?'发给'+u(t.owner).name:'复制消息','txCopyDraft','mainBtn',typeof shareText==='function'?'send':'copy'))
+ viewActions('<span class="spacer"></span>'+b(t&&canShare()?'发给'+u(t.owner).name:'复制这段话','txCopyDraft','mainBtn',typeof shareText==='function'?'send':'copy'))
 }
 function orgLine(a){
  return row('组',crewTeam(a)||'没分组')+row('上级',leadName(a)||'没定')+b('改组和上级','oOrgEdit:'+a.id,'hit','users')
@@ -177,7 +225,7 @@ function regularCopy(t){
  if(t.finished||t.owner==='self'||t.state==='待验收')return ''
  const x=D.forTask(s,t.id)
  const forward=t.state==='待接单'
- return x?b('查看派活','txDetail:'+x.id,'link','file-text'):needsResend(t)?b('复制修改要求','oSend:task:'+t.id,'lineCopy','send'):forward&&!t.sent?b('发出去','oSend:task:'+t.id,'lineCopy','send'):b('催一下','oNudge:task:'+t.id,'lineCopy','bell')
+ return x?b('查看派活','txDetail:'+x.id,'link','file-text'):needsResend(t)?b(sayWord(true),'oSend:task:'+t.id,'lineCopy',sayIcon()):forward&&!t.sent?b(sayWord(),'oSend:task:'+t.id,'lineCopy',sayIcon()):b('催一下','oNudge:task:'+t.id,'lineCopy','bell')
 }
 function crewOpen(id,metric='open'){
  if(id){crewId=id;crewGroup=teamMember(id)?.left?'left':'all';crewSearch=''}

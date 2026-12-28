@@ -35,59 +35,162 @@ export const Dispatch=(()=>{
  const whoOf=(s,x)=>outside(x)?x.wait.who:x?.owner==='self'?'老板自己':s.people.find(v=>v.id===x?.owner)?.name||''
  const stage=x=>({waiting:waitOf(x)&&x.sent?'等对方':'等回复',review:'待验收',blocked:'遇到困难',done:'已收好',closed:'已撤回'})[x.status]
  const cleanLine=t=>t.trim().replace(/[，。！？；、,.!?\s]+$/g,'')
- // Strip the person's own name and a leading date that already equals the deadline.
- function cleanRequest(s,t,v){
-  const who=person(s,t.owner),names=who?Owner.callNames(who).own.concat(Owner.callNames(who).derived).sort((a,b)=>b.length-a.length):[]
-  let req=cleanLine(v)
-  // 「让橙鹿后天…」：开头的让 / 叫 / 请 / 找 跟着本人名字时一起去掉，免得写成「橙鹿，麻烦你让橙鹿…」。
- const lead=names.flatMap(n=>['','让','叫','找','请','帮我让','帮我叫'].map(p=>p+n)).find(x=>req.startsWith(x)&&req.length>x.length)
- if(lead)req=req.slice(lead.length).replace(/^[，,。 ：:、]+/,'')
-  const base=t.assigned||t.created
-  if(t.due&&base){
-   const lead=Owner.when(req,base).hits.find(x=>x.index===0)
-   if(lead&&lead.date===t.due&&req.length>lead.length+1&&!/^(?:上午|下午|晚上|中午|早上|傍晚|凌晨|[\d一二三四五六七八九十两]+\s*[点:：])/.test(req.slice(lead.length)))req=req.slice(lead.length).replace(/^[，、 ]+/,'')
-  }
-  return req||cleanLine(v)
+ // ---------- the words that go out ----------
+ // The boss's own sentence goes out as he said it: no day is rewritten and nothing is cut. Only the name of the one it is
+ // said to is not repeated. Sent on a later day, a note behind the words tells when they were said (「明天」 of last week).
+ // The deadline is written out when the sentence does not name it itself, when it was moved, and when it is over.
+ const md=v=>Number(v.slice(5,7))+'月'+Number(v.slice(8))+'日'
+ const meant=(text,base)=>Owner.when(text,base).hits.filter(x=>x.date&&(x.kind==='due'||x.kind==='guess'))
+ // The entry at which the words of today were written: the first one, or the last time they were rewritten.
+ const wrote=t=>{const all=t.logs||t.events||[],i=all.findIndex(x=>/要求已改/.test(x.note||x.body||''));return {entry:all[i<0?all.length-1:i]||{},owner:(i<0?[...all].reverse():all.slice(0,i+1).reverse()).map(x=>x.owner).find(k=>k&&k!=='self')||''}}
+ const first=t=>(t.logs||t.events||[]).at(-1)||{},known=t=>waitOf(t)?.on||t.heard
+ // Records of 1.8 did not keep the day it was said: when the deadline was over before the job was even written down, it is
+ // the one day from which the words lead to that deadline (明天). Several such days (周五前, 月底前): not known.
+ function heard(t){
+  const base=known(t)||t.created||first(t).on||t.assigned,due=first(t).due||t.due,text=t.said||t.description||t.body||''
+  if(known(t)||!base||!due||due>=base)return base
+  const days=meant(text,base).length?Array.from({length:32},(_,i)=>day(due,-i)).filter(on=>meant(text,on).some(x=>x.date===due)):[]
+  return days.length===1?days[0]:base
  }
- // A message is said to the person: 「蓝雀尚未交」 in his own message reads 「你尚未交」.
+ // Nobody wrote the day down and the words do not lead to the deadline it began with: the day is not known.
+ const unsure=(t,text)=>{const due=first(t).due||t.due,hits=known(t)?[]:meant(text,heard(t));return !!due&&hits.length>0&&!hits.some(x=>x.date===due)}
+ const RELATIVE=/(?<![每小老阿])(?:周|星期|礼拜)[一二三四五六日天末]|(?:(?<!一)下|[上本这])[个一]?(?:周(?![报边围转期年])|星期|礼拜|月)|今[天日晚早儿年]|明[天日早晚儿年]|昨[天日晚早]|前天|后[天年]|去年|月[底初末]|年[底初末]|[\d一二两三四五六七八九十半]\s*个?(?:天|周|星期|礼拜|月)(?:之|以)?[内后前]|刚才|刚刚/
+ // Any wording of a time to come, also without a clear day (半个月内, 年前, 每周五, 有空, 等客户确认了再发). With one of these in the words, a day
+ // nobody chose is not told to him. 「昨天那张图」 is no such wording.
+ // Where it belongs to the name of a thing (这个月的考勤表, 每日报表, 春节海报, 回头客) it says nothing about when.
+ const LOOSE=new RegExp('(?:'+RELATIVE.source+'|半个?月|半年|工作日(?!志)|年[前后内]|(?:节|元旦|春节|国庆|中秋|五一|端午|清明)(?:前后?|后|期间)|季度|每隔?[一二两三四五六七\\d]?个?(?:天|周|星期|礼拜|月|年|晚|早)|(?:每日|天天)(?=[都要把早晚，,]|上午|下午|下班)|[这过明后][几两后][两几]?天|有空|方便时|不急|回头(?!客)|[之以]后|后再)(?!的|\\S{0,3}(?:报表|报告|表|单|总结|海报))|(?:^|[\\s，,。；;：:])先?等.{1,14}(?:再|后|了)')
+ const ahead=(text,base)=>Owner.when(text,base).hits.filter(x=>x.kind==='past').reduce((v,x)=>v.replace(x.text,' '),text).replace(/昨[天日晚早]|前天|去年|刚才|刚刚|上[个一]?(?:周|星期|礼拜|月)/g,' ')
+ const nobody=(t,text)=>!!t.guess&&!meant(text,heard(t)).some(x=>x.date===t.due)&&(meant(text,heard(t)).length>0||LOOSE.test(ahead(text,heard(t))))
+ // one: the sentence is all he gets about the deadline, so 「周五」 is given its date on the first day too.
+ function noted(t,text,d,one=false){
+  const base=heard(t),late=!!d&&!!base&&base<d&&RELATIVE.test(text);if(!base||!late&&!one||unsure(t,text))return ''
+  const x=t.due&&!(d&&t.due<d)&&meant(text,base).find(x=>x.kind==='due'&&x.date===t.due&&RELATIVE.test(x.text)),core=x?x.text.replace(/\s*(?:之前|以前|前|截止|为止)$/,''):''
+  const which=!x?'':/(?:周|星期|礼拜)\s*[一二三四五六日天]$/.test(core)?core+'是'+md(x.date):late||/[内后]$/.test(core)&&/天|日|周|月/.test(core)&&!/^大?后天$/.test(core)?'「'+x.text+'」指'+md(x.date):''
+  const said=[late?md(base)+'说的':'',which].filter(Boolean).join('，')
+  return said?'（'+said+'）':''
+ }
+ // What there is to say about the deadline: late | plain | moved (the words name another day), or '' when the sentence
+ // says it already. Nobody chose `guess`: it only stands in the records, and the days in the sentence are the ones that count.
+ function timing(t,text,d,one){
+  const hits=meant(text,heard(t)),was=wrote(t).entry.due
+  if(!t.due)return was&&hits.some(x=>x.date===was)?'open':''
+  if(nobody(t,text))return ''
+  if(d&&t.due<d)return 'late'
+  const named=hits.some(x=>x.date===t.due);if(!hits.length||named&&!one)return 'plain'
+  if(named)return was&&was!==t.due?'moved':''
+  return one&&!known(t)&&t.created&&t.due===day(t.created,1)?'':'moved'
+ }
+ // What somebody is asked to do begins with one of these; before the name of a thing (灯具下单表) 「麻烦你」 is no sentence.
+ const DO=/^(?:把|将|帮|(?:去(?!年)|给(?!\S{1,8}的)|跟|再|先(?!生)|抽空|核对|整理|确认|联系|安排|准备|检查|更新(?!版)|修改|复核|通知|统计|盘点|跟进|处理|完成|提交|测量|补充(?!协议|合同|说明))(?!表|单|清单|记录|报告))/
+ const STEP=/^(?:[看量画出改做发问催找买订约拍写查送拿打到来带盯列算定选拆装贴补收交搬试报和在](?!了|\S{0,3}的)|今[天日晚]|明[天日早晚]|大?后天|[下本这]?个?(?:周|星期|礼拜))/
+ const WHEN=/^(?:今[天日晚]|明[天早晚]|大?后天|(?:下|本|这)?个?(?:周|星期|礼拜)[一二三四五六日天])(?:早上|上午|中午|下午|晚上)?(?:之前|以前|前)?/
+ const wish=v=>/^(?:请(?!假|柬|示)|麻烦|[你您])/.test(v)?v:(DO.test(v.replace(WHEN,''))?'麻烦你':'有件事麻烦你：')+v
+ // 「你把…」 becomes 「麻烦你把…」. 「你周四来公司」, 「你俩」 and 「你那边」 are said to him already and stay.
+ function bare(v){
+  const text=v.replace(/^(?:你好|您好|在吗)[，,。！!？?\s]+/,''),rest=text.replace(/^(?:(?:请|麻烦|辛苦|劳烦)+[你您]?|[你您])\s*/,'')
+  return rest!==text&&DO.test(rest)?rest:text
+ }
+ const quote=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+ // Takes the name of the one it was said to from the beginning, where it is plain that he is spoken to (a pause, 「你」, 「把」,
+ // something to do). was: that one had the job before and no longer has it.
+ // `whole`: an explanation under a title, where 「请到现场核对…」 is a sentence of its own.
+ function address(s,t,v,whole=false){
+  const req=cleanLine(v),said='[\\s，,：:]|你|您|请(?!假|柬|示)|把|将',asked=said+'|'+DO.source.slice(1)+'|'+STEP.source.slice(1)
+  const names=[...new Set([t.owner,...(t.logs||t.events||[]).map(x=>x.owner)])].map(k=>s.people.find(p=>p.id===k)).filter(Boolean).flatMap(p=>{
+   const c=Owner.callNames(p),now=p.id===t.owner
+   // 王总 and 张工 are often a client with the same surname: only with a pause or 「你」 after it is it said to him.
+   return [...c.own.map(n=>[n,whole?'(?='+said+')':'(?='+asked+')',now,true]),...c.derived.map(n=>[n,/[总工哥姐]$/.test(n)?'(?=[\\s，,：:]|你|您)':whole?'(?=[\\s，,：:]|你|把|将)':'(?='+asked+')',now,false])]
+  }).sort((a,b)=>b[0].length-a[0].length)
+  // 「周四前橙鹿把清单给我」: the day stays, the name goes.
+  const day=whole?0:meant(req,heard(t)||'2026-01-01').find(x=>x.index===0)?.length||0
+  for(const at of day?[0,day]:[0])for(const [n,after,now,own] of names){
+   const rest=req.slice(at),q=quote(n)
+   const m=new RegExp('^(?:(?:跟|和|给)'+q+'(?:说|讲)(?![好过的定清了完]|明(?![天日早晚]))(?:一声|一下|下)?|(?:@|(?:你好|您好)[，,\\s]*|麻烦请|请麻烦|(?:帮我)?(?:让|叫|找|请|麻烦|辛苦|劳烦|安排|提醒|通知|告诉))?'+q+after+(own&&now?'|@'+q:'')+')[，,。\\s：:、]*').exec(rest)
+   // 「橙鹿请假了，你去一趟工地」 handed on: he is who it is about, not who is spoken to.
+   if(m&&!now&&!/^[\s，,：:你您]/.test(rest.slice(rest.indexOf(n)+n.length))&&/[你您]/.test(rest.slice(m[0].length)))return {text:req,was:true}
+   if(m&&rest.length>m[0].length)return {text:req.slice(0,at)+rest.slice(m[0].length),was:!now}
+   if(!whole&&!at&&now&&own&&new RegExp('^'+q+'(?:那边|这边|家[里的]|说的|的)').test(rest))return {text:'你'+rest.slice(n.length),was:false}
+  }
+  return {text:req,was:false}
+ }
+ // 橙鹿灯具下单表, 橙鹿、蓝雀明天去工地, 李娜老师…, 白云大厦的钥匙 (for 白云): his name begins the sentence and may be a part of
+ // it. Then the sentence goes out as it is, without a second name in front.
+ const called=(s,t,v)=>{const p=person(s,t.owner);return !!p&&Owner.callNames(p).own.some(n=>v.startsWith(n))}
+ // The whole request when the boss said it in one go, '' when there is a title and a separate explanation. A line that
+ // came in from a chat has a title too, but only as a part of its beginning: 「你把五金清单整理一下，周五前给我」.
+ function spoken(s,t,title,body){
+  const all=bare(address(s,t,body).text)
+  if(title===body||!!t.said&&t.said===body&&!(t.logs||t.events||[]).some(x=>/标题改为/.test(x.note||x.body||''))||title.endsWith('…')&&body.startsWith(title.slice(0,-1)))return all
+  const at=all.replace(/\s/g,' ').indexOf(bare(address(s,t,title).text).replace(/\s/g,' '))
+  return at<0||/[，,。；;：:\n]/.test(all.slice(0,at))?'':all
+ }
+ // It was said to somebody else, and 「你上次做的报价」 is still his: the new one is told so.
+ function before(s,t,body){
+  const {text,was}=address(s,t,body),had=wrote(t).owner,who=had!==t.owner&&s.people.find(p=>p.id===had)
+  return who&&(was||t.said===body)&&/[你您]/.test(bare(text))?who.name:''
+ }
+ const ask=(s,t,one,body)=>{const who=before(s,t,body);return who?'这件事原来是跟'+who+'说的，请你接手：'+one:wish(one)}
+ // A message is said to the person: 「蓝雀尚未交」 in his own message reads 「你尚未交」. Only his real name, and not where it is
+ // a place, a flower or the weather (朝阳区, 建国路, 海棠花, 有小雨).
  function toYou(s,t,text){
   const who=person(s,t.owner)
   if(!who)return text
-  const c=Owner.callNames(who),names=[...c.own,...c.derived].filter(n=>n.length>=2).sort((a,b)=>b.length-a.length)
   let out=String(text)
-  for(const n of names)out=out.split(n).join('你')
+  for(const n of Owner.callNames(who).own.sort((a,b)=>b.length-a.length))out=out.replace(new RegExp(quote(n)+'(?![东西南北中]?[大小]?(?:[路道街区店镇村桥县市巷里石山]|大厦|书店|广场|医院|学校|花|机场|酒店))','g'),(m,at,all)=>/[有下]/.test(all[at-1]||'')&&/^(?:$|[\s，,。；;！!？?])/.test(all.slice(at+m.length))?m:'你')
   return out.replace(/你你+/g,'你')
  }
- // A sentence that still names another day than the deadline must not get a second, conflicting date.
- const clash=(t,text)=>!!(t.due&&(t.assigned||t.created)&&Owner.when(text,t.assigned||t.created).hits.some(x=>x.date&&(x.kind==='due'||x.kind==='guess')&&x.date!==t.due))
+ // What the assistant noted for the boss (「（12月28日进展：…）」, brain/tools.mjs) stays with him.
+ const request=v=>String(v||'').replace(/\n（\d+月\d+日进展：[\s\S]*?）(?=\n|$)/g,'')
+ function detailed(s,t,body){
+  const who=before(s,t,body)
+  // A new title does not rewrite the sentence it was taken from: that one follows as what it is.
+  const renamed=!who&&!!t.said&&t.said===body&&(t.logs||t.events||[]).some(x=>/标题改为/.test(x.note||x.body||''))
+  return (who?'原来是跟'+who+'说的：':renamed?'原来说的是：':'')+toYou(s,t,address(s,t,body,true).text)
+ }
+ // Does a correction name the day the new version is wanted (明天给我, 周一前), or only a day (今天客户看了)?
+ const wants=(text,base)=>meant(text,base).some(x=>/[前内止]$/.test(x.text)||/^[^，,。；;！!？?\n]{0,14}(?:给我|发我|交|要(?!求)|改好|弄好|做好|补上|发(?:给|来|到)|送|[改重再补画出做拍量带](?![了过的得出来]))/.test(text.slice(x.index+x.length)))
+ // What to say about the deadline of the next version. later: the deadline was changed after the correction.
+ function nextDay(t,text,on,d,later){
+  const words=cleanLine(t.title)+'\n'+(t.description||t.body||'')
+  // Nobody chose the day in the records. What his words named is said, or nothing.
+  if(!later&&nobody(t,words)){const x=wants(text,on)?'':meant(words,heard(t)).filter(x=>x.kind==='due').at(-1)?.date;return {by:x&&!(d&&x<d)?x===d?'今天':'最晚'+md(x):'',firm:false}}
+  const v=timing({...t,heard:on,guess:false,...(t.logs?{logs:[]}:{events:[]})},wants(text,on)?text:'',d,true),told=v==='plain'||v==='moved'&&later
+  return {by:told?(t.due===d?'今天':'最晚'+md(t.due)):'',firm:v==='moved'&&later}
+ }
+ // The correction that still has to be made. Moving the deadline afterwards does not take it back.
+ function correction(t){
+  const x=(t.logs||[]).find(x=>!x.undone&&!(['reassign','edit'].includes(x.action)&&x.owner===t.owner))
+  return x?.action==='return'&&(!x.owner||x.owner===t.owner)?x:null
+ }
  function message(s,t,d,follow=false){
   const name=get(s.people,t.owner).name,proj=get(s.projects,t.project).name
-  const deadline=t.due?Number(t.due.slice(5,7))+'月'+Number(t.due.slice(8))+'日':''
-  const latest=t.logs.find(x=>!x.undone),mod=latest?.action==='return'
-  const subject=cleanLine(t.title)
-  if(mod)return name+'，「'+proj+'」的'+subject+'麻烦再改一下。\n'+cleanLine(latest.body)+'。\n改好后把新版发我，谢谢。'
+  const deadline=t.due?md(t.due):'',title=cleanLine(t.title),subject=title+noted(t,title,d),mod=correction(t)
+  if(mod){
+   const at=t.logs.indexOf(mod),anew=t.logs.slice(0,at).some(x=>x.action==='edit'&&/要求已改/.test(x.body))?'\n要求也改了：'+detailed(s,t,t.description||'')+noted(t,t.description||'',d)+'。':''
+   const text=cleanLine(mod.body),on={...t,heard:mod.on},next=nextDay(t,text,mod.on,d,at>0)
+   return name+'，「'+proj+'」的'+subject+'麻烦再改一下。\n'+text+noted(on,text,d)+'。'+anew+'\n改好后'+next.by+'把新版发我，'+(next.firm?'日子以这个为准，':'')+'谢谢。'
+  }
   if(follow){
    return name+'，'+(subject.includes(proj)?'':'「'+proj+'」的')+subject+'，目前进展怎么样？'+(t.state==='受阻'?'还差什么条件，需要我协调什么？':'有需要我配合的地方吗？')
   }
   // 受阻：不再把原来的要求「麻烦你」一遍，而是问卡在哪、要我协调什么（缺口 7）。
   if(t.state==='受阻'){
    const stuck=(t.logs||[]).filter(l=>l.state==='受阻'&&!l.undone&&l.body).reduce((a,l)=>!a||l.on>a.on?l:a,null)
-   const why=stuck&&cleanLine(stuck.body)!==cleanLine(t.description||'')?toYou(s,t,cleanLine(stuck.body)):''
+   const why=stuck&&cleanLine(stuck.body)!==cleanLine(t.description||'')?toYou(s,t,cleanLine(stuck.body))+noted({heard:stuck.on},stuck.body,d):''
    const when=deadline?(t.due<d?'原定'+deadline+'，你估计什么时候能做完？':'能赶上'+deadline+'吗？'):''
    return name+'，'+(subject.includes(proj)?'':'「'+proj+'」的')+subject+'卡住了'+(why?'：'+why:'')+'。\n还差什么条件、需要我协调什么，直接跟我说。'+when
   }
   // 聊天里同事自己答应的事（待确认转来，正文以「你答应的：」开头）：提醒他答应过什么，不再「麻烦你」一遍原话。
   if(/^你答应的：/.test(t.description||'')){
    const when=deadline?(t.due<d?'原定'+deadline+'，现在进展怎么样？':t.due===d?'今天能发我吗？':'最晚'+deadline+'发我。'):'做完发我。'
-   return name+'，你答应的「'+(subject.includes(proj)||!t.project?'':proj+'的')+subject+'」，'+when+'有困难及时跟我说。'
+   return name+'，'+(giver(s,t)?giver(s,t)+'原来':'你')+'答应的「'+(subject.includes(proj)||!t.project?'':proj+'的')+title+'」'+(giver(s,t)?'，请你接手':'')+noted(t,title,d)+'，'+when+'有困难及时跟我说。'
   }
-  let req=cleanLine(t.description||t.title)
-  const canonical=t.title===t.description||!!t.said&&t.said===t.description||t.title.endsWith('…')&&t.description.startsWith(t.title.slice(0,-1))
-  const prefix=req.includes(proj)&&canonical?'':'「'+proj+'」'
-  if(canonical)req=cleanRequest(s,t,req)
-  const head=name+'，'+(prefix?prefix+'这边，':'')+(canonical?(req.startsWith('请')||req.startsWith('麻烦')?'':'麻烦你')+req:'麻烦你'+subject)
-  const detail=canonical||cleanLine(t.title)===req?'':'\n'+toYou(s,t,req)+'。'
-  const date=deadline&&!(canonical&&clash(t,req))?(t.due<d?(t.sent?'原定'+deadline+'，请告诉我现在进展和预计完成时间。':'原定'+deadline+'，已经晚了，请看看最快什么时候能交，告诉我一声。'):t.due===d?'请今天把结果发我。':'请最晚'+deadline+'把结果发我。'):'做完把结果发我。'
+  const body=t.description||t.title,one=spoken(s,t,t.title,body),more=one||title===cleanLine(body)?'':detailed(s,t,body)
+  const said=one||(more?title:subject),prefix=said.includes(proj)?'':'「'+proj+'」'
+  const head=one&&called(s,t,one)&&!before(s,t,body)?(prefix?prefix+'这边，':'')+one+noted(t,one,d,true):name+'，'+(one||wish(said).startsWith('麻烦你')?(prefix?prefix+'这边，':'')+(one?ask(s,t,one,body)+noted(t,one,d,true):wish(said)):(prefix?prefix+'的':'')+said+'，麻烦你办一下')
+  const detail=more?'\n'+more+noted(t,title+'\n'+more,d)+'。':''
+  const when=timing(t,one||title+'\n'+more,d,!!one),which=when==='moved'?'，交的日子以这个为准':''
+  const date=when==='late'?(t.sent?'原定'+deadline+'，请告诉我现在进展和预计完成时间。':'原定'+deadline+'，已经晚了，请看看最快什么时候能交，告诉我一声。'):when==='open'?'交的日子不按原来说的，做完把结果发我。':!when?'做完把结果发我。':t.due===d?'请今天把结果发我'+which+'。':'请最晚'+deadline+'把结果发我'+which+'。'
   return head+'。'+detail+'\n'+date+'有困难及时跟我说。'
  }
  function suggestion(s,x){
@@ -128,18 +231,50 @@ export const Dispatch=(()=>{
  const code=x=>'GD-'+x.id.replace(/[^a-zA-Z0-9]/g,'').slice(-9).toUpperCase()+'-'+x.round
  function fields(kind,problem){return problem?blocked:specs[kind].fields}
  function exposed(x){
-  return {format:'studio.card/1',code:code(x),label:specs[x.kind].label,title:x.title,body:x.body,due:x.due,correct:x.correct||'',expires:x.expires,fields:fields(x.kind,false),blocked}
+  return {format:'studio.card/1',code:code(x),label:specs[x.kind].label,title:x.title,body:request(x.body),due:x.due,correct:x.correct||'',expires:x.expires,fields:fields(x.kind,false),blocked}
  }
- function broadcast(s,x,url=''){
+ const again=(x,d)=>x.correct?'这次请补充：'+x.correct+noted({heard:(x.events||[]).find(e=>e.action==='退回补充')?.on||x.assigned},x.correct,d):''
+ // The correction itself says by when, and nobody has moved the deadline since.
+ const dated=x=>{const i=x.correct?(x.events||[]).findIndex(e=>e.action==='退回补充'):-1;return i>=0&&wants(x.correct,x.events[i].on)&&!x.events.slice(0,i).some(e=>/约定日期改为/.test(e.note))}
+ // Handed in by him and sent back: what he is asked now is the correction, not the first request over again.
+ function redo(x,d){
+  const i=(x.events||[]).findIndex(e=>e.action==='退回补充'),was=x.history?.[0];if(!x.correct||i<0||x.kind!=='task'||was?.owner!==x.owner)return null
+  const newer=x.events.slice(0,i),next=nextDay(x,x.correct,x.events[i].on,d,newer.some(e=>/约定日期改为/.test(e.note)))
+  // He was stuck and handed nothing in: when its day has passed meanwhile, he is asked for a new one.
+  const stuck=!!was.submission?.blocked,late=stuck&&!next.by&&!!d&&!!x.due&&x.due<d&&!wants(x.correct,x.events[i].on)&&!nobody(x,x.title+'\n'+(x.body||''))
+  return {line:stuck?'麻烦接着办':'麻烦再改一下',by:late?'原定'+md(x.due)+'，最快什么时候能给我，说一声':next.by?(next.by==='今天'?'今天给我':next.by+'交给我')+(next.firm?'，日子以这个为准':''):'',anew:newer.some(e=>/要求已改/.test(e.note))}
+ }
+ // The hints added to a request (withHints) stand behind the sentence and its deadline.
+ const parted=v=>{const i=v.indexOf('\n\n这次要注意：');return i>0?[v.slice(0,i),v.slice(i+2)]:[v,'']}
+ // d: today, so that work whose day has passed is not asked for by that day.
+ function broadcast(s,x,url='',d=''){
   const personName=x.owner==='self'?'':outside(x)?x.wait.who+'，':get(s.people,x.owner).name+'，'
-  const due=Number(x.due.slice(5,7))+'月'+Number(x.due.slice(8))+'日'
+  const due=md(x.due),[body,tips]=parted(request(x.body)),title=cleanLine(x.title),task=x.kind==='task',back=redo(x,d)
   const footer=url?'做完在这个页面里交给我，有困难也可以在里面说：\n'+url:'做完直接回我消息就行，有困难也直接说。'
-  const short=x.kind==='task'&&(x.title===x.body||!!x.said&&x.said===x.body),subject=short?cleanRequest(s,x,x.body):x.title
-  const conflict=short&&clash(x,subject)
-  const promised=/^你答应的：/.test(x.body||'')
-  const line=promised?personName+'你答应的「'+x.title+'」，最晚'+due+'交给我。':conflict?personName+(/^(请|麻烦)/.test(subject)?'':'麻烦你')+subject+'，做完交给我。':short?personName+(/^(请|麻烦)/.test(subject)?'':'麻烦你')+subject+'，最晚'+due+'交给我。':personName+'麻烦帮我看一下「'+x.title+'」，'+due+'前给我回个话。'
+  const promised=/^你答应的：/.test(body),one=task&&!promised?spoken(s,x,x.title,body):'',more=one||promised?'':task?detailed(s,x,body):body
+  const when=dated(x)?'':timing(x,promised?'':one||title+'\n'+more,d,!!one),by=when==='late'?'。原定'+due+'，已经晚了，最快什么时候能给我，说一声。':!when?'。':when==='moved'?'。交的日子以'+due+'为准。':'，最晚'+due+'交给我。'
+  const line=back?personName+'「'+title+'」'+noted(x,title,d)+back.line+(back.by?'，'+back.by:'')+'。':promised?personName+(giver(s,x)?giver(s,x)+'原来答应的「'+x.title+'」，请你接手':'你答应的「'+x.title+'」')+noted(x,title,d)+by:one?(called(s,x,one)&&!before(s,x,body)?one:personName+ask(s,x,one,body))+noted(x,one,d,true)+by:task?personName+'「'+title+'」麻烦你办一下'+by:personName+'麻烦帮我看一下「'+x.title+'」，'+(d&&x.due<d?'原定'+due+'，已经晚了，最快什么时候能给我回个话，说一声。':due+'前给我回个话。')
   // BOSS-11: reads like a person talking; the reply code is one quiet line at the end, no fill-in template.
-  return [line,short||promised?'':x.body,x.correct?'这次请补充：'+x.correct:'',footer,...(url?[]:['（编号【'+code(x)+'】，回复时带上方便我对上）'])].filter(Boolean).join('\n')
+  return [line,back?(back.anew?'要求也改了：'+(one||more)+noted(x,one||more,d):''):more?more+noted(x,title+'\n'+more,d):'',again(x,d),tips,footer,...(url?[]:['（编号【'+code(x)+'】，回复时带上方便我对上）'])].filter(Boolean).join('\n')
+ }
+ // Whose promise it was, when somebody else has the job now.
+ const giver=(s,x)=>{const k=first(x).owner;return k===x.owner||k===undefined?'':s.people.find(p=>p.id===k)?.name||'对方'}
+ // Everything one person has not been told about yet, soonest first; and one message that says all of it.
+ const unsaid=(s,who,d)=>[
+  ...s.tasks.filter(t=>t.owner===who&&!t.finished&&t.state==='待接单'&&!t.sent&&!t.wait&&!resendTask(t)&&!forTask(s,t.id)&&!s.projects.find(p=>p.id===t.project)?.closed).map(x=>({kind:'task',id:x.id,x})),
+  ...state(s).work.filter(x=>x.owner===who&&x.status==='waiting'&&!x.sent&&canReceive(x,d)).map(x=>({kind:'work',id:x.id,x}))
+ ].sort((a,b)=>(a.x.due||'9999').localeCompare(b.x.due||'9999'))
+ function bundle(s,who,d,list=unsaid(s,who,d)){
+  const flat=v=>v.replace(/\s*\n\s*/g,' ')
+  const lines=list.map(({kind,x},i)=>{
+   const [body,tips]=parted(request(kind==='task'?x.description:x.body)||x.title),back=kind==='work'?redo(x,d):null,title=cleanLine(x.title),proj=s.projects.find(p=>p.id===x.project)?.name||''
+   const one=kind==='work'&&x.kind!=='task'?'':spoken(s,x,x.title,body),more=one||cleanLine(body)===title?'':detailed(s,x,body),who=one&&before(s,x,body)
+   const words=flat((who?'原来是跟'+who+'说的：':'')+(one||title+(more?'：'+more:''))),when=kind==='work'&&dated(x)?'':timing(x,words,d,!!one)
+   const by=!when?'':when==='open'?'日子不按原来说的':when==='late'?'原定'+md(x.due)+'，已经晚了':(x.due===d?'今天给我':'最晚'+md(x.due))+(when==='moved'?'，以这个日子为准':''),tail=[noted(x,words,d,!!one).slice(1,-1),by].filter(Boolean).join('；')
+   if(back&&!back.anew)return (i+1)+'. '+(proj&&!title.includes(proj)?'「'+proj+'」':'')+title+'，'+back.line+(back.by?'（'+back.by+'）':'')+'。'+again(x,d)
+   return (i+1)+'. '+(proj&&!words.includes(proj)?'「'+proj+'」':'')+words+(tail?'（'+tail+'）':'')+(x.correct?'。'+again(x,d):'')+(tips?'。'+flat(tips):'')
+  })
+  return get(s.people,who).name+'，这 '+list.length+' 件事麻烦你：\n'+lines.join('\n')+'\n做完一件就发我一件，有困难及时跟我说。'
  }
  // plain: the employee's own words without the form. The whole text is the 交回内容, other fields may stay empty.
  function response(kind,data){
@@ -220,10 +355,10 @@ export const Dispatch=(()=>{
   ok(person(s,owner),'请选择在岗员工')
   const kind=t?'task':src?.kind||c.kind
   ok(Object.hasOwn(specs,kind),'请选择工作类型')
-  const due=str(c.due||day(d,1),10)
-  ok(/^\d{4}-\d{2}-\d{2}$/.test(due)&&Number.isFinite(Date.parse(due))&&day(due,0)===due&&due>=d&&due<=day(d,365),'请核对截止日期，范围为今天起一年内')
-  const x={id,owner,project,kind,sent:t?.sent||'',sentTime:t?.sent?t.sentTime||'':'',nudges:t?.sent?(t.nudges||[]).slice(0,20):[],...(t?.said?{said:t.said}:c.said?{said:str(c.said,20000)}:{}),source:src?.key||'',task:t?.id||'',caseId:src?.caseId||'',version:src?.version||'',sourceAsset:src?.asset||'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due,7)}
-  if(c.jot){const jot=get(s.office?.jots||[],c.jot);ok(!jot.closed,'这条随手记已处理');jot.closed=d;jot.dispatch=x.id}
+  const due=str(c.due||day(d,1),10),jot=c.jot?get(s.office?.jots||[],c.jot):null,noteDay=jot&&[c.body,c.said].includes(jot.body)?jot.on:''   // handed out as it was noted: 「明天」 counts from the day of the note
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(due)&&Number.isFinite(Date.parse(due))&&day(due,0)===due&&due>=(c.late===true?day(d,-3650):d)&&due<=day(d,365),'请核对截止日期，范围为今天起一年内')   // late: a job out of an older chat keeps the day it had
+  const x={id,owner,project,kind,sent:t?.sent||'',sentTime:t?.sent?t.sentTime||'':'',nudges:t?.sent?(t.nudges||[]).slice(0,20):[],...(t?.said?{said:t.said}:c.said?{said:str(c.said,20000)}:{}),source:src?.key||'',task:t?.id||'',caseId:src?.caseId||'',version:src?.version||'',sourceAsset:src?.asset||'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due>d?due:d,7),...(t?t.heard||!unsure(t,t.description||'')?{heard:heard(t)}:{}:{heard:[c.heard,noteDay].find(v=>isDay(v)&&v<d)||d}),...(!c.due||c.guess===true?{guess:true}:{})}
+  if(jot){ok(!jot.closed,'这条随手记已处理');jot.closed=d;jot.dispatch=x.id}
   stamp(x,d,'已准备填写页')
   r.work.unshift(x)
   return x
@@ -240,7 +375,7 @@ export const Dispatch=(()=>{
   ok(isDay(on)&&on<=d&&on>=day(d,-3650),'请核对对方答应的日子')
   const due=c.due===undefined||c.due===''?day(d,1):c.due
   ok(isDay(due)&&due>=day(d,-3650)&&due<=day(d,365),'请核对约定的日期')
-  const x={id,owner,project,kind:'task',sent:on,sentTime:'',nudges:[],wait:{on,...(who?{who}:{})},source:'',task:'',caseId:'',version:'',sourceAsset:'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due>d?due:d,7)}
+  const x={id,owner,project,kind:'task',sent:on,sentTime:'',nudges:[],wait:{on,...(who?{who}:{})},source:'',task:'',caseId:'',version:'',sourceAsset:'',title:str(c.title,120),body:str(c.body,20000),due,created:d,assigned:d,round:1,status:'waiting',history:[],events:[],correct:'',expires:day(due>d?due:d,7),...(c.due?{}:{guess:true})}
   stamp(x,d,'记下等对方')
   state(s).work.unshift(x)
   return x
@@ -374,9 +509,9 @@ export const Dispatch=(()=>{
     // Due day, title or request of a piece of work not handed back yet. The code and the fill-in page stay the same.
     ok(item.status==='waiting','已经交回了，先验收或退回')
     const parts=[]
-    if(c.due!==undefined){ok(typeof c.due==='string'&&/^\d{4}-\d\d-\d\d$/.test(c.due)&&day(c.due,0)===c.due,'请核对日期');if(c.due!==item.due){parts.push('约定日期改为'+Number(c.due.slice(5,7))+'月'+Number(c.due.slice(8))+'日');item.due=c.due;const until=day(c.due>d?c.due:d,7);if(until>item.expires)item.expires=until}}
+    if(c.due!==undefined){ok(typeof c.due==='string'&&/^\d{4}-\d\d-\d\d$/.test(c.due)&&day(c.due,0)===c.due,'请核对日期');if(c.due!==item.due){parts.push('约定日期改为'+Number(c.due.slice(5,7))+'月'+Number(c.due.slice(8))+'日');item.due=c.due;delete item.guess;const until=day(c.due>d?c.due:d,7);if(until>item.expires)item.expires=until}}
     if(c.title!==undefined){const v=str(c.title,120);if(v!==item.title){parts.push('标题改为「'+v+'」');item.title=v}}
-    if(c.body!==undefined){const v=str(c.body,20000);if(v!==item.body){parts.push('要求已改');item.body=v}}
+    if(c.body!==undefined){const v=str(c.body,20000);if(v!==item.body){parts.push('要求已改');if(Owner.newDay(item.body,request(v),d))item.heard=d;item.body=v}}
     ok(parts.length,'日期、标题和要求都没有变')
     stamp(item,d,'改了安排',parts.join('，'));msg=parts.join('，')+(item.sent?'，记得告诉对方':'')
    }else if(c.type==='d-renew'){
@@ -482,7 +617,7 @@ export const Dispatch=(()=>{
  // From the later of sending (or the promise day) and the last nudge (JRN-11).
  function lastPoke(x){let on=typeof x?.sent==='string'?x.sent:'';for(const n of x?.nudges||[])if(typeof n?.on==='string'&&n.on>on)on=n.on;return on}
  // Returned for changes and not told yet: the change request still has to go out.
- const resendTask=t=>!!t&&t.owner!=='self'&&!t.finished&&t.logs?.[0]?.action==='return'&&!t.sent
+ const resendTask=t=>!!t&&t.owner!=='self'&&!t.finished&&!!correction(t)&&!t.sent
  // Everything handed out (or promised) and not back yet, longest silence first.
  // poke: sent two or more days ago (or nudged that long ago) and still out → 该催了.
  function owed(s,d){
@@ -502,9 +637,10 @@ export const Dispatch=(()=>{
  // The 催一下 sentence. 等对方 reminds them what they promised: 「你答应的「X」，原定…，现在进展怎么样？」.
  function nudge(s,x,d){
   const name=x.owner==='self'?'':whoOf(s,x)?whoOf(s,x)+'，':''
-  const md=v=>Number(v.slice(5,7))+'月'+Number(v.slice(8))+'日'
-  if(waitOf(x)||/^你答应的：/.test(x.body||''))return name+'你答应的「'+x.title+'」，'+(x.due?'原定'+md(x.due)+(x.due<d?'':'给我')+'，':'')+'现在进展怎么样？'
-  return name+'「'+x.title+'」现在怎么样了？'+(x.due&&x.due<d?'原定'+md(x.due)+'，':'')+'做完直接回我就行，有困难也跟我说。'
+  const said=noted(x,x.title,d)
+  const own=!giver(s,x),free=nobody(x,x.title+'\n'+(x.body||''))||x.guess&&/^你答应的：/.test(x.body||'')
+  if(waitOf(x)||own&&/^你答应的：/.test(x.body||''))return name+'你答应的「'+x.title+'」'+said+'，'+(x.due&&!free?'原定'+md(x.due)+(x.due<d?'':'给我')+'，':'')+'现在进展怎么样？'
+  return name+'「'+x.title+'」'+said+'现在怎么样了？'+(x.due&&x.due<d&&!free?'原定'+md(x.due)+'，':'')+'做完直接回我就行，有困难也跟我说。'
  }
  // What each number in home().counts means, for anyone who shows or forwards them (get_today, docs).
  const countNotes={title:'首页要看的事一共几件（等你验收 + 进度受阻 + 你来决定）',review:'等你验收',blocked:'进度受阻：卡住了，或派出去过了截止日还没交回',decide:'你来决定：老板自己的事、今天到期或没定日期的待办',
@@ -534,5 +670,5 @@ export const Dispatch=(()=>{
    avail:box.avail.length,waiting:out.length,unsent:out.filter(r=>r.unsent).length,promised:out.filter(r=>r.wait).length,poke:out.filter(r=>r.poke).length,late:out.filter(r=>r.late).length,held:sum.held.length,inbox:open},
    badges:{dispatch:box.avail.length+box.review.length,inbox:open}}
  }
- return {countNotes,owedAsk,owed,nudge,lastPoke,resendTask,waitOf,outside,whoOf,backs,init,state,ledger,find,home,match,normalize,live,lookup,forTask,specs,stage,inbox,exposed,code,canReceive,fields,brief,parseReply,isPlain,plain,response,apply,sync,message,broadcast,overview,sources,files}
+ return {unsaid,bundle,countNotes,owedAsk,owed,nudge,lastPoke,resendTask,waitOf,outside,whoOf,backs,init,state,ledger,find,home,match,normalize,live,lookup,forTask,specs,stage,inbox,exposed,code,canReceive,fields,brief,parseReply,isPlain,plain,response,apply,sync,message,broadcast,overview,sources,files}
 })()

@@ -88,8 +88,8 @@ function queueRow(x,i,fresh,park){
  const date=fresh?fmt(x.on)+' 记录':x.finished?fmt(x.finished):x.closed?fmt(x.closed):(x.due<d?'逾期 · ':'')+fmt(x.due)+'到期'
  const buttonAct=fresh?'txAssign:'+x.key:'txDetail:'+x.id
  const desc=fresh?x.from:x.status==='blocked'?deskSay('员工遇到困难'):x.status==='review'?x.submission.via:x.status==='done'?'已验收':x.status==='closed'?'已撤回':expired?'填写页过期':(x.correct?'退回修改 · ':'')+sentLabel(x,d)
- const cta=park?b('放回','txPark:'+x.key,'lineAction','undo-2'):fresh?b('派活',buttonAct,'workButton solid','arrow-right'):x.status==='waiting'&&!expired?(x.sent?b('催一下','oNudge:work:'+x.id,'workButton','bell'):b('发出去','oSend:work:'+x.id,'workButton copyWe','send')):b(x.status==='review'?'验收':x.status==='blocked'?'帮忙处理':expired?'更新填写页':x.status==='closed'?'看记录':'看结果',buttonAct,'workButton'+(x.status==='review'?' solid':''),'arrow-right')
- return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="'+h(buttonAct)+'"><span class="kindStamp kind-'+x.kind+'">'+ic(info.icon)+'</span><span class="sourceName"><small>'+(x.priority?'<b>优先</b>':'')+h((promised?'等对方':info.label)+'　/　'+projectName(x.project))+'</small><strong>'+h(cut(x.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span></span></button>'+
+ const cta=park?b('放回','txPark:'+x.key,'lineAction','undo-2'):fresh?b('派活',buttonAct,'workButton solid','arrow-right'):x.status==='waiting'&&!expired?(x.sent?b('催一下','oNudge:work:'+x.id,'workButton','bell'):b(sayWord(),'oSend:work:'+x.id,'workButton copyWe',sayIcon())):b(x.status==='review'?'验收':x.status==='blocked'?'帮忙处理':expired?'更新填写页':x.status==='closed'?'看记录':'看结果',buttonAct,'workButton'+(x.status==='review'?' solid':''),'arrow-right')
+ return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="'+h(buttonAct)+'"><span class="kindStamp kind-'+x.kind+'">'+ic(info.icon)+'</span><span class="sourceName"><small>'+(x.priority?'<b>优先</b>':'')+h((promised?'等对方':info.label)+'　/　'+projectName(x.project))+'</small><strong>'+h(cut(x.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span>'+(/oSend:work:/.test(cta)?sayLine('work',x.id):'')+'</span></button>'+
  '<div class="assignPerson">'+(user?memberPhoto(user,'mini'):'')+'<span><small>'+h(fresh?'建议交给':'负责人')+'</small><b>'+h(actor)+'</b></span></div><div class="assignButtons">'+cta+(fresh&&!park?b('收起','txPark:'+x.key,'parkAction','','aria-label="收起 '+h(cut(x.title,15))+'"'):promised?b('收到了','txImport:'+x.id,'workButton','clipboard-check'):!fresh&&x.status==='waiting'?ib('查看 '+cut(x.title,15),buttonAct,'chevron-right'):'')+'</div></article>'
 }
 // A task handed out with one sentence (no fill-in page): same buttons as the home "派出去的活" row.
@@ -98,8 +98,8 @@ function taskQueueRow(x,i){
  const resend=!review&&!stuck&&needsResend(t),unsent=resend||!t.sent&&t.state==='待接单'
  const desc=review?'等你验收':stuck?'对方遇到困难':resend?'退回修改，还没告诉对方':t.sent?sentLabel(t,d):x.status
  const date=t.due?(late?'逾期 · ':'')+fmt(t.due)+'到期':'没定日期'
- const cta=review||stuck?b(review?'验收':'帮忙处理','taskInfo:'+t.id,'workButton'+(review?' solid':''),'arrow-right'):unsent?b(resend?'复制修改要求':'发出去','oSend:task:'+t.id,'workButton copyWe','send'):b('催一下','oNudge:task:'+t.id,'workButton','bell')
- return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="taskInfo:'+h(t.id)+'"><span class="kindStamp kind-task">'+ic(D.specs.task.icon)+'</span><span class="sourceName"><small>'+h('一句话交代　/　'+projectName(t.project))+'</small><strong>'+h(cut(t.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span></span></button>'+
+ const cta=review||stuck?b(review?'验收':'帮忙处理','taskInfo:'+t.id,'workButton'+(review?' solid':''),'arrow-right'):unsent?b(sayWord(resend),'oSend:task:'+t.id,'workButton copyWe',sayIcon()):b('催一下','oNudge:task:'+t.id,'workButton','bell')
+ return '<article class="dispatchRow" style="--row:'+Math.min(i,6)+'"><button class="sourceOpen" data-act="taskInfo:'+h(t.id)+'"><span class="kindStamp kind-task">'+ic(D.specs.task.icon)+'</span><span class="sourceName"><small>'+h('一句话交代　/　'+projectName(t.project))+'</small><strong>'+h(cut(t.title,64))+'</strong><span>'+h(desc+' · '+date)+'</span>'+(unsent?sayLine('task',t.id):'')+'</span></button>'+
  '<div class="assignPerson">'+(user?memberPhoto(user,'mini'):'')+'<span><small>负责人</small><b>'+h(user?user.name:x.ownerName||'')+'</b></span></div><div class="assignButtons">'+cta+ib('查看 '+cut(t.title,15),'taskInfo:'+t.id,'chevron-right')+'</div></article>'
 }
 // Experience that already appears in a request (by its checklist lines) counts as attached.
@@ -165,14 +165,15 @@ function fileCard(id){
  download('交回这件活-'+D.code(x)+'.html',new Blob([ticketPage(D.exposed(x))],{type:'text/html;charset=utf-8'}))
 }
 // The message panel after 派活. Copy or share marks it as sent (with undo); the card then shows "已发出 · 2 天没回".
-async function sharePanel(x,autocopy=false,hints=[],status=''){
+// kept: the words as the boss changed them, so that they are still there once the message has been copied.
+async function sharePanel(x,autocopy=false,hints=[],status='',kept=''){
  let info
  try{info=await getFieldLink(x)}catch{info=null}
  const online=!!info?.external
  if(showcase)autocopy=false
  // JRN-8: the task already went out with the home 「发出去」; this message only adds the fill-in page and keeps the sent date.
  const followUp=linkOnly(x)
- const message=withHints(followUp?linkMessage(x,online?info.url:''):D.broadcast(s,x,online?info.url:''),hints)
+ const message=kept||withHints(followUp?linkMessage(x,online?info.url:''):D.broadcast(s,x,online?info.url:'',d),hints)
  openBox('交给'+workWho(x),'<div class="shareTop">'+memberPhoto(u(x.owner))+'<div><strong>'+h(x.title)+'</strong><small>'+h(fmt(x.due)+'前 · '+typeName(x.kind))+'</small></div></div>'+
  (showcase?demoNextStep(x):'')+
  '<div class="sentLine">'+ic(x.sent?'send':'clock-3')+'<span>'+h(sentLabel(x,d))+'</span>'+(x.sent?b('催一下','oNudge:work:'+x.id,'lineAction','bell')+b('改回还没发','oUnsent:work:'+x.id,'link'):'')+'</div>'+
@@ -186,7 +187,7 @@ async function sharePanel(x,autocopy=false,hints=[],status=''){
  $('changeMessage').dataset.receipt=x.id
  // Drawn after a wait, when the act that opened it is no longer known: 「问助手」 is put in here.
  if(typeof BossChat!=='undefined'&&typeof askHere==='function')askHere('work:'+x.id,x.title)
- viewActions(b('记交回','txImport:'+x.id,'plain','clipboard-check')+'<span class="spacer"></span>'+b(x.sent?'再复制一次':'发给'+workWho(x),'txCopyDraft','mainBtn',typeof shareText==='function'?'send':'copy'))
+ viewActions(b('记交回','txImport:'+x.id,'plain','clipboard-check')+'<span class="spacer"></span>'+b(canShare()?'发给'+workWho(x):x.sent?'再复制一次':'复制指令','txCopyDraft','mainBtn',sayIcon()))
  if(autocopy&&await clipForOwner(message,'已复制，请粘贴到对话中发送。',selClipboard())){
   if(followUp)return sharePanel(assignment(x.id),false,hints,'已复制，请粘贴发送。这件事原来就记着已发出，不用再点一次。')
   await markSent('work',x.id,true)
@@ -214,15 +215,15 @@ function responseRows(x,r){
  return fields+preview+toolsBar(...list.map((f,i)=>b('下载 '+f.name,'txDownload:'+x.id+':'+r.id+'.'+i,'link fileDownload','download')))
 }
 // 等对方: someone promised it in a chat. Nothing to send; chase it or write down what came back.
-function waitCard(x){
+function waitCard(x,status='',kept=''){
  const id=x.id,said=String(x.body||'').replace(/^你答应的：/,'')
  openBox(x.title,'<div class="chips">'+chip('等对方')+chip(workWho(x)+(D.outside(x)?'（外部）':''))+chip(projectName(x.project))+'</div>'+
+ sayBox('work',id,true,status,kept)+
  row('对方答应的',said)+row('答应的日子',fmt(x.wait.on))+row('约定',x.due?fmt(x.due)+(x.due<d?' · 已经过了':''):'没约日子')+
- '<div class="sentLine">'+ic('clock-3')+'<span>'+h(sentLabel(x,d))+'</span></div>'+
- hint('不用再给对方发消息。到时候没给，点「催一下」会写好提醒的话；收到了就点「收到了」记下交回的内容，再验收。')+
+ hint('这是对方答应的事，不用再派一次。到时候没给，把上面这句发过去；收到了就点「收到了」记下交回的内容，再验收。')+
  '<details><summary>换人或不等了</summary>'+toolsBar(D.outside(x)?'':b('换人处理','txTransfer:'+id,'link','users-round'),b('不等了','txClose:'+id,'link','undo-2'))+'</details>'+
  lastStep({work:id})+'<details><summary>处理经过</summary>'+x.events.map(e=>row(fmt(e.on)+' · '+e.action,e.note||e.action)).join('')+'</details>','','',true)
- viewActions(b('催一下','oNudge:work:'+id,'plain','bell')+'<span class="spacer"></span>'+b('收到了，记下交回的内容','txImport:'+id,'mainBtn','clipboard-check'))
+ viewActions('<span class="spacer"></span>'+b('收到了，记下交回的内容','txImport:'+id,'mainBtn','clipboard-check'))
 }
 function workCard(id){
  const x=assignment(id),r=x.submission
@@ -410,14 +411,27 @@ async function txAction(kind,a,z,node){
  case 'txFollow':return nudgeOut('task',a)
  case 'txCopy':return sendText(assignment(a),node)
  case 'txCopyDraft':{
-  const el=$('changeMessage'),work=el.dataset.receipt,taskId=el.dataset.task
+  const el=$('changeMessage'),work=el.dataset.receipt,taskId=el.dataset.task,chase=!!el.dataset.chase,card=!!el.dataset.card,text=el.value
   if(!await handOver(el.value,node)){
+   if(chase){offerManual('oNudged:'+(work?'work:'+work:'task:'+taskId),'复制好、发出去以后，点这里记一下');break}
    const x=work&&assignment(work),t=taskId&&s.tasks.find(v=>v.id===taskId)
    if(x&&x.status==='waiting'&&!x.sent)offerManual('oSentManual:work:'+work,'复制好、发出去以后，点这里记一下')
    else if(t&&!t.finished&&(!t.sent||needsResend(t)))offerManual('oSentManual:task:'+taskId,'复制好、发出去以后，点这里记一下')
    break
   }
-  if(work){const x=assignment(work);if(x.status==='waiting'&&!x.sent){await markSent('work',work,true);return sharePanel(assignment(work),false,[],'已复制，并记成「已发出」。没发出去的话，点「改回还没发」。')}}
+  if(chase){
+   await save({type:work?'d-nudge':'o-nudge',id:work||taskId,time:clockNow()})
+   const said='已复制，请粘贴发送。今天催过，已经记下。'
+   if(!card)break
+   const x=work&&assignment(work)
+   return x&&D.waitOf(x)?waitCard(x,said,text):ownerTask(work?x.task:taskId,said,{chase,text})
+  }
+  if(card){
+   const x=work?assignment(work):byId(s.tasks,taskId),first=work?x.status==='waiting'&&!x.sent:!x.sent||needsResend(x)
+   if(first)await markSent(work?'work':'task',work||taskId,true)
+   return ownerTask(work?x.task:taskId,first?'已复制，并记成「已发出」。':'已复制，请粘贴发送。',{text})
+  }
+  if(work){const x=assignment(work);if(x.status==='waiting'&&!x.sent){await markSent('work',work,true);return sharePanel(assignment(work),false,[],'已复制，并记成「已发出」。没发出去的话，点「改回还没发」。',text)}}
   else if(taskId){const t=s.tasks.find(v=>v.id===taskId);if(t&&!t.finished&&(!t.sent||needsResend(t)))return markSent('task',taskId)}
   break
  }

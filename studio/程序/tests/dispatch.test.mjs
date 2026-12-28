@@ -176,15 +176,14 @@ test('消息原文可以预填，但过期、空话、错误编号和坏文件�
  assert.equal(first(n).status,'done')
  assert.equal(D.overview(n,x.owner,date).recent[0].submission.answers.result,'已到货，清点了六箱。')
 })
-test('把口述中的员工名和重复的相对日期合并，保留约定的具体时刻',()=>{
+test('口述的原话照样发出去：不重复员工名，说过哪天就不再另写截止日，具体时刻保留',()=>{
  const next=act(fresh(),{type:'o-entry',owner:'u0',project:'p0',body:'青松鼠，明天把光影庭院的柜门色卡核对完',due:shift(date,1)})
  const t=next.tasks[0],text=D.message(next,t,date)
- assert.equal(text.match(/青松鼠/g).length,1);assert.doesNotMatch(text,/明天/)
- assert.match(text,/最晚.*月.*日/);assert.match(text,/把光影庭院的柜门色卡核对完/)
+ assert.equal(text.match(/青松鼠/g).length,1);assert.match(text,/^青松鼠，麻烦你明天把光影庭院的柜门色卡核对完。/);assert.doesNotMatch(text,/最晚/)
  const timed={...t,description:'明天下午三点去光影庭院',title:'明天下午三点去光影庭院'}
  assert.match(D.message(next,timed,date),/明天下午三点/)
  const other=order(next,{kind:'task',task:t.id,title:t.title,body:t.description})
- assert.doesNotMatch(D.broadcast(other,first(other)),/明天|处理一下/)
+ assert.doesNotMatch(D.broadcast(other,first(other)),/最晚|处理一下/)
 })
 test('同事自己答应的事生成派活单：消息说「你答应的」，不把原话再「麻烦你」一遍',()=>{
  const next=act(fresh(),{type:'o-entry',owner:'u2',project:'p0',body:'你答应的：好的，我周五前把光影庭院的软装方案发你',title:'光影庭院的软装方案',due:shift(date,2)})

@@ -1,6 +1,6 @@
 // The assistant over a device-signed service of the older kind, which does not know native requests: it answers them with
 // 'invalid', and everything here has to work as before. Native requests: brain-native.test.mjs. Every request here is checked by the service's own code
-// (operator/chat/service.mjs): signature, shape, size, credential filter, one call per answer. No network, no real model.
+// (operator/chat/service.mjs with old18.mjs): signature, shape, size, credential filter, one call per answer. No network, no real model.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import https from 'node:https'
@@ -22,9 +22,9 @@ import {systemPrompt} from '../src/brain/prompt.mjs'
 import {GUIDE} from '../src/brain/workshop-tools.mjs'
 import {openStore} from '../src/store.mjs'
 import {envelope,uid} from '../src/desk/link.mjs'
-import {passage,parseStream} from '../../../operator/chat/service.mjs'
-import {agentRequest} from '../src/desk/agent-wire.mjs'
-import {validInput} from '../src/desk/protocol.mjs'
+import {passage} from '../../../operator/chat/service.mjs'
+import {old18,parseStream,agentRequest} from '../../../operator/chat/old18.mjs'
+import {validOld} from '../src/desk/agent-wire.mjs'
 const DAY='2026-12-26',PEER='100.100.1.2'
 // Made for this test; its private key was never kept.
 const CERT='-----BEGIN CERTIFICATE-----\nMIICKDCCAc6gAwIBAgIJALXAFiJ4S4CBMAoGCCqGSM49BAMCMBQxEjAQBgNVBAMM\nCXRlc3Qgb25seTAgFw0yNjEyMjYxOTM1NThaGA8yMTI2MTIwMjE5MzU1OFowFDES\nMBAGA1UEAwwJdGVzdCBvbmx5MIIBSzCCAQMGByqGSM49AgEwgfcCAQEwLAYHKoZI\nzj0BAQIhAP////8AAAABAAAAAAAAAAAAAAAA////////////////MFsEIP////8A\nAAABAAAAAAAAAAAAAAAA///////////////8BCBaxjXYqjqT57PrvVV2mIa8ZR0G\nsMxTsPY7zjw+J9JgSwMVAMSdNgiG5wSTamZ44ROdJreBn36QBEEEaxfR8uEsQkf4\nvOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7L\ntkBoN79R9QIhAP////8AAAAA//////////+85vqtpxeehPO5ysL8YyVRAgEBA0IA\nBD2FHH0VIG10s1/Me3FahvFVfg2+zcTJMnOA1vQwORLR7M9+hF6MQrGyaGzcU+It\nQlYCL509EKKURTpb/FYI/vOjEzARMA8GA1UdEQQIMAaHBGRkAQEwCgYIKoZIzj0E\nAwIDSAAwRQIhANTC/jgTck0OpdRf7TdQ7bOWf1eox8Ks+1MEHFg5XnZlAiBqvgrZ\n/cKq6+QejNkdh4TCXJlqtmnke3U5smGrvfvNtA==\n-----END CERTIFICATE-----'
@@ -46,7 +46,7 @@ function service(steps,{until=CONFIG.until,delay=0}={}){
    return {finished:true,partial:false}
   }finally{live--}
  }
- const connect=()=>({send:(input,delta,signal)=>{if(['native','facts'].includes(input.mode))throw Error('invalid');line||=passage({peer:PEER,until,provider});return line.run(PEER,envelope(privateKey,input),e=>delta(e.text),signal||new AbortController().signal)}})
+ const connect=()=>({send:(input,delta,signal)=>{if(['native','facts'].includes(input.mode))throw Error('invalid');line||=passage({peer:PEER,until,old:{...old18(''),answer:provider}});return line.run(PEER,envelope(privateKey,input),e=>delta(e.text),signal||new AbortController().signal)}})
  return {seen,connect,peak:()=>peak}
 }
 function modelFor(t,steps,o){
@@ -115,7 +115,7 @@ test('再长的对话也装得下：先舍旧的，最新的结果和岗位说�
  for(let i=0;i<30;i++)messages.push({role:'user',content:'<现场>\n旧的现场'+i+'\n</现场>\n\n老板说：第'+i+'句'+'内容'.repeat(200)},{role:'assistant',content:null,tool_calls:[{id:'c'+i,type:'function',function:{name:'find',arguments:'{"q":"x"}'}}]},{role:'tool',tool_call_id:'c'+i,content:'"旧结果\n'.repeat(1500)},{role:'assistant',content:'回答'+i+'字'.repeat(900)})
  messages.push({role:'user',content:'<现场>\n新的现场\n</现场>\n\n老板说：'+'这次的要求很长'.repeat(900)+'结尾'})
  for(let i=0;i<9;i++)messages.push({role:'assistant',content:null,tool_calls:[{id:'n'+i,type:'function',function:{name:'find',arguments:'{"q":"'+i+'"}'}}]},{role:'tool',tool_call_id:'n'+i,content:'新结果'+i+'"\n'.repeat(4000)})
- const {input}=pack({messages,tools:TOOLS,room:36000}),s=JSON.stringify(input);assert.ok(validInput(input));assert.ok(JSON.stringify(input.agent).length<36000)
+ const {input}=pack({messages,tools:TOOLS,room:36000}),s=JSON.stringify(input);assert.ok(validOld(input));assert.ok(JSON.stringify(input.agent).length<36000)
  for(const v of ['岗位说明。','新的现场','新结果8','要找的词','第29句'])assert.ok(s.includes(v),v);assert.equal(s.includes('旧的现场'),false);assert.ok(input.history.length>=2&&input.history.length<=6)
  assert.equal(pack({messages:[{role:'system',content:'长'.repeat(1200000)},{role:'user',content:'在吗'}],tools:TOOLS}).reason,'context')
  // With the room the model has now nothing is left out, neither the first sentence nor the oldest result.
@@ -170,7 +170,7 @@ test('只要文字的请求（整理记忆、压缩、收尾）不带工具',()=
 })
 test('名字里碰巧有密钥样子的项目照样发得出去，助手写回来的名字一字不差；真的密钥还是去掉',async t=>{
  const user=c=>({role:'user',content:'<现场>\nx\n</现场>\n\n老板说：'+c}),names=['flask-restful-example','task-management-system','disk-usage-analyzer','node_modules/task-runner-utils/index.js','laughs_and_giggles_x']
- for(const n of names){const a=pack({messages:[{role:'system',content:'岗位'},user('把 https://github.com/x/'+n+' 装起来'),{role:'assistant',content:'',tool_calls:[{id:'a',type:'function',function:{name:'find',arguments:JSON.stringify({q:n})}}]},{role:'tool',tool_call_id:'a',content:'找到 '+n}],tools:TOOLS});assert.ok(a.input,n+' '+a.reason);assert.ok(validInput(a.input))}
+ for(const n of names){const a=pack({messages:[{role:'system',content:'岗位'},user('把 https://github.com/x/'+n+' 装起来'),{role:'assistant',content:'',tool_calls:[{id:'a',type:'function',function:{name:'find',arguments:JSON.stringify({q:n})}}]},{role:'tool',tool_call_id:'a',content:'找到 '+n}],tools:TOOLS});assert.ok(a.input,n+' '+a.reason);assert.ok(validOld(a.input))}
  const x=modelFor(t,[q=>[{name:'find',args:{q:q.text.match(/x\/(\S+)/)[1]}}],q=>'装好了 '+JSON.stringify(q.agent).match(/fla[^" ]+/)[0]]),m=[{role:'system',content:'岗位'},user('装 x/flask-restful-example 吧')];let r=await x.model.chat({messages:m,tools:TOOLS});assert.deepEqual(r.calls[0].args,{q:'flask-restful-example'})
  const shown=[];r=await x.model.chat({messages:[...m,r.message,{role:'tool',tool_call_id:r.calls[0].id,content:'flask-restful-example'}],tools:TOOLS,onEvent:e=>e.delta&&shown.push(e.delta)});assert.equal(r.text,'装好了 flask-restful-example');assert.equal(shown.join(''),r.text)
  for(const k of ['sk-live-abcdefghijklmnop1234','KEY_sk-abcdefghijklmnop1234','xsk-live-abcdefghijklmnop1234','ghp_abcdefghijklmnop1234'])assert.doesNotMatch(clean('用这个 '+k),/abcdefghijklmnop/)
@@ -187,7 +187,7 @@ test('服务说这次没生成好：换一句提醒再发，写在老板的话�
  const bad=()=>Error('provider'),ask=(...m)=>[{role:'system',content:'岗位'},...m],user=c=>({role:'user',content:'<现场>\nx\n</现场>\n\n'+c})
  let x=modelFor(t,[bad(),[{name:'find',args:{q:'甲'}}]]),r=await x.model.chat({messages:ask(user('老板说：查一下甲')),tools:TOOLS});assert.equal(r.calls[0].name,'find');assert.equal(x.seen.length,2);assert.equal(x.seen[0].text,'查一下甲');assert.match(x.seen[1].text,/^查一下甲（要接着办就用 plan/)
  x=modelFor(t,['好']);await x.model.chat({messages:ask(user('（系统：老板已经点了确认「连上」。接着把刚才那件事办完，不用再问一遍。）')),tools:TOOLS});assert.match(x.seen[0].text,/（这一步要用 plan 来办，工具写在 steps 里）$/)
- x=modelFor(t,['好']);await x.model.chat({messages:ask(user('老板说：'+'长'.repeat(9000))),tools:TOOLS});assert.ok(validInput(x.seen[0]))
+ x=modelFor(t,['好']);await x.model.chat({messages:ask(user('老板说：'+'长'.repeat(9000))),tools:TOOLS});assert.ok(validOld(x.seen[0]))
  x=modelFor(t,[bad()]);const at=Date.now();await assert.rejects(x.model.chat({messages:ask(user('老板说：查')),tools:TOOLS}),e=>e.code==='server');assert.ok(x.seen.length<=5,'一直不行就停下来说，不会没完没了');assert.ok(Date.now()-at<3000)
 })
 test('整轮对话走专线：查、写、回执、下一轮接得上；撤回同意后立刻不再发',async t=>{

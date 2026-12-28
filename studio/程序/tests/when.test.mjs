@@ -117,10 +117,10 @@ test('建任务用稳定标题，原话另存；消息里的日期与截止日�
  const t=n.tasks[0]
  assert.equal(t.title,'软装清单');assert.equal(t.said,body);assert.equal(t.description,body)
  const m=D.message(n,t,d)
- assert.doesNotMatch(m,/下下周三/);assert.match(m,/最晚12月30日/)
+ assert.match(m,/下下周三交书墙小宅软装清单（下下周三是12月30日）/);assert.doesNotMatch(m,/最晚/,'原话说了是哪天，后面只注明是几号，不再另写一个截止日')
  const clash=change(s,{type:'o-entry',body:'橙鹿下下周三交书墙小宅软装清单',owner:'u2',project:'p2',due:'2026-12-23'},d,'w2')
  const text=D.message(clash,clash.tasks[0],d)
- assert.match(text,/下下周三/);assert.doesNotMatch(text,/12月23日/)
+ assert.match(text,/下下周三/);assert.match(text,/最晚12月23日把结果发我，交的日子以这个为准/,'老板定的日子一定说到，两个日子不一样时说清楚照哪个')
 })
 test('句首「让 / 叫 / 找 + 本人名字」不重复进消息',()=>{
  for(const [body,bad] of [['让橙鹿后天把书墙小宅的木地板样板拿来给我看',/让橙鹿/],['叫橙鹿明天交书墙小宅软装清单',/叫橙鹿/],['找橙鹿明天核对书墙小宅的灯具',/找橙鹿/],['橙鹿明天交书墙小宅软装清单',/橙鹿，.*橙鹿/]]){
@@ -136,4 +136,11 @@ test('同事自己答应的事：消息提醒他答应过什么，不把原话�
   const m=D.message(n,n.tasks[0],d)
   assert.match(m,/^橙鹿，你答应的「书墙小宅的软装清单」/);assert.match(m,want);assert.doesNotMatch(m,/麻烦你|你答应的：/)
  }
+})
+
+test('不是日子的数字和说法不当成日子；说的是合同、会员的期限，不是要交的日子',()=>{
+ const w=v=>O.when(v,'2026-12-28')
+ for(const v of ['一周三次给张阿姨换药','每周一次盘点冷库','近7天内的退货单整理一下','入职3天内的新人把合同签了','买两盒5号电池','把8.8折的海报贴出去','11月5日那单的发票补开一下','六个月内到期的合同列出来','近三个月内的退货','一个半月内把房子装完']){assert.equal(w(v).due+w(v).latest,'',v);assert.equal(w(v).issue,'',v)}
+ assert.deepEqual(['把下周日程发我','下周日去展会','周三次卧量尺寸','15号店庆的海报','1月5日的会议材料','3个工作日内交','每周五下班前把库存表发我'].map(v=>w(v).due),['2027-01-08','2027-01-10','2026-12-30','2027-01-15','2027-01-05','2026-12-31',''])
+ assert.deepEqual(['把仓库理一下','每周一次给会员打电话','灯具表做一下','门窗表核对一下'].map(v=>O.infer(demoData('2026-12-28'),'橙鹿 '+v,'2026-12-28',{owner:'u2'}).title),['仓库理一下','每周一次给会员打电话','灯具表做一下','门窗表核对'])
 })

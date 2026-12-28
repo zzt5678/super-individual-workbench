@@ -34,7 +34,7 @@ const dotenv=v=>/^[A-Za-z0-9_./:@%+,=~-]*$/.test(v)?v:!/['\n\r]/.test(v)?"'"+v+"
 export function createWorkshop({store,folder=store.folder,home=homedir(),log=null,now=()=>new Date(),options={}}){
  const L={...LIMITS,...options.limits},base=resolve(options.base||join(home,'StudioApps','work')),tools=resolve(options.tools||join(home,'StudioApps','tools')),shelf=join(dirname(base),'Archived')
  // What comes back to the model at once grows with what it can take.
- const roomy=()=>options.room?.()||0,outRoom=()=>Math.max(L.out,Math.floor(roomy()/6)),pageRoom=()=>Math.max(L.page,Math.floor(roomy()*.5))
+ const roomy=()=>options.room?.()||0,outRoom=()=>Math.max(L.out,Math.floor(roomy()/18)),pageRoom=()=>Math.max(L.page,Math.floor(roomy()*.2))
  store.table({name:'brain_workshops',kind:'content',sql:"CREATE TABLE IF NOT EXISTS brain_workshops(id TEXT PRIMARY KEY,space TEXT NOT NULL,name TEXT NOT NULL,slug TEXT NOT NULL,goal TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',walls INTEGER NOT NULL DEFAULT 1,tools TEXT NOT NULL DEFAULT '[]',services TEXT NOT NULL DEFAULT '[]',archived INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL,updated INTEGER NOT NULL)",after:['CREATE INDEX IF NOT EXISTS brain_workshops_space ON brain_workshops(space,archived,updated)']})
  store.table({name:'brain_workshop_steps',kind:'content',sql:"CREATE TABLE IF NOT EXISTS brain_workshop_steps(id INTEGER PRIMARY KEY,shop TEXT NOT NULL,at INTEGER NOT NULL,what TEXT NOT NULL,ok INTEGER NOT NULL,brief TEXT NOT NULL DEFAULT '')",after:['CREATE INDEX IF NOT EXISTS brain_workshop_steps_shop ON brain_workshop_steps(shop,id)']})
  const db=store.db,ms=()=>+now(),st=s=>db.prepare(s)

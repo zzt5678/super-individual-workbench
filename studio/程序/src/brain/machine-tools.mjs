@@ -40,7 +40,7 @@ function permit(ctx,m,{goal,line,code='',harmful=''}){
  attended(ctx)
  if(!harmful&&ctx.machines.granted(m.id))return null
  return {data:'',brief:'等你同意，还没有执行',stop:true,approval:{guard:m.id,title:harmful?'在「'+m.name+'」上：'+cut(line,60):'在「'+m.name+'」上动手：'+cut(goal,60),
-  lines:harmful?[harmful,'只同意这一次'].filter(Boolean):['先做第一步：'+cut(line,80),'同意后两小时内，这个对话里接着办这件事不再一步步问你。会删数据、重启这类的还会单独问','做过的每一步都记在「设置 → 我的设备」里，随时能收回'],...(code?{code}:{}),warn:WARN,resume:true}}
+  lines:harmful?[harmful,'只同意这一次'].filter(Boolean):['先做第一步：'+cut(line,80),'同意后两小时内，这个对话里接着办这件事不再一步步问你。会删数据、重启这类的还会单独问','做过的每一步都记在「设置 → 我的设备」里，随时能收回'],...(code?{code}:{}),...(harmful?{must:true}:{}),warn:WARN,resume:true}}
 }
 const OPS={
  async list(a,ctx){const all=ctx.machines.list();return {data:all.length?{devices:all.map(m=>show(m))}:'还没有加过设备。老板想管别的电脑、服务器或 NAS，问清地址和登录账号，用 add 加进来',brief:all.length?all.length+' 台设备':'还没有设备'}},
@@ -61,7 +61,7 @@ const OPS={
  },
  async remove(a,ctx){
   const m=pick(ctx,a.device);attended(ctx)
-  if(ctx.approved)same(ctx,m);else return {data:'',brief:'等你同意',approval:{guard:m.id,title:'不再管「'+m.name+'」',lines:['从名单里去掉，操作记录一起清掉','把放在那台设备上的钥匙拿掉，别的都不动']}}
+  if(ctx.approved)same(ctx,m);else return {data:'',brief:'等你同意',approval:{guard:m.id,title:'不再管「'+m.name+'」',strong:true,lines:['从名单里去掉，操作记录一起清掉','把放在那台设备上的钥匙拿掉，别的都不动']}}
   const r=await ctx.machines.remove(m.id);return {data:{removed:r.name,key_taken_back:r.cleaned},brief:'「'+r.name+'」已移除'+(r.cleaned?'':'。那台设备上的钥匙没能拿掉，要自己从 authorized_keys 里删掉 studio-workbench 开头的那一行')}
  },
  async run(a,ctx){

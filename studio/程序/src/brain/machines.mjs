@@ -115,7 +115,7 @@ export function createMachines({store,folder=store.folder,log=null,now=()=>new D
    writeFileSync(answer,'#!/bin/sh\nprintf \'%s\\n\' "$STUDIO_ANSWER"\n',{mode:0o700});chmodSync(answer,0o700);Object.assign(env,{SSH_ASKPASS:answer,SSH_ASKPASS_REQUIRE:'force',DISPLAY:process.env.DISPLAY||':0',STUDIO_ANSWER:password})
   }
   const p=spawn(SSH,[...args(r,{first,password:!!password}),wrap(command,mark)],{env,stdio:['pipe','pipe','pipe'],windowsHide:true,detached:process.platform!=='win32'})
-  const flow=createFlow({max:Math.max(L.out,Math.floor((options.room?.()||0)/6)),onText:output?.text}),errors=[],sign=Buffer.from(mark+'end');let far='',early='',over=false,ended=false,held=Buffer.alloc(0)
+  const flow=createFlow({max:Math.max(L.out,Math.floor((options.room?.()||0)/18)),onText:output?.text}),errors=[],sign=Buffer.from(mark+'end');let far='',early='',over=false,ended=false,held=Buffer.alloc(0)
   // The line about the end is for the workbench. A piece that may be the beginning of it waits for the rest.
   const heard=b=>{
    if(ended)return flow.feed('err',b);held=Buffer.concat([held,b]);const i=held.indexOf(sign)

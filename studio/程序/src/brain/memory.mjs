@@ -22,10 +22,10 @@ export function createMemory({sessions,model,log,skills=null,state=null}){
  const room=()=>{try{return roomOf(model?.config?.())}catch{return 24000}}
  // A young company has little on record: then all of it is given once per conversation, because word matching would miss
  // that 「这笔八千怎么付」 falls under 「超过五千要老板批」. Past SMALL characters only the best matches go along.
- // A model with a large window gets everything as well: up to a seventh of its room, which is more than most firms ever note.
+ // A model with a large window gets everything up to 8000 characters, some hundred notes; beyond that the 40 best matches.
  // People and projects mentioned by name count more than ordinary words.
  function recall(space,state,text,{limit:asked,packs={playbooks:[]},day}={}){
-  const wide=asked?1:room()/24000,limit=asked||Math.round(8*Math.min(10,wide)),most=asked?SMALL:Math.max(SMALL,Math.floor(room()*.15))
+  const wide=asked?1:room()/24000,limit=asked||Math.round(8*Math.min(5,wide)),most=asked?SMALL:Math.max(SMALL,Math.min(8000,Math.floor(room()*.15)))
   const terms=searchTerms(text).slice(0,24),pieces=searchPieces(terms),own=sessions.notes(space),soft=(state.memory||[]).filter(m=>m.weight!==3)
   const all=[...own,...soft].reduce((n,x)=>n+x.text.length,0)<=most
   const named=[...new Set([...(state.people||[]).map(p=>p.name),...(state.projects||[]).map(p=>p.name),...own.map(n=>n.about).filter(a=>a!=='老板'&&a!=='公司'),...soft.flatMap(m=>m.contact?[m.contact.name,...(m.contact.aliases||[])]:[])])].filter(n=>n&&text.includes(n))
@@ -44,7 +44,8 @@ export function createMemory({sessions,model,log,skills=null,state=null}){
  const worth=text=>{const t=flat(text);return t.length>=14&&!/^(谁|哪|多少|几|什么|怎么|有没有|查|看看|列|统计|算)/.test(t)||/以后|记住|记得|每次|都要|不要|别再|从来|一直|习惯|喜欢|讨厌|不喜欢|规矩|原则|老规矩|一般|通常|我们(公司|店|厂|家|这)/.test(t)}
  async function learn(space,{texts,reply,first,turn,signal,onUsage}){
   const said=texts.join('\n').slice(0,20000)
-  if(!first&&!worth(said))return {notes:[],title:''}
+  // A few words that hold nothing to remember are their own title; the model is not asked about them.
+  if(!worth(said)){const t=said.replace(/\s+/g,' ').trim();if(!first||t.length<=16)return {notes:[],title:first?t:''}}
   const known=sessions.notes(space),terms=searchTerms(said),near=known.reduce((n,x)=>n+x.text.length,0)<=SMALL?known.slice(0,80):known.map(n=>[n,relevance(n.text,terms)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0])
   const r=await model.chat({signal,maxTokens:4000,messages:[{role:'system',content:LEARN},{role:'user',content:'老板说：\n<<<\n'+said+'\n>>>\n\n助手的回答（只供理解，不要从这里记）：\n<<<\n'+String(reply||'').slice(0,1200)+'\n>>>\n\n已有的相关记忆：\n'+(near.map(n=>n.id+'｜'+n.text).join('\n')||'无')}]})
   onUsage?.(r.usage)

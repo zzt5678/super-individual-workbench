@@ -588,18 +588,19 @@ export function inboxCommand(s,x,d,patch){
    const what=who?body.replace(new RegExp('^等'+who.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[：:，,\\s]*'),''):body
    const title=p.title||promiseTitle(what,s)||what.split('\n')[0].slice(0,68)
    const said=/^你答应/.test(what)?what:'你答应的：'+what
-   const at=String(x.when||'').slice(0,10),on=isDate(at)&&at<=d?at:d
-   return {type:'d-wait',...(owner?{owner}:{who}),project,title:clean(title,120),body:clean(said,20000),on,...(due?{due}:{})}
+   const at=String(x.when||'').slice(0,10),on=isDate(at)&&at<=d?at:d,w=Owner.when(what,on),named=due||(w.due>=d&&!w.issue&&w.hits.some(h=>h.kind==='due'||h.kind==='guess')&&Date.parse(w.due)-Date.parse(d)<=365*864e5?w.due:'')
+   return {type:'d-wait',...(owner?{owner}:{who}),project,title:clean(title,120),body:clean(said,20000),on,...(named?{due:named}:{})}
   }
   case 'task':{
    ensure(body,'还没写要做什么')
    const owner=personOf(s,p.owner)
    const project=projectOf(s,p.project),due=dueFrom(p,d)
    const title=p.title||''
-   const said=body
+   const said=body,on=String(x.when||'').slice(0,10),heard=owner&&owner!=='self'&&isDate(on)&&on<d?{heard:on}:{}   // 「明天给我」 counts from the day it was said
    // No 截止日 in the proposal: the work order still needs one (tomorrow), but the preview says it was not in the chat (dfix2).
-   if(owner&&owner!=='self'&&!project)return {type:'d-send',kind:'task',owner,project:'',title:clean(title||Owner.infer(s,body,d,{owner}).title||body.split('\n')[0].slice(0,68),120),body:clean(said,20000),due:due||shift(d,1),...(due?{}:{dueGuess:true})}
-   return {type:'o-entry',owner,project,due:owner?due:'',body:said,...(title?{title:clean(title,120)}:{})}
+   const guess=due?'':Owner.infer(s,body,heard.heard||d,{owner}).latest
+   if(owner&&owner!=='self'&&!project)return {type:'d-send',kind:'task',owner,project:'',title:clean(title||Owner.infer(s,body,d,{owner}).title||body.split('\n')[0].slice(0,68),120),body:clean(said,20000),due:due||(guess>=d?guess:shift(d,1)),...(due?due<d?{late:true}:{}:{dueGuess:true}),...heard}
+   return {type:'o-entry',owner,project,due:owner?due:'',body:said,...(title?{title:clean(title,120)}:{}),...heard}
   }
   case 'decision':{
    ensure(body,'还没写定了什么');const project=projectOf(s,p.project)
@@ -928,7 +929,7 @@ function memoryInput(c,old={}){
 function runProposal(s,cmd,d,cid,via){
  const {before=[],say,diff,full,dueGuess,...main}=cmd
  before.forEach((b,i)=>{runCommand(s,b,d,cid+'_b'+i,via);if(!b.type.startsWith('d-'))Dispatch.sync(s,b,d,cid+'_b'+i)})
- const r=runCommand(s,main,d,cid,via)
+ const r=runCommand(s,main.type==='d-send'&&dueGuess?{...main,guess:true}:main,d,cid,via)
  if(say!==undefined&&!main.type.startsWith('d-'))Dispatch.sync(s,main,d,cid)
  return r
 }
@@ -1347,7 +1348,7 @@ function runCommand(s,c,d,id,via,agreed=false){
  }
  case 'task':{
   const a=live(c.project)
-  const task={id,project:a.id,title:clean(c.title,140),owner:owner(c.owner),state:'待接单',description:clean(c.description,20000),assigned:d,finished:'',evidence:'',due:time(c.due),appt:time(c.appt)}
+  const task={id,project:a.id,title:clean(c.title,140),owner:owner(c.owner),state:'待接单',description:clean(c.description,20000),assigned:d,heard:d,finished:'',evidence:'',due:time(c.due),appt:time(c.appt)}
   task.logs=[{on:d,body:task.description,state:task.state,owner:task.owner,due:task.due,appt:task.appt}]
   s.tasks.unshift(task);pid=a.id;doc=id;who=task.owner;msg='派工已登记，未外发';break
  }

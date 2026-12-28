@@ -67,7 +67,19 @@ function untouched(file){
   finally{db.close()}
  }catch{return false}
 }
+// He has not saved anything, but has talked with the assistant or brought in chats and files.
+function inUse(file){
+ const db=new DatabaseSync(file,{readOnly:true})
+ try{return ['chat_batches','files','brain_turns','brain_notes','brain_files','brain_routines'].some(t=>{try{return db.prepare('SELECT 1 FROM '+t+' LIMIT 1').get()}catch{return false}})}finally{db.close()}
+}
 const dbFiles=f=>[f,f+'-wal',f+'-shm']
+// What 1.8 kept next to its records: the talks and the drawings. bringEarlier() looks for them in the folder of today.
+async function besides(from,target,log){
+ for(const n of ['assistant.sqlite','assistant-demo.sqlite',path.join('agent-state','documents.sqlite')]){
+  const a=path.join(from,n),b=path.join(target,n);if(!existsSync(a)||existsSync(b))continue
+  try{mkdirSync(path.dirname(b),{recursive:true,mode:0o700});const d=openOld(a);try{await backup(d,b)}finally{d.close()};chmodSync(b,0o600)}catch(e){for(const f of dbFiles(b))rmSync(f,{force:true});log?.error('migrate-talks',e,{n})}
+ }
+}
 // Copies (never moves) an old database into `target` when target has none yet. Keeps a separate
 // pre-migration backup and leaves a note in the old folder. Returns what happened.
 // A failed copy leaves migration-failed.json behind. While the new database is still untouched (or
@@ -76,7 +88,8 @@ export async function migrateLegacy({target,legacy,log}){
  const marker=path.join(target,'migration.json'),failedFile=path.join(target,FAILED),dbFile=path.join(target,'studio.sqlite')
  const from=pickLegacy(legacy.filter(d=>path.resolve(d)!==path.resolve(target)))
  if(existsSync(dbFile)){
-  if(existsSync(marker)||!from||!untouched(dbFile))return {migrated:false,reason:'exists'}
+  const moved=migrationInfo(target)?.from;if(moved)await besides(moved,target,log)   // brought over by a release that left the talks behind
+  if(existsSync(marker)||!from||!untouched(dbFile)||!existsSync(failedFile)&&inUse(dbFile))return {migrated:false,reason:'exists'}
   // Nothing was ever saved here: set the empty database aside (kept, never deleted) and copy again.
   const aside=dbFile+'.empty-'+stamp()
   for(const [i,f] of dbFiles(dbFile).entries())if(existsSync(f))renameSync(f,aside+['','-wal','-shm'][i])
@@ -95,6 +108,7 @@ export async function migrateLegacy({target,legacy,log}){
   log?.error('migrate',e,{from})
   throw e
  }
+ await besides(from,target,log)
  rmSync(failedFile,{force:true})
  writeFileSync(marker,JSON.stringify({from,at:new Date().toISOString(),spaces:summary.spaces,files:summary.files,...(summary.warn?{warn:summary.warn}:{})},null,1),{mode:0o600})
  try{writeFileSync(path.join(from,'已迁移到新位置.txt'),'这里的数据已复制到：\n'+target+'\n工作台以后只读写新位置。这个旧文件夹没有删除，确认新位置一切正常后可以自行删除。\n')}catch{}
@@ -189,7 +203,8 @@ export function rescue(folder,error,log){
 }
 export const rescued=folder=>{try{return JSON.parse(readFileSync(path.join(folder,DAMAGED),'utf8'))}catch{return null}}
 // The assistant of 1.6 kept its conversations, and the drawings it was given, in databases of their own. They join the
-// conversations of today, once; the old files stay where they are.
+// conversations of today; the old files stay where they are. Whoever goes back to 1.8 for a while and talks there finds
+// that here too: later on only what was said since is brought over.
 const openOld=file=>{const get=o=>{const d=new DatabaseSync(file,o);try{d.prepare('SELECT name FROM sqlite_master').all();return d}catch(e){d.close();throw e}};try{return get({readOnly:true})}catch{return get()}}
 const OLD_STATE={failed:'failed',cancelled:'stopped',interrupted:'interrupted',running:'interrupted',confirming:'interrupted'}
 function oldTurn(r){
@@ -205,26 +220,39 @@ export function bringEarlier({store,log}){
  const addThread=(id,space,title,from,to)=>q('INSERT OR IGNORE INTO brain_threads(id,space,title,created,updated) VALUES(?,?,?,?,?)').run(id,space,title.replace(/\s+/g,' ').trim().slice(0,24),from,to)
  const addTurn=(id,thread,space,at,ended,status,user,text,error)=>q('INSERT OR IGNORE INTO brain_turns(id,thread,space,at,ended,status,user,items,error) VALUES(?,?,?,?,?,?,?,?,?)').run(id,thread,space,at,ended,status,J(user),J(text?[{k:'text',text,seq:1}]:[]),error?J(error):'').changes
  const addMessages=(thread,space,turn,at,said,answer)=>{for(const m of [{role:'user',content:said},{role:'assistant',content:answer}])q('INSERT INTO brain_messages(thread,space,turn,at,data) VALUES(?,?,?,?,?)').run(thread,space,turn,at,J(m))}
- const once=(key,file,read)=>{
-  if(!existsSync(file)||store.setting('earlier.'+key))return
+ // Which old turns are here already, and how far each had come then. Goes along with backups, like the talks themselves.
+ store.table({name:'brain_earlier',kind:'content',sql:'CREATE TABLE IF NOT EXISTS brain_earlier(id TEXT PRIMARY KEY,space TEXT NOT NULL,stage TEXT NOT NULL)'})
+ store.db.exec('CREATE INDEX IF NOT EXISTS brain_messages_turn ON brain_messages(turn)')
+ const seen=(id,space,stage)=>q('INSERT OR REPLACE INTO brain_earlier(id,space,stage) VALUES(?,?,?)').run(id,space,stage)
+ const once=(key,file,read,later=false)=>{
+  const was=store.setting('earlier.'+key,null),since=was?Date.parse(was.at)||0:0
+  if(!existsSync(file)||was&&!later)return
   try{
    const old=openOld(file)
-   try{brought[key]=store.tx(()=>{const n=read(old);store.setSetting('earlier.'+key,{n,at:new Date().toISOString()});return n})}finally{old.close()}
+   try{const at=new Date().toISOString(),n=store.tx(()=>{const n=read(old,since);if(n||!was)store.setSetting('earlier.'+key,{n:(was?.n||0)+n,at});return n});if(n||!was)brought[key]=n}finally{old.close()}
   }catch(e){log?.error('bring-earlier',e,{key})}
  }
- for(const [space,name] of [['private','assistant.sqlite'],['demo','assistant-demo.sqlite']])once('talks.'+space,path.join(store.folder,name),old=>{
-  const threads=new Map();let n=0
+ for(const [space,name] of [['private','assistant.sqlite'],['demo','assistant-demo.sqlite']])once('talks.'+space,path.join(store.folder,name),(old,since)=>{
+  const threads=new Map(),here=new Map(q('SELECT id,stage FROM brain_earlier WHERE space=?').all(space).map(x=>[x.id,x.stage])),plain=since&&!here.size;let n=0   // plain: brought by a release that only noted the time
   for(const row of old.prepare('SELECT body FROM turns ORDER BY rowid').iterate()){
    let r=null;try{r=JSON.parse(row.body)}catch{}
    if(!r?.id||!r.thread||typeof r.text!=='string')continue
+   const stage=String(r.stage||''),had=here.get(r.id)??(plain&&!(Number(r.ts)>since)?'?':undefined)
+   if(had===stage)continue
+   seen(r.id,space,stage)
+   if(had!==undefined){   // it was still open then: what became of it
+    const x=oldTurn(r)
+    if(q('UPDATE brain_turns SET ended=?,status=?,items=?,error=? WHERE id=? AND space=?').run(Number(r.ended)||Number(r.ts)||0,x.status,J(x.text?[{k:'text',text:x.text,seq:1}]:[]),x.error?J(x.error):'',r.id,space).changes)q("UPDATE brain_messages SET data=? WHERE turn=? AND json_extract(data,'$.role')='assistant'").run(J({role:'assistant',content:x.said}),r.id)
+    continue
+   }
    const at=Number(r.ts)||0,ended=Number(r.ended)||at,t=threads.get(r.thread)||threads.set(r.thread,{title:r.text,from:at,to:at}).get(r.thread),x=oldTurn(r)
    t.to=Math.max(t.to,ended)
    if(!addTurn(r.id,r.thread,space,at,ended,x.status,{text:r.text,files:[]},x.text,x.error))continue
    addMessages(r.thread,space,r.id,at,r.text,x.said);n++
   }
-  for(const [id,t] of threads)addThread(id,space,t.title,t.from,t.to)
+  for(const [id,t] of threads){addThread(id,space,t.title,t.from,t.to);if(since)q('UPDATE brain_threads SET updated=MAX(updated,?) WHERE id=?').run(t.to,id)}
   return n
- })
+ },true)
  once('drawings',path.join(store.folder,'agent-state','documents.sqlite'),old=>{
   const files=[],now=Date.now(),thread='earlier_drawings'
   for(const r of old.prepare("SELECT id,name,content,words,at FROM documents WHERE scope='owner' ORDER BY at").iterate()){

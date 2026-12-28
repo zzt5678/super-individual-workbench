@@ -23,6 +23,7 @@
 - 目录内容：`studio.sqlite`（WAL）、`install.key`（0600，安装级密钥，重启不变）、`backups/`、`logs/`、`runtime/`（启动器下载的 Node）、`migration.json`（迁移标记）、`migration-failed.json`（上次从旧目录复制失败的记录：旧目录、时间、原因）。
 - 首次启动且新位置没有数据库时，从程序旁的旧目录（`studio/本机数据`、`studio/studio-skills-data`，取最近写过的一个）**复制**过来：先在 `backups/` 留一份 `pre-migrate` 副本，再复制并校验，写 `migration.json`，在旧目录留一份「已迁移到新位置.txt」。旧目录不删。设置了 `STUDIO_DATA` 或显式目录时不迁移。
 - 校验分两级（`datadir.mjs` 的 `integrity` / `checkCopy`）：数据库本身坏了（`quick_check` 不过、某个空间的快照读不出或修订号对不上）才算失败；业务引用对不上（比如封面图片缺失）只记成 `warn` 写进 `migration.json`，照样搬过来。
+- 旧文件夹搬进 App 时，1.8 放在记录旁边的几个文件（`assistant.sqlite`、`assistant-demo.sqlite`、`agent-state/documents.sqlite`）一起复制，和助手的对话、画过的图才跟得过来。早先搬过、当时漏了这几个的，下次打开补上；新位置已经有的不覆盖，搬完以后两边各记各的。
 - 复制失败（DAT-4）：删掉没复制完的新库，写 `migration-failed.json`；双击版照常启动（先用空库），设置的「数据与备份」里提示「旧数据还没搬过来，旧文件夹在…」。下次启动时，只要新库还没人用过（每个空间都是修订号 0、命令日志为空），就把这个空库改名另存为 `studio.sqlite.empty-<时间>`（不删）再复制一次；新库里已经记过东西就不再覆盖，提示一直留着。受控工作站版（`server.mjs`）复制失败直接报错退出，同样留下标记。
 
 ## 3. 身份与范围

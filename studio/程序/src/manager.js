@@ -50,7 +50,7 @@ async function sendOut(kind,id){
   const x=assignment(id)
   if(!D.canReceive(x,d))return workCard(id)
   const info=receiver?.external?await getFieldLink(x).catch(()=>null):null
-  text=D.broadcast(s,x,info?.external?info.url:'');who=workWho(x)
+  text=D.broadcast(s,x,info?.external?info.url:'',d);who=workWho(x)
  }else{const t=byId(s.tasks,id);text=taskMessage(t);who=u(t.owner).name}
  if(await handOver(text,node,'已复制，请粘贴发送给'+who+'。'))await markSent(kind,id)
  else offerManual('oSentManual:'+kind+':'+id,'复制好、发出去以后，点这里记一下')
@@ -68,7 +68,7 @@ async function nudgeOut(kind,id){
  if(!await handOver(text,node,'催办的话已复制，请粘贴发送。'))return offerManual('oNudged:'+kind+':'+id,'复制好、发出去以后，点这里记一下')
  await save({type:kind==='work'?'d-nudge':'o-nudge',id,time:clockNow()})
 }
-const needsResend=t=>t.owner!=='self'&&!t.finished&&t.logs[0]?.action==='return'&&!t.sent
+const needsResend=t=>D.resendTask(t)
 const businessPhoto=(a)=>a.cover?projectPhoto(a):space==='demo'&&(showcase||/^p[0-5]$/.test(a.id))?photo(a.art):'<span class="plainCover" aria-hidden="true">'+ic(designs()?'house':'clipboard-list')+'<i>'+h(cut(a.name,8))+'</i></span>'
 const otherPerson=t=>t.owner!=='self'
 const mainStatus=t=>t.finished?'已完成':t.state==='待验收'?'等你验收':t.state==='受阻'?'进度受阻':t.owner==='self'?'你来决定':t.due&&t.due<d?'进度逾期':t.state==='待接单'?(t.wait?'等对方':t.sent?'等交回':'还没发'):t.state
@@ -82,7 +82,7 @@ function owedRows(hm){
 // Sent two or more days ago and still not back: 该催了 (AI-20, a rule, no model).
 // Counted from the later of sending and the last nudge (JRN-11), so 「已经催过了」 takes it off the 该催了 list for two days.
 function owedRow(r){return '<div class="owedRow'+(r.wait?' promised':'')+'"><button type="button" class="owedMain" data-act="'+h(r.work?'txDetail:'+r.work:'taskInfo:'+r.id)+'"><b>'+h(r.title)+'</b><small>'+h([r.ownerName,r.projectName||'公司事务',r.resend?'退回修改，还没告诉对方':r.quiet?r.status:(r.poke?'该催了 · ':'')+sentLabel(r.x,d)].join(' · '))+'</small></button>'+
-  (r.unsent?b(r.resend?'复制修改要求':'发出去','oSend:'+r.kindKey+':'+r.key,'lineAction','send'):b('催一下','oNudge:'+r.kindKey+':'+r.key,'lineAction','bell'))+
+  (r.unsent?b(sayWord(r.resend),'oSend:'+r.kindKey+':'+r.key,'lineAction',sayIcon()):b('催一下','oNudge:'+r.kindKey+':'+r.key,'lineAction','bell'))+
   (r.wait?b('收到了','txImport:'+r.key,'quietAction','clipboard-check','aria-label="收到了，记下交回的内容：'+h(cut(r.title,20))+'"'):'')+'</div>'}
 function opTitle(e){
  const t=e.task&&(s.tasks.find(x=>x.id===e.task)||Owner.voided(s).find(x=>x.id===e.task)),x=!t&&e.work&&D.state(s).work.find(v=>v.id===e.work)
@@ -174,10 +174,10 @@ function entryHintsBlock(list){
 }
 function refreshEntry(){
  const el=$('form');if(!el||el.dataset.form!=='oEntry')return
- const {body,project:pj,owner,due}=el.elements,parsed=Owner.infer(s,body.value,d)
+ const {body,project:pj,owner,due}=el.elements,jot=entryDraft.jot&&s.office?.jots?.find(x=>x.id===entryDraft.jot),on=jot&&jot.body===body.value?jot.on:d,parsed=Owner.infer(s,body.value,on)   // 「明天」 of a note of yesterday is today
  if(!entryDraft.locks.has('project'))pj.value=entryDraft.project||parsed.project||''
  if(!entryDraft.locks.has('owner'))owner.value=entryDraft.owner||parsed.owner
- if(!entryDraft.locks.has('due'))due.value=parsed.due
+ if(!entryDraft.locks.has('due'))due.value=parsed.latest>=d?parsed.latest:''
  for(const field of [pj,owner,due])if(field){el.studioFields?.update(field);el.studioFields?.entry(field)?.syncDate?.()}
  const hidePicks=!entryDraft.manualPicks&&!body.value&&!entryDraft.project&&!entryDraft.owner&&!entryDraft.jot
  $('entryPicks').hidden=hidePicks;if($('entryPickOpen'))$('entryPickOpen').hidden=!hidePicks
@@ -203,32 +203,34 @@ function ownerCopy(id){
  const t=byId(s.tasks,id)
  directMessage('发给'+u(t.owner).name,taskMessage(t),'','task:'+id)
 }
-function ownerTask(id){
+function ownerTask(id,status='',{chase=false,text:kept=''}={}){
  const t=byId(s.tasks,id),can=!p(t.project).closed,lt=Owner.validLater(s,t)
  const related=D.forTask(s,id)
  if(related&&related.status!=='waiting')return workCard(related.id)
  const other=otherPerson(t)&&!t.finished&&t.state!=='待验收'
- const sent=other&&!related?'<div class="sentLine">'+ic(t.sent?'send':'clock-3')+'<span>'+h(needsResend(t)?'退回修改，还没告诉对方':t.sent||t.state==='待接单'?sentLabel(t,d):'进行中')+'</span>'+(needsResend(t)||!t.sent&&t.state==='待接单'?b(needsResend(t)?'复制修改要求':'发出去','oSend:task:'+id,'lineAction','send'):b('催一下','oNudge:task:'+id,'lineAction','bell'))+(t.sent?b('改回还没发','oUnsent:task:'+id,'link'):'')+'</div>':''
- const back=other?toolsBar(regularCopy(t),t.state==='待接单'&&!related?b('改一下话术','txEdit:'+id,'link','pencil'):'',!related?b(deskSay('让员工填结果'),'txTask:'+id,'link','file-text'):''):''
+ // The words for the employee stand first, ready to copy. A page made for a job that was already handed out sends no second request.
+ const order=related&&D.canReceive(related,d)&&!linkOnly(related),fresh=other&&!(order?related.sent:t.sent&&!needsResend(t))
+ const say=!can||!other?'':order?sayBox('work',related.id,chase,status,kept):sayBox('task',id,chase,status,kept)
+ const told=say?sayText(order?'work':'task',order?related.id:id):''
  const controls=t.finished?b('重新打开','progress:'+id+':1','plain','rotate-ccw'):
  t.state==='待验收'?b('退回修改','oReturn:'+id,'plain')+b('验收通过','oAccept:'+id,'mainBtn','check'):
- b('更新进展','oUpdate:'+id,'plain')+(otherPerson(t)?b('记下交回','oResult:'+id,'mainBtn','clipboard-check'):b('记下决定','oDone:'+id,'mainBtn','pencil'))
+ b('更新进展','oUpdate:'+id,'plain')+(otherPerson(t)?b('记下交回','oResult:'+id,fresh&&can?'plain':'mainBtn','clipboard-check'):b('记下决定','oDone:'+id,'mainBtn','pencil'))
  const contact=/联系|预约|约时间|确认.*时间|确认.*日期/.test(t.title)&&!t.parent&&!t.appt&&!t.finished&&t.state!=='待验收'
  const prev=t.logs.find(l=>l.action==='return'&&!l.undone)
  const review=t.state==='待验收'
- openBox(t.title,'<div class="chips">'+chip(mainStatus(t))+chip(p(t.project).name)+chip(u(t.owner).name)+'</div>'+sent+
+ openBox(t.title,'<div class="chips">'+chip(mainStatus(t))+chip(p(t.project).name)+chip(u(t.owner).name)+'</div>'+say+
  (t.proof?b('查看交付文件','oProof:'+id,'link','eye'):'')+
  (t.finished&&otherPerson(t)?toolsBar(b('给'+u(t.owner).name+'发一句结果','oFeedback:task~'+id,'link','send')):'')+
- (t.evidence?row(review?'交回的内容':'最终结果',t.evidence):row('当前进展',topSummary(t)))+
+ (t.evidence?row(review?'交回的内容':'最终结果',t.evidence):told.includes(topSummary(t).trim().replace(/[，。！？；、,.!?\s]+$/,''))?'':row('当前进展',topSummary(t)))+
  (prev&&prev!==t.logs[0]?row('上次退回的原因',prev.body):'')+
  (t.description!==topSummary(t)?row('最初交代',t.description):'')+
  (t.due||t.appt?row('时间',[t.due?'截止 '+fmt(t.due):'',t.appt?'已约 '+fmt(t.appt):''].filter(Boolean).join(' · ')):'')+
  (review?checklistBlock(reviewHints(id,t.title+' '+t.description,t.project))+reviewAIBlock('task',id):'')+
- (can?back:'')+
- (can&&!t.finished?toolsBar(contact?b('已约好时间','book:'+id,'link','calendar-days'):'',lt?b('放回今天','oBack:'+id,'link','undo-2'):b('明天再看','oLater:'+id,'link','clock-3'),!review?b('改负责人或日期','oAssign:'+id,'link','pencil'):'',b('作废','oCancel:'+id,'link','archive')):'')+
+ (can&&!t.finished?toolsBar(contact?b('已约好时间','book:'+id,'link','calendar-days'):'',lt?b('放回今天','oBack:'+id,'link','undo-2'):b('明天再看','oLater:'+id,'link','clock-3'),!review?b('改负责人或日期','oAssign:'+id,'link','pencil'):'',related?b('填写页和换人','txDetail:'+related.id,'link','file-text'):say?b(deskSay('让员工填结果'),'txTask:'+id,'link','file-text'):'',b('作废','oCancel:'+id,'link','archive')):'')+
  lastStep({task:id})+
  '<details><summary>查看经过 · '+t.logs.length+' 条</summary>'+t.logs.map(l=>row(fmt(l.on)+' · '+u(l.owner).name+' · '+l.state+(l.undone?'（已撤回）':''),l.body+(l.evidence&&l.evidence!==l.body?' / '+l.evidence:''))).join('')+'</details>'+toolsBar(b('打开'+deskTerms().project,'project:'+t.project,'link','arrow-right'),b('完整记录','oFullTask:'+id,'link','history')))
  if(can)viewActions(controls)
+ if(say&&!kept)sayAddress()
 }
 // Change owner or date without a reason (UX-12). A new owner gets the message right away.
 function assignForm(id){
@@ -396,12 +398,12 @@ function splitOpen(pieces,by=''){
 function splitView(){
  const x=splitDraft;if(!x)return
  const ready=x.pieces.filter((p,i)=>!x.done[i]&&!x.skip[i]&&splitReady(p)).length
- openBox('拆成 '+x.pieces.length+' 件事',(x.by==='ai'?'<div class="aiDraftBox"><span class="aiDraft">'+h(Assistant.DRAFT)+'</span>由助手拆开。每一条看一眼，确认后才记下。</div>':hint(deskSay('按人名拆开了。每一条看一眼，确认后才记下；派给员工的，记下后点「发出去」。')))+
+ openBox('拆成 '+x.pieces.length+' 件事',(x.by==='ai'?'<div class="aiDraftBox"><span class="aiDraft">'+h(Assistant.DRAFT)+'</span>由助手拆开。每一条看一眼，确认后才记下。</div>':hint(deskSay('按人名拆开了。每一条看一眼，确认后才记下；派给员工的，记下后就能复制指令发给他。')))+
   '<div class="splitList">'+x.pieces.map((p,i)=>{
    const done=x.done[i],skip=x.skip[i]
    return '<article class="inboxItem splitItem" data-key="sp'+i+'" data-status="'+(done?'done':skip?'ignored':'new')+'"><div class="inboxWhat">'+h(splitPreview(p))+'</div><blockquote class="inboxQuote">'+h(p.text)+'</blockquote>'+
    (p.issue||p.unsure?'<p class="entryIssue">'+h(p.issue||p.unsure)+'</p>':'')+
-   '<div class="inboxActions">'+(done?'<span class="copyDone">已记下</span>'+(done.send?b(done.sent?'再发一次':'发出去','oSplitSend:'+i,'lineAction','send'):''):
+   '<div class="inboxActions">'+(done?'<span class="copyDone">已记下</span>'+(done.send?b(canShare()?(done.sent?'再发一次':'发出去'):done.sent?'再复制一次':'复制指令','oSplitSend:'+i,'lineAction',sayIcon()):''):
     skip?'<span class="copyDone">跳过了</span>'+b('放回','oSplitBack:'+i,'link','undo-2'):
     b('跳过','oSplitSkip:'+i,'ghostBtn')+b('改一下','oSplitEdit:'+i,splitReady(p)?'plain':'mainBtn','pencil')+(splitReady(p)?b('确认','oSplitOk:'+i,'mainBtn','check'):''))+'</div></article>'
   }).join('')+'</div>','','',true)
@@ -511,6 +513,10 @@ async function managerAction(kind,a,z){
   case 'oDoneHide':justDone=null;return draw()
   case 'oCopy':case 'oCopyTask':return ownerCopy(a)
   case 'oSend':return sendOut(a,z)
+  case 'oSay':return saySwitch(a==='nudge')
+  case 'oBundle':return bundleCard(a)
+  case 'oBundleCopy':return bundleCopy(a,actNode('oBundleCopy:'+a))
+  case 'oBundleSent':return bundleSent(a)
   case 'oSentManual':return markSent(a,z)
   case 'oNudged':return save({type:a==='work'?'d-nudge':'o-nudge',id:z,time:clockNow()})
   case 'oNudge':return nudgeOut(a,z)
@@ -682,7 +688,7 @@ async function managerSubmit(key,a,v){
    const hints=current.filter(x=>entryDraft.hints.some(c=>c.id===x.id))
    const piece=splitDraft&&splitDraft.editing!=null?splitDraft.editing:null
    if(!v.project&&v.owner&&v.owner!=='self'){
-    await save({type:'d-send',kind:'task',owner:v.owner,project:'',title:cut(parsed.title||v.body.trim().split('\n')[0],68),body:withHints(v.body,hints),said:v.body,due:v.due||shift(d,1),jot:entryDraft.jot})
+    await save({type:'d-send',kind:'task',owner:v.owner,project:'',title:cut(parsed.title||v.body.trim().split('\n')[0],68),body:withHints(v.body,hints),said:v.body,due:v.due||shift(d,1),...(v.due?{}:{guess:true}),jot:entryDraft.jot})
     crewId=v.owner
     const wid=D.state(s).work[0].id
     await citeHints(hints)

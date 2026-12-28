@@ -72,6 +72,7 @@ test('发文件：读出文字给模型看，读不了的说清楚',async t=>{
 })
 test('记忆、偏好可以看可以改',async t=>{
  const x=await boot(t,['好'])
+ assert.equal((await x.api('/status')).data.prefs.trust,'ask');assert.equal((await x.api('/prefs',{trust:'usual'})).data.prefs.trust,'usual');assert.equal((await x.api('/prefs',{trust:'yes'})).status,400);assert.equal((await x.api('/prefs',{style:'详细'})).data.prefs.trust,'usual','改别的不会动它')
  assert.equal((await x.api('/notes',{op:'add',text:'报价一律含税',about:'公司'})).data.items.length,1)
  const id=(await x.api('/notes')).data.items[0].id
  assert.equal((await x.api('/notes',{op:'edit',id,text:'报价一律含税，单列税额'})).data.items[0].text,'报价一律含税，单列税额')
@@ -82,7 +83,7 @@ test('记忆、偏好可以看可以改',async t=>{
  assert.equal((await x.api('/prefs',{address:'<b>'})).status,400)
 })
 test('页面断开不影响办事；停止才会停；关闭工作台不会卡住也不会丢记录',async t=>{
- const x=await boot(t,[{text:'这是一段要慢慢说完的回答，断开也要说完。',slow:8}])
+ const x=await boot(t,[{text:'这是一段要慢慢说完的回答，断开也要说完。',slow:8},{text:'这一段很长，按停之前说不完。'.repeat(40),slow:8}])   // the second takes seconds, so a busy computer cannot finish it before it is stopped
  const ac=new AbortController(),r=await fetch(x.base+'/api/v1/brain/send',{method:'POST',signal:ac.signal,headers:{...x.head(),'Content-Type':'application/json'},body:JSON.stringify({id:'turn_gone01',thread:'thread_0001',text:'慢慢说'})})
  await r.body.getReader().read();ac.abort();await wait(400)
  assert.equal((await x.api('/threads/thread_0001')).data.turns[0].status,'done')

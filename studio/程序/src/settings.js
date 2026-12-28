@@ -243,16 +243,21 @@ Settings.register({id:'assistant',title:'助手',order:18,
   if(k==='test')return setBusy(el,async()=>{const r=await brainPost('test',{},60000);setData.assistant={...setData.assistant,test:r};draw()})
   if(k==='pref'){
    const [name,value]=[arg,act.split(':')[2]]
+   if(name==='trust'&&value==='all'&&!await askSure('以后都直接办？\n在这台电脑和你的其他设备上执行命令、让做出来的程序用工作台的内容，都不再先问你。删了找不回来的、要你填密码的，还是会先问。随时能改回来。',{ok:'都直接办',cancel:'先不改'}))return
    const body=name?{[name]:value}:{address:($('setAddress')?.value||'').trim(),staff:($('setStaff')?.value||'').trim()}
-   return setBusy(el,async()=>{const v=await brainPost('prefs',body);applyDesk(v);put(v);notice('已保存')})
+   return setBusy(el,async()=>{const v=await brainPost('prefs',body);applyDesk(v);put(v);if(name==='trust')aiAgain();notice('已保存')})
   }
  }
 })
 // The buttons that use the assistant for one step (Assistant) ask again whether it is there.
 const aiAgain=()=>{if(typeof Assistant!=='undefined')Assistant.refresh?.()}
 const ymdOf=ms=>{const t=new Date(ms);return t.getFullYear()+' 年 '+(t.getMonth()+1)+' 月 '+t.getDate()+' 日'}
+const trusts=[['ask','每次问我','要你点头的事，都先出确认单，你点了才办。'],['usual','常规的直接办','工作台里的记录（能撤回）、关在自己文件夹里的活，直接办。碰到这台电脑别的地方和你的其他设备，还是先问你。'],['all','都直接办','不再一步步问。删了找不回来的、要你填密码的，还是会问。定时任务没有人看着，最多只办常规的。']]
 function prefsHTML(p){
- return '<h3 class="setSub">说话的方式</h3>'+
+ const now=trusts.find(x=>x[0]===p.trust)||trusts[0]
+ return '<h3 class="setSub">办事之前</h3>'+
+ setRow('要不要先问你',now[2],'<span class="queuePills">'+trusts.map(([v,n])=>setPill('set:assistant:pref:trust:'+v,v===now[0],n)).join('')+'</span>')+
+ '<h3 class="setSub">说话的方式</h3>'+
  setRow('怎么称呼','它怎么叫你，又怎么叫你的团队。例如「陈姐」和「店员」。','<input id="setAddress" data-typed type="text" maxlength="14" value="'+h(p.address||'')+'" placeholder="你的称呼" aria-label="你的称呼"><input id="setStaff" data-typed type="text" maxlength="14" value="'+h(p.staff||'')+'" placeholder="员工" aria-label="团队的称呼">'+b('保存','set:assistant:pref','plain'))+
  setRow('回答','','<span class="queuePills">'+['简洁','详细'].map(x=>setPill('set:assistant:pref:style:'+x,(p.style||'简洁')===x,x)).join('')+'</span>')+
  setRow('字的大小','整个工作台都会变。','<span class="queuePills">'+deskSizes.map(([x,n])=>setPill('set:assistant:pref:size:'+x,(p.size||'标准')===x,n)).join('')+'</span>')
@@ -701,12 +706,12 @@ Settings.register({id:'data',title:'数据与备份',order:40,
   const items=v.items||[],shown=setData.dataAll?items:items.slice(0,6)
   // Backup trouble, self-check and an unfinished move from the old folder are said in plain words (DAT-3, DAT-4).
   const fresh=v.last?.at&&Date.now()-Date.parse(v.last.at)<48*36e5
-  const last=v.last?.ok===false?'最近一次备份没有成功（'+setWhen(v.last.failedAt)+'），原数据没有改动。'+(v.last.at?'上一份成功的是 '+setWhen(v.last.at)+'。':''):v.last?.at?'上次备份：'+setWhen(v.last.at)+(fresh?'':'。已经超过两天没有新的备份。'):'还没有备份'
+  const last=v.last?.ok===false?'最近一次备份没有成功（'+setWhen(v.last.failedAt)+'），原数据没有改动。'+(v.last.at?'上一份成功的是 '+setWhen(v.last.at)+'。':''):v.last?.at?'上次备份：'+setWhen(v.last.at)+(fresh?'':'。已经超过两天没有新的备份。'):''
   const alarms=[v.last?.ok===false||v.last?.at&&!fresh?'备份出了问题：请点「立即备份」再试一次；还不行，请到「其他」里的「版本与诊断」导出诊断包，发给维护人。':'',v.extraDir&&v.last?.extraOk===false?'最近这份备份没有另存到「'+v.extraDir+'」：那个文件夹打不开，请看看它还在不在。这台电脑上的那份是好的。':'',v.check?.ok===false?'工作台自检发现有记录对不上（'+(v.check.error||'原因没记下')+'）。数据还在，请到「其他」里的「版本与诊断」导出诊断包，发给维护人。':'',v.migrationFailed?'旧数据还没搬过来，旧文件夹在 '+(v.migrationFailed.from||'程序旁边')+'，里面的数据没有动。关掉工作台再打开会自动重试；还不行请导出诊断包发给维护人。':''].filter(Boolean).map(setNote).join('')
   const moved=v.migration?.at?setNote('这里的记录是 '+setWhen(v.migration.at)+' 从旧文件夹复制过来的，以后只更新这里。旧的那份还在 '+v.migration.from+'，确认没有问题后可以自己删掉。'):''
-  const why={startup:'打开时',daily:'每天',manual:'手动','pre-restore':'恢复前','pre-import':'导入前','pre-migrate':'搬家前',uploaded:'从文件'}
+  const why={startup:'打开时',daily:'每天',manual:'手动','pre-restore':'恢复前','pre-import':'导入前','pre-migrate':'搬家前','pre-upgrade':'升级前',uploaded:'从文件'}
   return which+setFailed('data')+alarms+
-  setRow('自动备份','每次打开、每天各备份一份；保留最近 14 天每天一份、8 周每周一份。'+last,b('立即备份','set:data:backup','mainBtn','hard-drive'))+
+  setRow('自动备份','每次打开、每天各备份一份；保留最近 14 天每天一份、8 周每周一份。换新版第一次打开时，会先存一份「升级前」的，最近三次的一直留着。'+last,b('立即备份','set:data:backup','mainBtn','hard-drive'))+
   (items.length?'<ul class="setList">'+shown.map(x=>'<li data-key="bk-'+h(x.name)+'"><span><b>'+h(setWhen(x.at))+'</b><small>'+h([why[x.reason]||'备份',setSize(x.size||0),x.where==='extra'?'另存的文件夹':''].filter(Boolean).join(' · '))+'</small></span>'+(x.where==='extra'?'':b('下载','set:data:download:'+x.name,'link','download')+b('恢复这一份','set:data:restore:'+x.name,'link','rotate-ccw'))+'</li>').join('')+'</ul>'+(items.length>6?b(setData.dataAll?'收起':'看全部 '+items.length+' 份','set:data:all','link','chevron-down'):''):setNote('还没有备份。'))+
   setRow('从备份文件恢复','选一份以前下载或另存的备份文件（.sqlite），先放进列表，再决定是否恢复。',setFile('.sqlite','setBackupFile'))+
   setRow('导入之前导出的文件','把用「导出」存下的记录文件导入到「'+(space==='demo'?'示例数据':'我的记录')+'」。导入前会自动先备份一份。',setFile('.json,application/json','setImportFile'))+

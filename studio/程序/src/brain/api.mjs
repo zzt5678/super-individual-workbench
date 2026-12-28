@@ -70,7 +70,7 @@ export function createBrain({routes,store,root,log,engine=null,brand=()=>({name:
   // The line's own name carries a fingerprint, so that consent belongs to one server; the boss reads plain words.
   return {state,label:m.label||'内置助手',host:/^发行方专线 /.test(m.host)?'工作台发行方的模型服务':m.host,local:!!m.local,consent:agent.consented(),until:m.until||0,...(m.problem?{problem:m.problem}:{}),usage:usageOut(),
    notes:sessions.notes(space).length,routines:list.filter(r=>!r.paused).length,packs:pk.ids||[],running:agent.running(space),
-   terms:agent.termsOf(space),starters:(pk.starters||[]).slice(0,6),firm:firm(space),version,prefs:{address:p.address||'',style:p.style||'简洁',size:p.size||'标准',staff:p.staff||''},news:news(space)}
+   terms:agent.termsOf(space),starters:(pk.starters||[]).slice(0,6),firm:firm(space),version,prefs:{address:p.address||'',style:p.style||'简洁',size:p.size||'标准',staff:p.staff||'',trust:p.trust||'ask'},news:news(space)}
  }
  // What the timed jobs wrote in the last day, newest first.
  const news=space=>store.db.prepare("SELECT t.id,t.thread,t.at,t.items,h.title FROM brain_turns t JOIN brain_threads h ON h.id=t.thread WHERE t.space=? AND t.via='routine' AND t.status='done' AND t.at>? ORDER BY t.at DESC LIMIT 5").all(space,now().getTime()-864e5)
@@ -99,6 +99,8 @@ export function createBrain({routes,store,root,log,engine=null,brand=()=>({name:
   if(typeof v?.address==='string'){ensure(v.address.trim().length<=14&&!/[<>\p{Cc}]/u.test(v.address),'称呼写短一点，14 个字以内');next.address=v.address.trim()}
   if(typeof v?.staff==='string'){ensure(v.staff.trim().length<=14&&!/[<>\p{Cc}]/u.test(v.staff),'团队称呼写短一点，14 个字以内');next.staff=v.staff.trim()||'员工'}
   if(v?.style!==undefined){ensure(['简洁','详细'].includes(v.style),'选项无效');next.style=v.style}
+  // How often he is asked before something is done: every time, only for what reaches beyond the workbench, or hardly ever.
+  if(v?.trust!==undefined){ensure(['ask','usual','all'].includes(v.trust),'选项无效');if(v.trust!==(next.trust||'ask'))log?.info('brain-trust',{to:v.trust});next.trust=v.trust}
   if(v?.size!==undefined){ensure(['标准','大号','特大'].includes(v.size),'选项无效');next.size=v.size}
   store.setSetting('desk.prefs',next);ctx.send(200,status(ctx.space))
  })

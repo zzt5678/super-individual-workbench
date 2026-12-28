@@ -60,13 +60,14 @@ export async function runLoop({chat,tools,build,append,exec,effect,again=()=>fal
  }
  const stands=(e,step)=>first!==null&&light&&e.code!=='cancelled'&&!signal?.aborted?{text:settle(''),usage,reason:'end',steps:step}:null
  const count=u=>{usage.calls++;usage.input+=u.input;usage.output+=u.output;usage.cached+=u.cached}
- const ask=async toolChoice=>{const r=await chat({messages:build(),tools,toolChoice,signal,onEvent:emit});count(r.usage);return r}
+ const has=()=>typeof tools==='function'?tools():tools   // more of them may have been taken down since the last step
+ const ask=async toolChoice=>{const r=await chat({messages:build(),tools:has(),toolChoice,signal,onEvent:emit});count(r.usage);return r}
  // Going round in circles, it stops once and writes down what it knows, what is not there and what comes next; then it does
  // that. Told only 「不要再查」, the model went on searching in the pattern of the steps before (0 of 20 tries got to work);
  // after a page of its own words it began at once (6 of 6). The words are for itself: he does not see them.
  const think=async()=>{
   const ask_=note('先停一停：这一步不查，也不调用工具，用文字理一遍，老板看不到这一段。\n一、已经查到的、办这件事用得上的数和规矩（照抄数字）\n二、确实没有记过的\n三、还有哪里没看过、会改变结果的，没有就写没有\n四、接下来一步一步做什么，直到把老板要的东西交出来，包括交之前怎么核对')
-  let r;try{r=await chat({messages:[...build(),ask_],tools,toolChoice:'none',signal,onEvent:()=>{}});count(r.usage)}catch(e){if(e.code==='cancelled'||signal?.aborted)throw e;return false}
+  let r;try{r=await chat({messages:[...build(),ask_],tools:has(),toolChoice:'none',signal,onEvent:()=>{}});count(r.usage)}catch(e){if(e.code==='cancelled'||signal?.aborted)throw e;return false}
   if(!r.text?.trim())return false
   append(ask_);append({...r.message,tool_calls:undefined,content:r.text});append(note('照你刚写的办：第三样有就先去看，看过的不再查，然后从第一步做起，核对过再交。没记过的，在成品或者回答里照实写明。老板只是问一句的，现在就直接回答他。'));return true
  }

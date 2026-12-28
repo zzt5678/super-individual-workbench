@@ -27,6 +27,10 @@ export const MAX_DATA=24000   // for a model with a small window; `wide` says ho
 // call it runs in goes on, so every call keeps its own width.
 const width=new AsyncLocalStorage(),wide={valueOf:()=>width.getStore()||1}
 const most=()=>Math.floor(MAX_DATA*wide)
+// What a result brings back is sent again at every step that follows, so a list is not as long as the window would take: the
+// most urgent come first, with the count and the sums worked out for all, and the rest is there for the asking. Papers and
+// tables he sent get more. A script is not a request to the model and has it all.
+const upTo=n=>({valueOf:()=>{const w=+wide;return w>500?w:Math.min(w,n)}}),aList=upTo(3),aPaper=upTo(5)
 // ---------- small helpers ----------
 const fail=t=>{throw Error(t)}
 const need=(ok,t)=>{if(!ok)fail(t)}
@@ -54,8 +58,8 @@ function nearest(text,all,name=x=>x,n=6){
  return (hits.length?hits.map(h=>h.x):all).slice(0,n)
 }
 // As many entries as fit; the rest is counted and named, never dropped without a word.
-function fitList(items,size,how){
- const out=[],budget=size*wide;let n=0
+function fitList(items,size,how,by=aList){
+ const out=[],budget=size*by;let n=0
  for(const x of items){const w=JSON.stringify(x).length+1;if(n+w>budget&&out.length)break;out.push(x);n+=w}
  const left=items.length-out.length
  return {items:out,more:left?'还有 '+left+' 条没有列出，'+how:''}
@@ -488,7 +492,7 @@ R.push({name:'list_work',title:'查工作',effect:'read',
   const at=x=>x.open?x.due:x.finished,undated=all.filter(x=>!at(x)).length
   if(since||until)all=all.filter(x=>at(x)&&(!since||at(x)>=since)&&(!until||at(x)<=until))
   all.sort((x,y)=>x.open!==y.open?Number(y.open)-Number(x.open):x.open?urgentFirst(x,y):y.finished.localeCompare(x.finished))
-  const {items,more}=fitList(all.slice(0,a.limit||Math.floor(40*wide)).map(x=>card(x,day,{finished:x.finished,result:!x.open||x.state==='待验收'?cut(x.result,200):'',note:owed?.get(x.ref)?.note||''})),18000,'加上人、项目或日期再查'),n=all.length
+  const {items,more}=fitList(all.slice(0,a.limit||Math.floor(40*aList)).map(x=>card(x,day,{finished:x.finished,result:!x.open||x.state==='待验收'?cut(x.result,200):'',note:owed?.get(x.ref)?.note||''})),18000,'加上人、项目或日期再查'),n=all.length
   const by=!who&&n?Object.entries(all.reduce((m,x)=>(m[x.who||'没写是谁']=(m[x.who||'没写是谁']||0)+1,m),{})).sort((x,y)=>y[1]-x[1]).slice(0,30).map(([k,v])=>k+' '+v+' 件').join('，'):''
   return {data:row({what:(who?who.name+(who.left?'（'+md(who.left)+'已经离岗）':'')+' ':out?out+' ':'')+(p?'「'+p.name+'」 ':'')+STATUS[status],items,none:!n&&'没有'+STATUS[status].replace(/的$/,'')+'的事',more:more||(n>items.length?'还有 '+(n-items.length)+' 条没有列出':''),by_person:by,undated:(since||until)&&undated?'另外有 '+undated+' 件没写日期，没算在内':''}),brief:n?n+' 件':'没有'}
  }})
@@ -521,7 +525,7 @@ R.push({name:'query_ledger',title:'查台账',effect:'read',
    const rows=Company.summary(s,day).ledgers,by=new Map(ledgers(s).map(l=>[l.id,l]))
    return {data:row({ledgers:rows.map(r=>{const l=by.get(r.id);return row({ref:'ledger:'+r.id,name:r.name,about:l.about,columns:l.fields.map(f=>f.name+(f.options?.length?'（'+f.options.join('/')+'）':'')),count:r.count,unsettled:l.done?r.open:'',overdue:r.late||'',sums_unsettled:Object.keys(r.sums||{}).length?r.sums:'',still_open:r.owed?.count?Company.owedText(r.owed):''})}),reminders:Company.alerts(s,day,{once:true}).filter(x=>x.kind==='entry').slice(0,20).map(x=>({ref:x.ref,text:x.text})),none:!rows.length&&'还没有建过台账'}),brief:rows.length?rows.length+' 个台账':'还没有台账'}
   }
-  const l=ledger(s,a.ledger),t=Company.table(s,l.id,{where:list(a.where),q:a.query||'',sort:a.sort?{field:a.sort,dir:a.desc?'desc':'asc'}:null,group:a.group||'',...(a.sum?.length?{sum:a.sum}:{}),archived:a.archived?'all':false,limit:a.limit||Math.floor(50*wide),offset:a.offset||0,day})
+  const l=ledger(s,a.ledger),t=Company.table(s,l.id,{where:list(a.where),q:a.query||'',sort:a.sort?{field:a.sort,dir:a.desc?'desc':'asc'}:null,group:a.group||'',...(a.sum?.length?{sum:a.sum}:{}),archived:a.archived?'all':false,limit:a.limit||Math.floor(50*aList),offset:a.offset||0,day})
   const {items,more}=fitList(t.rows.map(r=>shownRow(l,r)),17000,'缩小条件，或者用 offset 往后翻'),at=(a.offset||0)+items.length,sums=namedSums(l,t.sums),left=t.total-at
   const said=Object.entries(sums).map(([k,v])=>k+'合计 '+(l.fields.find(f=>f.name===k)?.type==='money'?Company.moneyText(v)+' 元':v)).join('，')
   return {data:row({ledger:l.name,ref:'ledger:'+l.id,matched:t.total+' 条',sums:Object.keys(sums).length?sums:'',sums_note:Object.keys(sums).length?'合计是全部 '+t.total+' 条的，不只是列出来的':'',still_open:t.owed?.count?'钱还没了结的 '+t.owed.count+' 条，'+Company.owedText(t.owed)+'（已经减去结过的部分，收和付分开算）':'',groups:t.groups.slice(0,100).map(g=>row({key:g.key,count:g.count,...namedSums(l,g.sums)})),rows:items,none:!t.total&&(!entries(s).some(e=>e.ledger===l.id)?'这本台账还是空的，一条都没有登记过，换条件再查也不会有':'没有符合条件的记录'),more:left>0?'还有 '+left+' 条没有列出，要看就从第 '+at+' 条往后翻（offset '+at+'）':more,columns:!t.total?l.fields.map(f=>f.name+(f.options?.length?'（'+f.options.join('/')+'）':'')):''}),brief:t.total+' 条'+(said?'，'+said:'')}
@@ -552,17 +556,17 @@ const READ_FILE={name:'read_file',title:'读文件',effect:'read',
   const want=(a.part||1)-1;const on=shelf(ctx,a.file);let f=on?{from:'file',ref:on.ref,...await ctx.readDocument(on.file||on.name+'.jpg',null,{space:ctx.space,blob:on.blob}),name:on.name}:await openFile(ctx,a.file,{part:want});if(a.inside)f=await unpacked(ctx,f,a.inside);f=await look(ctx,f)
   const sheets=list(f.sheets),head={ref:f.ref,name:f.name,kind:FILE_KIND[f.kind]||'',where:f.path,note:f.note}
   if(sheets.length&&(f.kind==='table'||!String(f.text||'').trim()||a.sheet!==undefined||a.from_row)){
-   const sh=pickSheet(f,a.sheet),t=readSheet(sh),from=(a.from_row||1)-1,part=t.rows.slice(from,from+(a.rows||Math.floor(60*wide))).map(r=>r.cells.slice(0,t.columns.length).map(c=>typeof c==='string'?cut(c,300):c))
-   const {items,more}=fitList(part,19000,''),end=from+items.length,left=t.rows.length-end
+   const sh=pickSheet(f,a.sheet),t=readSheet(sh),from=(a.from_row||1)-1,part=t.rows.slice(from,from+(a.rows||Math.floor(60*aPaper))).map(r=>r.cells.slice(0,t.columns.length).map(c=>typeof c==='string'?cut(c,300):c))
+   const {items,more}=fitList(part,19000,'',aPaper),end=from+items.length,left=t.rows.length-end
    return {data:row({...head,sheet:sh.name,sheets:sheets.length>1?sheets.map(x=>x.name+'（'+Math.max(0,list(x.rows).length-1)+' 行）'):'',columns:t.columns,rows_total:t.rows.length,showing:items.length?'第 '+(from+1)+' 到 '+end+' 行':'这一段没有内容了',columns_hold:from?'':profile(t),rows:items,more:left>0?'后面还有 '+left+' 行，from_row 写 '+(end+1)+' 接着读':more}),brief:cut(f.name,40)+'，'+t.rows.length+' 行'}
   }
   if(f.kind==='image'&&!f.text)return {data:row({...head,note:f.note||'这是图片，里面的文字读不出来。需要的内容请老板说一下，或者发文字版'}),brief:'图片，读不出文字'}
-  const all=String(f.text||''),size=Math.floor(16000*wide)
+  const all=String(f.text||''),size=Math.floor(16000*aPaper)
   // A folder document is stored in parts already; a sent file is cut here.
   const parts=f.from==='doc'?Math.max(1,f.parts||1):Math.max(1,Math.ceil(all.length/size)),text=f.from==='doc'?all:all.slice(want*size,(want+1)*size)
   need(want<parts,'「'+cut(f.name,40)+'」一共只有 '+parts+' 段')
   if(!text.trim())return {data:row({...head,note:f.note||'这个文件里没有读到文字'}),brief:'没有读到文字'}
-  return {data:row({...head,part:parts>1?'第 '+(want+1)+' 段，一共 '+parts+' 段':'',content:text.slice(0,Math.floor(22000*wide)),more:want+1<parts?'还有 '+(parts-want-1)+' 段没读，part 写 '+(want+2)+' 接着读':'',sheets:sheets.map(x=>x.name)}),brief:cut(f.name,40)+(parts>1?'，第 '+(want+1)+'/'+parts+' 段':'')}
+  return {data:row({...head,part:parts>1?'第 '+(want+1)+' 段，一共 '+parts+' 段':'',content:text.slice(0,Math.floor(22000*aPaper)),more:want+1<parts?'还有 '+(parts-want-1)+' 段没读，part 写 '+(want+2)+' 接着读':'',sheets:sheets.map(x=>x.name)}),brief:cut(f.name,40)+(parts>1?'，第 '+(want+1)+'/'+parts+' 段':'')}
  }}
 const FILE_KIND={doc:'文档',table:'表格',text:'文本',pdf:'PDF',image:'图片',archive:'压缩包'}
 R.push(READ_FILE)
@@ -571,7 +575,7 @@ R.push({name:'web_search',title:'上网搜',effect:'read',
  parameters:O({queries:L(T('几个关键词',{maxLength:200}),'1 到 4 种搜法，一起搜',{minItems:1,maxItems:4}),site:T('只搜某个网站时写网址，例如 chinatax.gov.cn',{maxLength:200}),days:N('只要最近多少天的，不限就不写',{minimum:1})},['queries']),
  label:a=>'上网搜'+(list(a?.queries).length?'：'+cut(list(a.queries).join('；'),60):''),
  async run(a,ctx){
-  const r=await (ctx.webSearch||webSearch)(a,{wide:+wide,open:ctx.fetchPage,signal:ctx.signal})
+  const r=await (ctx.webSearch||webSearch)(a,{wide:+aList,open:ctx.fetchPage,signal:ctx.signal})
   // These links may be opened from now on in this conversation; see given().
   remember(ctx,[...r.results.map(x=>x.url),...list(r.links)])
   if(!r.results.length)return {data:{none:'没有搜到对得上的。换个说法，或者少写几个词再搜'+(a.days||a.site?'，也可以去掉时间或网站的限制':'')+(r.fewer?'。有的搜索网站这会儿没有回应，过一会儿再搜可能会有':'')},brief:'没有搜到'}
@@ -583,7 +587,7 @@ R.push({name:'read_webpage',title:'读网页',effect:'read',
  label:a=>{const l=uniq([...(a?.url?[a.url]:[]),...list(a?.urls)]);try{return '读网页 '+new URL(/^https?:/i.test(l[0])?l[0]:'https://'+l[0]).hostname+(l.length>1?' 等 '+l.length+' 页':'')}catch{return '读网页'}},
  async run(a,ctx){
   const all=uniq([...(a.url?[a.url]:[]),...list(a.urls)].map(one).filter(Boolean));need(all.length,'没有写要读哪个网址')
-  const size=Math.floor(16000*wide/all.length)
+  const size=Math.floor(16000*aList/all.length)
   const read=async url=>{
    // The address must come from the boss, from his own records, from a search or from a page read here, letter for letter.
    // Otherwise a sentence inside some document could have company data sent out as part of a link.
@@ -1174,7 +1178,7 @@ W.push({name:'inbox',title:'处理待确认',effect:'write',effects:a=>a?.action
   const s=ctx.state,day=ctx.day,open=list(s.inbox).filter(x=>x.status==='open'),cache={},what=x=>inboxWhat(s,x,day,cache)
   if(a.action==='list'){
    const hit=open.filter(x=>!a.query||key(what(x)+' '+(x.quote||'')+' '+(x.source?.name||'')).includes(key(a.query)))
-   const {items,more}=fitList(hit.slice(0,Math.floor(60*wide)).map(x=>{const p=inboxPreview(s,x,day);return row({ref:'inbox:'+x.id,what:cut(what(x),200),from:x.source?.name,who:x.speaker,content:cut(x.quote,160),problem:p.ok?p.warn:p.text})}),18000,'用 query 缩小范围')
+   const {items,more}=fitList(hit.slice(0,Math.floor(60*aList)).map(x=>{const p=inboxPreview(s,x,day);return row({ref:'inbox:'+x.id,what:cut(what(x),200),from:x.source?.name,who:x.speaker,content:cut(x.quote,160),problem:p.ok?p.warn:p.text})}),18000,'用 query 缩小范围')
    return {data:row({items,none:!hit.length&&(open.length?'没有带这个词的提议':'没有等老板确认的提议'),total:hit.length,more:more||(hit.length>items.length?'还有 '+(hit.length-items.length)+' 条':'')}),brief:hit.length?hit.length+' 条':'没有'}
   }
   const pick=a.all?open:uniq(list(a.refs).map(r=>splitRef(r).id)).map(id=>{const x=list(s.inbox).find(x=>x.id===id);need(x,'待确认里没有这一条，先列出来看看编号');need(x.status==='open','「'+cut(what(x),30)+'」已经处理过了');return x})
@@ -1349,7 +1353,7 @@ W.push({name:'draft_message',title:'拟消息',effect:'write',
    if(!text){
     need(x.open,say(x.title)+'已经结束了，不用再发');need(x.state!=='待验收',say(x.title)+x.who+'已经交回了，在等老板验收，不用再催')
     const told=x.kind==='task'?x.rec.sent||x.work?.sent:x.rec.sent,chase=a.kind?a.kind==='nudge':!!told
-    text=x.kind==='work'?chase?Dispatch.nudge(s,x.rec,day):Dispatch.broadcast(s,x.rec):x.work&&LIVE.includes(x.work.status)?chase?Dispatch.nudge(s,x.work,day):Dispatch.broadcast(s,x.work):Dispatch.message(s,x.rec,day,chase)
+    text=x.kind==='work'?chase?Dispatch.nudge(s,x.rec,day):Dispatch.broadcast(s,x.rec,'',day):x.work&&LIVE.includes(x.work.status)?chase?Dispatch.nudge(s,x.work,day):Dispatch.broadcast(s,x.work,'',day):Dispatch.message(s,x.rec,day,chase)
    }
   }
   need(to,'没有写给谁（to）');need(text,'没有写消息内容（text）')
@@ -1401,8 +1405,10 @@ export function effectOf(tool,args){
 // A 岗位助手 with its own tool list gets those, plus what it needs to look things up.
 export function toolList({agent=null}={}){
  const own=list(agent?.tools).map(x=>nowCalled(String(x).trim())).filter(Boolean),known=own.filter(x=>TOOLS.some(t=>t.name===x||t.title===x)),keep=known.length?new Set([...known,'find','open_record']):null
- return TOOLS.filter(t=>!keep||keep.has(t.name)||keep.has(t.title)).map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))
+ return TOOLS.filter(t=>!keep||keep.has(t.name)||keep.has(t.title)).map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:said(t.parameters)}}))
 }
+// 「nothing else is allowed」 is checked here, by checkArgs. Said 80 times over in every request, it only costs.
+const said=v=>Array.isArray(v)?v.map(said):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k,x])=>k!=='additionalProperties'||x!==false).map(([k,x])=>[k,said(x)])):v
 // ---------- arguments ----------
 const typeName={string:'文字',integer:'整数',number:'数字',boolean:'true 或 false',array:'列表',object:'一组内容'}
 const kindOf=v=>v===null?'null':Array.isArray(v)?'array':typeof v

@@ -60,12 +60,22 @@
 .teamWorkHeader{justify-content:space-between;padding:0 0 9px;border-bottom:1px solid var(--line)}
 .teamWorkHeader h2{font-size:var(--fs-md)}
 .teamWorkHeader h2 span{color:var(--dim);font:400 14px var(--font-sans);margin-left:5px}
-.teamWorkHeader button{flex-direction:row-reverse}
+.teamWorkHeader .subAction{flex-direction:row-reverse}
+.headActs{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;justify-content:flex-end}
 .workLine{justify-content:space-between;gap:14px;padding:13px 0}
 .workCore,.sourceOpen{min-width:0;justify-content:flex-start;flex:1;text-align:left;gap:14px;overflow-wrap:anywhere}
 .workCore strong,.sourceName strong{display:block;font-size:var(--fs-md);line-height:1.5;font-weight:500;margin-bottom:1px}
 .workCore small{font-size:12px;line-height:1.75;display:flex;gap:3px;flex-wrap:wrap}
 .workCore small b{color:var(--dim);font-weight:500;margin-right:6px}
+/* The words that go to the employee: a quiet preview under the title, and the editable block at the top of the card. */
+.sayLine{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-top:5px;max-width:68ch;color:var(--ink-2);font-size:13px;line-height:1.65;font-weight:400}
+.sayBox{margin:14px 0 4px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--paper)}
+.sayHead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line)}
+.sayHead b{font-size:var(--fs-sm);font-weight:var(--w-strong)}
+#dlg .sayBox textarea{display:block;width:100%;min-height:92px;margin:0;padding:12px 14px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font-size:15px;line-height:1.75;resize:vertical;field-sizing:content;max-height:46vh}
+#dlg .sayBox textarea:focus-visible{outline:2px solid var(--focus,var(--ink));outline-offset:-2px}
+.sayFoot{display:flex;align-items:center;gap:8px 10px;padding:8px 8px 8px 14px;border-top:1px solid var(--line)}
+#dlg .sayFoot #clipHint{flex:1;min-width:0;margin:0;color:var(--dim)}
 /* Icon tiles: one quiet shape everywhere; only the picture itself takes the colour of a state. */
 .workMark,.kindStamp{display:grid;width:34px;height:34px;border-radius:var(--r-md);background:var(--wash);flex-shrink:0;color:var(--ink-2);place-items:center}
 .workMark.warning{color:var(--danger)}
@@ -93,6 +103,7 @@
 .sourceName small b{color:var(--accent-strong);margin-right:10px}
 .sourceName strong{font-size:var(--fs-md);margin:1px 0}
 .sourceName>span{font-size:12px;line-height:1.6;color:var(--dim);font-weight:400}
+.sourceName>.sayLine{font-size:13px;line-height:1.65;color:var(--ink-2)}
 .sourceOpen{gap:18px}
 .assignPerson{gap:10px}
 .assignPerson span:last-child{overflow-wrap:anywhere;min-width:0}
@@ -226,6 +237,8 @@
  .kindStamp{width:41px;height:43px}
  .kindStamp svg{width:21px;height:21px}
  .assignPerson{gap:7px;padding-left:53px}
+ .sayFoot{flex-wrap:wrap;justify-content:flex-end}
+ #dlg .sayFoot #clipHint{flex-basis:100%}
  .assignPerson .portrait.mini{width:25px;height:25px;font-size:12px}
  .assignPerson small{display:none}
  .assignPerson b{font-size:13px;font-weight:500}

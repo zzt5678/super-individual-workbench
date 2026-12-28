@@ -4,6 +4,7 @@
 // never sees. What a program prints is data like any other record.
 import {nearby,opens} from './workshop-box.mjs'
 import {outward} from './handover.mjs'
+import {harm} from './harm.mjs'
 const need=(ok,t)=>{if(!ok)throw Error(t)}
 const one=t=>String(t??'').replace(/\s+/g,' ').trim()
 const cut=(t,n)=>{const v=[...one(t)];return v.length>n?v.slice(0,n-1).join('')+'…':v.join('')}
@@ -97,7 +98,7 @@ const OPS={
   const walls=(f.isolated?'isolated':'open')+(data?JSON.stringify(data):'')
   if(ctx.approved)need(ctx.guard===walls,'这台电脑的隔离情况或者要用的台账和确认单上写的不一样了，这次没有开。重新出一张，看清楚再定')
   else return {data:'',brief:'等你同意',stop:true,approval:{guard:walls,title:'让助手在这台电脑上动手：'+name,resume:true,
-   lines:['要办的事：'+cut(a.goal,200),...(a.source?['从哪里来：'+cut(a.source,300)]:[]),...(old?['原来的文件夹已经不在这台电脑上，要从头重新做']:[]),...(data?asking(ctx,data):[]),'只在它自己的文件夹里干活：'+home(ctx,ctx.work.base)+'，会下载需要的组件、执行命令、联网','程序输出和项目文件的内容会发给助手用的模型服务',f.isolated?'碰不到你电脑上的其他文件、密码和程序':'办完可以整个收起来'],
+   lines:['要办的事：'+cut(a.goal,200),...(a.source?['从哪里来：'+cut(a.source,300)]:[]),...(old?['原来的文件夹已经不在这台电脑上，要从头重新做']:[]),...(data?asking(ctx,data):[]),'只在它自己的文件夹里干活：'+home(ctx,ctx.work.base)+'，会下载需要的组件、执行命令、联网','程序输出和项目文件的内容会发给助手用的模型服务',f.isolated?'碰不到你电脑上的其他文件、密码和程序':'办完可以整个收起来'],...(data?{strong:true}:{}),
    ...(f.isolated?{}:{warn:'这台电脑没有隔离功能，它执行的命令理论上能碰到你的其他文件。来路不明的项目不要同意'})}}
   // Its folder is gone: the old entry makes room, the name can be used only once.
   if(old)await ctx.work.archive(old.id)
@@ -109,12 +110,12 @@ const OPS={
   const told=()=>({...ctx.work.door.guide(w.id),...(up?{next:'程序是同意之前启动的，用 serve 重新启动一次才拿得到钥匙'}:{})})
   if(ctx.work.door.covers(w.id,data))return {data:{note:'老板已经同意过，直接用',...told()},brief:'已经同意过'}
   if(ctx.approved)need(ctx.guard===guard,'台账和确认单上写的不一样了，这次没有开放。重新出一张')
-  else return {data:'',brief:'等你同意',stop:true,approval:{guard,title:'让「'+w.name+'」用工作台里的内容',lines:[...(a.why?['用来：'+cut(a.why,200)]:[]),...asking(ctx,data,w)],resume:true}}
+  else return {data:'',brief:'等你同意',stop:true,approval:{guard,title:'让「'+w.name+'」用工作台里的内容',lines:[...(a.why?['用来：'+cut(a.why,200)]:[]),...asking(ctx,data,w)],strong:true,resume:true}}
   const gone=ctx.work.door.replaced(ctx.state,w.id,data);ctx.work.door.grant(w.id,data);return {data:{...told(),...(gone.length?{replaced:gone.join('；')+'。两份都要留着，就用 as 给新的一份另起名字，再连一次'}:{})},brief:'可以用 '+data.map(o=>o.name).join('、')+' 了'}
  },
  async archive(a,ctx){
   const w=pick(ctx,a.workshop,{gone:true});attended(ctx)
-  if(ctx.approved)same(ctx,w);else return {data:'',brief:'等你同意',approval:{guard:w.id,title:'收起「'+w.name+'」',lines:w.missing?['它的文件夹已经不在这台电脑上，只清掉这里的记录和填过的密钥']:['停掉它正在运行的程序','文件夹挪到「Archived」里，不删除','填过的密钥从这台电脑上清掉']}}
+  if(ctx.approved)same(ctx,w);else return {data:'',brief:'等你同意',approval:{guard:w.id,title:'收起「'+w.name+'」',strong:true,lines:w.missing?['它的文件夹已经不在这台电脑上，只清掉这里的记录和填过的密钥']:['停掉它正在运行的程序','文件夹挪到「Archived」里，不删除','填过的密钥从这台电脑上清掉']}}
   const r=await ctx.work.archive(w.id);return {data:{archived:w.name,folder:r.to},brief:'「'+w.name+'」已收起'+(r.to?'，文件在 '+home(ctx,r.to):'')}
  },
  async provide(a,ctx){
@@ -197,7 +198,8 @@ export const WORK=[
     attended(ctx);need(!one(a.dir).replace(/^[./]+$/,''),'工作间外面的命令都从工作间的根开始执行。要进子目录就写在命令里，例如「cd app && docker compose up -d」，卡上要看得到完整的命令')
     // What he reads on the card has to be what runs: nothing that is invisible or turns the text round.
     need(!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/.test(a.command),'命令里有看不见的字符，去掉再来')
-    if(ctx.approved)same(ctx,w);else return {data:'',brief:'等你同意，还没有执行',stop:true,approval:{guard:w.id,title:cut(a.what,80),lines:[cut(a.why,300)||'这一步要用到工作间外面的东西'],code:a.command,warn:'这条命令在隔离之外执行，能碰到这台电脑上的其他文件。看不明白就先不点，问问给你安装的人',resume:true}}
+    const bad=harm(a.command)
+    if(ctx.approved)same(ctx,w);else return {data:'',brief:'等你同意，还没有执行',stop:true,approval:{guard:w.id,title:cut(a.what,80),lines:[...(bad?[bad]:[]),cut(a.why,300)||'这一步要用到工作间外面的东西'],...(bad?{must:true}:{}),code:a.command,warn:'这条命令在隔离之外执行，能碰到这台电脑上的其他文件。看不明白就先不点，问问给你安装的人',resume:true}}
    }
    const r=a.outside?await ctx.work.runOutside(w.id,o):await ctx.work.run(w.id,{...o,dir:a.dir||'',what:a.what}),ok=r.exit===0&&!r.timedOut
    return {data:row({result:ok?'成功':r.timedOut?'超过 '+o.seconds+' 秒，已经停掉':'没成，退出码 '+(r.exit??'未知'),last:ok?'':trouble(r.out),next:r.timedOut?'要一直开着的程序，用 workshop 的 serve 启动；只是慢，就把 seconds 写大再来一次':'',seconds:Math.round(r.ms/100)/10,...(!a.outside?linkNote(await deadLink(ctx.work.get(w.id)||w,a.command,r.out,ctx.work.read)):{}),output:r.out||'（没有输出）',log:r.truncated?r.log:''}),brief:ok?last(r.out)||'完成':r.timedOut?'等了 '+o.seconds+' 秒还没有做完，先停掉了':'没成：'+(cause(r.out)||'没有留下说明'),bad:!ok}

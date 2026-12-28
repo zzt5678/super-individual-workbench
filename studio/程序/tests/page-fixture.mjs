@@ -42,7 +42,8 @@ export function openPages(state,o={}){
  vm.runInNewContext(bundle(),env)
  const p=env.__page
  p.load(structuredClone(state),{day:o.day,space:o.space||'private',terms:o.terms||{project:'项目',library:'资料库',staff:'员工'}})
- return {page:(...a)=>String(p.page(...a)),designs:()=>p.designs(),example:key=>p.example(key),
+ // env: the page's own functions, for a test that stands in for the clipboard or the save.
+ return {env,page:(...a)=>String(p.page(...a)),designs:()=>p.designs(),example:key=>p.example(key),
   // What a tap opens: the dialog, or the page when it only went there.
   act:async a=>{out.length=0;get('main').innerHTML='';await p.act(a);return out.join('\n')||get('main').innerHTML}}
 }

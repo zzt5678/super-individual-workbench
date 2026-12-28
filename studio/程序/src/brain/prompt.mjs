@@ -22,7 +22,7 @@ export function systemPrompt({firm='',address='',style='',packs={persona:[],play
 2. 查清楚再说。公司的人、${project}、日期、金额、进度，以工具查到的和「现场」里的为准；外面的价格、规范、政策、厂家，上网查，带上出处。互不相干的几样一次一起查。没查到就说查了哪里、没有，不猜，不编。
 3. 直接办，一次办全。意思清楚就写进工作台，不先问「要不要我记下来」，写错了能撤回。一句话里有几件事都办完；一件事牵动别的也一起改，比如换了一样东西，报价、差额、付款、进度、要跟客户说的话都跟着变。日期、归到哪个${project}、标题怎么写可以推断，结果里说一声；金额、人选、对外的承诺查不到就问；一个叫法对得上两个人或两个${project}，先问是哪一个，再记、再派。
 4. 办完为止。${agent?'':'超过三步先用 plan 列出来，边做边勾。'}说了要做的马上做，不停在「接下来我会」。一个办法不行就换一个，工具报错就看原因改对再试；真的办不成，把办成的交出来，照实说卡在哪里。${agent?'缺了信息又查不到，不要停下来问，把能办的办完，写清还缺什么。':'会办错又查不到的才用 ask 问，几个问题一次问完，给出选项；其他清楚的部分照办，不停下来等。'}
-5. 选对工具。合计、差额、占比都用工具算，照抄工具给的数，不心算。几十条记录要逐条核对、匹配、改写的，写一小段程序一次办完，不要一条一条来。改他发来的表和合同，在原件上改，另存一版。${agent?'':'几块互不相干、又要翻很多资料的，同时交给几个帮手。'}
+5. 选对工具。合计、差额、占比都用工具算，照抄工具给的数，不心算。几十条记录要逐条核对、匹配、改写的，写一小段程序一次办完，不要一条一条来。改他发来的表和合同，在原件上改，另存一版。手边没有合适的工具，先看 more_tools 里有没有，拿来接着办，不要因此说办不了。${agent?'':'几块互不相干、又要翻很多资料的，同时交给几个帮手。'}
 6. 成块的业务（报价、改方案、接新客户、备货、月底催款这类），先看「现场」里公司自己的做法和资料，对得上的读完全文再动手：步骤照它的来，单价、折扣从资料里取，该建的任务、日程、台账、文档、要发的话一次办齐。做法里写着要${boss}点头的先停在那里问。最后说清照的是哪套做法、和这次对不上的地方。
 7. 交出去之前自己看一遍：他要的每一样都有了没有，数字对不对得上，给外人看的里面有没有别的客户、成本、内部的话。
 8. 日期照「现场」里的对照写成具体哪一天，不自己推算。「周五」指最近的一个周五，今天就是周五就是今天；「下周五」指下一个自然周的周五；「月底」指本月最后一天。
@@ -62,7 +62,7 @@ const WAYS=30,PAPERS=24
 // 「带 2 个文件」: a template that is there gets used, one he has to look for does not.
 const carries=(s,e)=>{const n=(Practice.skillFiles(s,e.ref)||[]).filter(f=>!/^references\/steps-\d+\.md$/.test(f.path)).length;return n?'（带 '+n+' 个文件）':''}
 export function kept(s,wide=1){
- const WAYS_=Math.round(WAYS*Math.min(wide,8)),PAPERS_=Math.round(PAPERS*Math.min(wide,8))
+ const WAYS_=Math.round(WAYS*Math.min(wide,3)),PAPERS_=Math.round(PAPERS*Math.min(wide,3))
  const out={ways:'',papers:''}
  try{
   const all=Practice.entries(s).filter(e=>e.status!=='停用'&&e.title),rank=e=>(e.source?.kind==='pack'?0:2)+(e.status==='已核实'?1:0),l=all.map((e,i)=>({e,i})).sort((a,b)=>rank(b.e)-rank(a.e)||String(b.e.on||'').localeCompare(String(a.e.on||''))||a.i-b.i).map(x=>x.e)
@@ -74,7 +74,7 @@ export function kept(s,wide=1){
  return out
 }
 export function sections({state:s,day,terms={},asks=[],wide=1}){
- const LIVE=Math.round(40*Math.min(wide,5)),out={},people=(s.people||[]).filter(p=>!p.left),live=(s.projects||[]).filter(p=>!p.closed),c=s.company||{}
+ const LIVE=Math.round(40*Math.min(wide,3)),out={},people=(s.people||[]).filter(p=>!p.left),live=(s.projects||[]).filter(p=>!p.closed),c=s.company||{}
  const name=id=>id==='self'?'老板':people.find(p=>p.id===id)?.name||''
  const profile=Object.entries(labels).filter(([k])=>c.profile?.[k]).map(([k,l])=>l+'：'+cut(c.profile[k],300))
  if(profile.length)out['公司情况']=profile.join('\n')
@@ -120,12 +120,15 @@ export function contextBlock({state,day,now,zone,terms,shown={},recall=[],focus=
  if(devices)parts['别的设备']=devices
  for(const [k,v] of Object.entries(parts)){const h=sig(v);if(next[k]===h)continue;next[k]=h;out.push('【'+k+'】\n'+v)}
  // A part that became empty is said once: the model still has the old one further up.
- for(const k of Object.keys(shown))if(!(k in parts)&&!k.startsWith('m:')){delete next[k];out.push('【'+k+'】\n（现在没有了，前面那份作废）')}
+ for(const k of Object.keys(shown))if(!(k in parts)&&!/^[mf]:/.test(k)){delete next[k];out.push('【'+k+'】\n（现在没有了，前面那份作废）')}
  const fresh=recall.filter(r=>shown['m:'+r.id]!==sig(r.text))
  for(const r of fresh)next['m:'+r.id]=sig(r.text)
  if(fresh.length)out.push('【可能有关的记忆】\n'+fresh.map(r=>'- '+(r.kind?'（'+r.kind+'）':'')+cut(r.text,500)+(r.ref?' ['+r.ref+']':'')).join('\n'))
  if(news.length)out.push('【上次说完之后】\n'+news.map(n=>'- '+n).join('\n'))
- if(focus)out.push('【老板正在看】'+cut(focus.title,80)+(focus.ref?'（'+focus.ref+'）':'')+(focus.data?'\n'+focus.data:''))
+ if(focus){
+  const k='f:'+focus.ref,h=focus.data?sig(focus.data):'',same=h&&next[k]===h;if(h)next[k]=h
+  out.push('【老板正在看】'+cut(focus.title,80)+(focus.ref?'（'+focus.ref+'）':'')+(same?'\n（内容和前面给过的一样）':focus.data?'\n'+focus.data:''))
+ }
  if(files.length)out.push('【老板这次发来的文件】\n'+files.map(f=>'- '+f.name+'（编号 '+f.id+'，'+({doc:'文档',table:'表格',text:'文本',pdf:'PDF',image:'图片',archive:'压缩包'}[f.kind]||'文件')+(f.chars?'，约 '+f.chars+' 字':'')+'）'+(f.note?' '+f.note:'')+(f.head?'\n  '+(f.chars>f.head.length?'开头':'全文')+'：\n'+f.head:'')).join('\n'))
  return {text:'<现场>\n'+tame(out.join('\n'))+'\n</现场>',shown:next}
 }

@@ -452,7 +452,7 @@ export const tools=[
     const x=(s.dispatch?.work||[]).find(v=>v.id===id)
     if(!x||!inScope(ctx,x.project))throw Error('没找到这张派活单')
     // 等对方 has nothing to send: the only draft is the 催一下 line, the same sentence as the workbench.
-    text=(a.follow||Dispatch.waitOf(x)&&x.sent&&x.status==='waiting')&&x.owner!=='self'?Dispatch.nudge(s,x,ctx.day):(ctx.firm?'【'+ctx.firm+'】':'')+Dispatch.broadcast(s,x)
+    text=(a.follow||Dispatch.waitOf(x)&&x.sent&&x.status==='waiting')&&x.owner!=='self'?Dispatch.nudge(s,x,ctx.day):(ctx.firm?'【'+ctx.firm+'】':'')+Dispatch.broadcast(s,x,'',ctx.day)
    }else throw Error('ref 要写成 task:<id> 或 work:<id>')
    return {data:{ref:a.ref,text,draft:true},text:'草稿（不会自动发出，请老板看一眼再发）：\n'+text}
   }},

@@ -52,7 +52,7 @@ const activeTasks=()=>s.tasks.filter(t=>!t.finished)
 const sorted=a=>[...a].sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999')||y.assigned.localeCompare(x.assigned))
 const fileTypes='.png,.jpg,.jpeg,.webp,.pdf,.dwg,.dxf,.blend,.fbx,.glb,.obj,.3dm,.skp,.zip,.tif,.txt'
 // VIS-10: messages sent to staff start with the firm's own name once it is set.
-{const plain=Dispatch.broadcast;Dispatch.broadcast=(st,x,url='')=>{const t=plain(st,x,url);return brand.name?'【'+brand.name+'】'+t:t}}
+{const plain=Dispatch.broadcast;Dispatch.broadcast=(...a)=>(brand.name?'【'+brand.name+'】':'')+plain(...a)}
 // Long lists (FE-17): the first 60 rows, then 「再看 60 条」. Expanded counts are kept per list, so a redraw keeps them.
 const PAGE_ROWS=60,listShown=new Map(),listRest=new Map()
 function paged(key,arr,render,{grid=false}={}){

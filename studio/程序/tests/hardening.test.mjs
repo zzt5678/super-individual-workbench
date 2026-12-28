@@ -162,7 +162,7 @@ test('DAT-3 备份失败要看得出来；业务引用对不上只记警告，�
  t.after(()=>{try{store.close()}catch{}})
  const backups=createBackups({store})
  const first=await backups.create('manual')
- assert.deepEqual(Object.keys(backups.last()).sort(),['at','name','ok'])
+ assert.deepEqual(Object.keys(backups.last()).sort(),['at','edition','name','ok'])
  // A dangling cover (business reference): the backup is still made and carries a warning.
  const s=JSON.parse(store.db.prepare("SELECT data FROM snapshots WHERE space='private'").get().data)
  s.projects=[{id:'p9',name:'x',owner:'self',refs:[],cover:'blob_gone',phase:'需求沟通',art:0}];s.rev+=1

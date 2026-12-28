@@ -124,13 +124,13 @@ test('一轮对话：真的写入、有回执、能撤回，模型看得到工�
  assert.equal(x.store.get('private',DAY).office.jots.length,1)
  x.agent.undo('private',rc.id,{day:DAY});assert.equal(x.store.get('private',DAY).office.jots.length,0)
  assert.equal(x.sessions.turn('private',run.id).items.find(i=>i.k==='receipt').undone,true)
- assert.equal(x.sessions.listThreads('private')[0].title,'给王总回电话')
+ assert.equal(x.sessions.listThreads('private')[0].title,'明天提醒我给王总回电话');assert.equal(x.fake.seen.length,2,'短的一句话自己就是标题，不再为它问一次模型')
  assert.equal(x.store.journal('private').find(j=>j.type==='o-entry').actor,'agent:内置助手')
  assert.deepEqual(x.errors,[])
 })
 test('正常的回答不会被拦下；没有回执却说办好了，只会被核对一次',async t=>{
- const x=await setup(t,['合同已经创建好了，在台账里。','那份合同是上周就有的记录。','{"title":"合同"}'])
- const run=await x.say('合同在哪');assert.equal(run.turn.status,'done');assert.equal(texts(run),'那份合同是上周就有的记录。');assert.equal(x.fake.seen.length,3)
+ const x=await setup(t,['合同已经创建好了，在台账里。','那份合同是上周就有的记录。'])
+ const run=await x.say('合同在哪');assert.equal(run.turn.status,'done');assert.equal(texts(run),'那份合同是上周就有的记录。');assert.equal(x.fake.seen.length,2)
  const y=await setup(t,['现在有三件活卡住了：甲、乙、丙。'])
  assert.equal(texts(await y.say('谁的活卡住了')),'现在有三件活卡住了：甲、乙、丙。')
 })
@@ -423,7 +423,7 @@ test('钱数没有出处：请助手自己核对一次再答，只留改对的�
  const y=await setup(t,[{calls:[{name:'find',args:{q:'房租'}}]},'装修大概一共 80,000 元，是估的。',b=>b.tools?'装修大概一共 80,000 元，是我估的。':'{"title":"","notes":[]}'])
  assert.equal(texts(await y.say('开个分店要多少钱')),'装修大概一共 80,000 元，是我估的。');assert.equal(y.fake.seen.filter(v=>v.body.tools).length,3,'只问一次')
  // The wrong figure of the first answer does not become a source for the next question.
- const z=await setup(t,[{calls:[{name:'find',args:{q:'应收款',rows:[48600]}}]},wrong,'禾香楼欠 48,600 元。','{"title":"","notes":[]}',wrong,b=>b.tools?'禾香楼欠 48,600 元。':'{"title":"","notes":[]}'])
+ const z=await setup(t,[{calls:[{name:'find',args:{q:'应收款',rows:[48600]}}]},wrong,'禾香楼欠 48,600 元。',wrong,b=>b.tools?'禾香楼欠 48,600 元。':'{"title":"","notes":[]}'])
  await z.say('还有多少没收');assert.equal(texts(await z.say('再说一遍')),'禾香楼欠 48,600 元。')
 })
 

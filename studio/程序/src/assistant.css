@@ -14,6 +14,7 @@
 .chSmall{min-height:32px;padding:4px 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--paper);font-size:.8125rem;font-weight:var(--w-regular);color:var(--ink);white-space:nowrap}
 .chSmall svg{width:15px;height:15px}
 .chSmall.isMain{border-color:transparent;background:var(--accent);color:var(--on-accent);font-weight:var(--w-medium)}
+.chSmall.isQuiet{border-color:transparent;background:none;color:var(--dim)}
 .chat .isRisk{color:var(--danger)}
 .chDim{color:var(--dim);font-size:.8125rem;line-height:1.6}
 
@@ -168,6 +169,7 @@
 .chLines li+li{margin-top:2px}
 .chActs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chActs .chSmall{min-height:36px;padding-inline:16px}
+.chActs .chSmall.isQuiet{padding-inline:2px}
 /* What the boss agrees to is shown whole: nothing of it hides behind a scroll bar. */
 .ch_approval .chCmd{border:1px solid var(--line);background:var(--paper)}
 .ch_approval .chOver{margin:10px 0 5px}
@@ -293,6 +295,17 @@ a.chSmall{display:inline-flex;align-items:center;justify-content:center;border-r
 .chInput::placeholder,.chHomeBox textarea::placeholder{color:var(--dim)}
 .chBar{display:flex;align-items:center;justify-content:space-between}
 .chSend{display:flex;gap:6px}
+/* How much he is asked, next to the clip: a quiet word that opens three choices above itself. */
+.chFoot>.chBox{position:relative}
+.chTrust{margin-right:auto}
+.chTrustNow{display:inline-flex;align-items:center;gap:3px;min-height:32px;padding:4px 8px;border-radius:var(--r-md);background:none;color:var(--dim);font-size:.8125rem;white-space:nowrap}
+.chTrustNow svg{width:14px;height:14px}
+.chTrustNow[aria-expanded=true]{background:var(--wash);color:var(--ink)}
+.chTrustMenu{position:absolute;left:-1px;bottom:calc(100% + 7px);z-index:3;display:grid;width:min(360px,100% + 2px);padding:4px;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--sh-2)}
+.chTrustMenu>button{position:relative;display:grid;justify-content:start;justify-items:start;gap:2px;padding:9px 12px 9px 34px;border-radius:var(--r-md);background:none;color:var(--ink);text-align:left}
+.chTrustMenu svg{position:absolute;left:11px;top:12px;width:15px;height:15px}
+.chTrustMenu b{font-size:.875rem;font-weight:var(--w-medium)}
+.chTrustMenu small{color:var(--dim);font-size:.75rem;line-height:1.5}
 .chGo{border-radius:var(--r-lg);background:var(--accent);color:var(--on-accent)}
 .chGo:disabled{background:var(--wash-2);color:var(--dim);opacity:1}
 .chGo.isStop{background:var(--ink);color:var(--paper)}
@@ -332,6 +345,8 @@ a.chSmall{display:inline-flex;align-items:center;justify-content:center;border-r
 @media(hover:hover){
  .chIcon:not(.chGo):hover,.chRowMain:hover,.chOlder:hover,.askHead:hover{background:var(--wash);color:var(--ink)}
  .chSmall:hover,.chChoice:not(:disabled):hover,.chNew:hover,.chDown:hover{border-color:var(--ink);background:var(--paper)}
+ .chSmall.isQuiet:hover{border-color:transparent;background:var(--wash);color:var(--ink)}
+ .chTrustNow:hover,.chTrustMenu>button:hover{background:var(--wash);color:var(--ink)}
  .chStart:hover{background:var(--wash)}
  .chHomeStart:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}
  .chSmall.isMain:hover,.chGo:not(:disabled):not(.isStop):hover{background:var(--accent-strong)}

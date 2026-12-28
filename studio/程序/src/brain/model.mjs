@@ -451,7 +451,10 @@ export function createModel({folder,root,env=process.env,fetch:f=globalThis.fetc
   try{await chat({messages:[{role:'user',content:'回复两个字：在的'}],maxTokens:2000,signal});return {ok:true,ms:now()-t}}
   catch(e){return {ok:false,ms:now()-t,code:e.code||'server',error:e.message,detail:e.detail||''}}
  }
- return {config,status,activate,deactivate,renew,ready,chat,test}
+ // Does the whole conversation go along each time, as it is? Over the old line only what fits does, and what an earlier 现场
+ // said is gone; there it has to be said again every time.
+ const keeps=()=>{const c=base();return !!c&&(!c.link||facts.of===nameOf(c)&&!aged(c))}
+ return {config,status,activate,deactivate,renew,ready,chat,test,keeps}
 }
 // Characters one result may bring back: as much as the model has room for. With a million tokens that is a whole ledger or
 // a whole contract at once; a model with a small window gets what fits it.

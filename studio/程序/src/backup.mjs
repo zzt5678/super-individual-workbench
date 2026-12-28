@@ -26,7 +26,7 @@ export function withoutMissingFiles(state,have){
 }
 // Backups are single self-contained files: switch the copy out of WAL mode before anyone reads it.
 export function seal(file){const d=new DatabaseSync(file);try{d.exec('PRAGMA journal_mode=DELETE')}finally{d.close()}}
-export const REASONS=['startup','daily','manual','pre-restore','pre-import','pre-migrate','uploaded']
+export const REASONS=['startup','daily','manual','pre-restore','pre-import','pre-migrate','pre-upgrade','uploaded']
 const namePattern=new RegExp('^studio-(\\d{8})-(\\d{6})-('+REASONS.join('|')+')(?:-([a-f0-9]{4}))?\\.sqlite$')
 export function parseBackup(name){
  const m=namePattern.exec(name)
@@ -37,9 +37,10 @@ export function parseBackup(name){
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 const weekKey=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d.getTime())}
 // Which backups to keep: everything from the last `recentHours` (at most `recentMax`), the newest
-// of each of the last `days` days, and the newest of each of the most recent `weeks` weeks.
-export function retain(items,now,{days=14,weeks=8,recentHours=24,recentMax=12}={}){
- const keep=new Set(),seenDays=new Set(),seenWeeks=new Set()
+// of each of the last `days` days, and the newest of each of the most recent `weeks` weeks. The copies made before
+// an update stay on top of that, the newest `upgrades` of them.
+export function retain(items,now,{days=14,weeks=8,recentHours=24,recentMax=12,upgrades=3}={}){
+ const keep=new Set(items.filter(x=>x.reason==='pre-upgrade').sort((a,b)=>b.at-a.at).slice(0,upgrades).map(x=>x.name)),seenDays=new Set(),seenWeeks=new Set()
  let recent=0
  for(const it of [...items].sort((a,b)=>b.at-a.at)){
   const age=now-it.at
@@ -50,10 +51,39 @@ export function retain(items,now,{days=14,weeks=8,recentHours=24,recentMax=12}={
  }
  return keep
 }
+// The first start of another edition: the records as the earlier one left them are set aside, whole and checked, before
+// this one writes anything. Runs in one go (VACUUM INTO), so nothing can come in between. Returns the name of the copy,
+// '' when none is needed and null when it could not be made.
+// 1.8 knows nothing of app.version, but like every edition it writes backup.last anew when it starts, without `edition`:
+// that is how a time spent back in 1.8 shows. settled() says that this edition really runs; a start that finds its port
+// taken never gets there, and the next one makes no second copy of the same records.
+const EDITION=2
+const filled=(store,t,what='COUNT(*)')=>{try{return store.db.prepare('SELECT '+what+' AS n FROM '+t).get().n||0}catch{return 0}}
+export function beforeUpgrade({store,version,log,now=()=>Date.now()}){
+ const dir=join(store.folder,'backups'),last=store.setting('backup.last',null)
+ // Half a copy of a start that was cut off. One that is being written right now, by 1.8 perhaps, is younger.
+ for(const d of [dir,store.setting('backup.extraDir','')].filter(Boolean))try{for(const f of readdirSync(d))if(/^\.studio-.*\.partial(?:-journal|-wal|-shm)?$/.test(f)&&now()-statSync(join(d,f)).mtimeMs>36e5)rmSync(join(d,f),{force:true})}catch{}
+ if(store.setting('app.version','')===version&&(!last||last.edition===EDITION))return ''
+ const name='studio-'+stamp(new Date(now()))+'-pre-upgrade-'+randomBytes(2).toString('hex')+'.sqlite',tmp=join(dir,'.'+name+'.partial')
+ const revs=SPACES.map(k=>store.rev(k)),brought=[['chat_batches'],['chat_batches','MAX(at)'],['files'],['files','MAX(created)']].map(x=>filled(store,...x)),talked=['brain_turns','brain_notes','brain_files','brain_routines'].map(t=>filled(store,t)),mark=[version,...revs,...brought].join(' '),kept=store.setting('app.before',null)
+ if(![...revs,...brought,...talked].some(n=>n>0)||kept?.mark===mark&&existsSync(join(dir,kept.name)))return ''
+ try{
+  mkdirSync(dir,{recursive:true,mode:0o700});store.db.prepare('VACUUM INTO ?').run(tmp);chmodSync(tmp,0o600);integrity(tmp)
+  // Clicked twice while a big file was being copied: whoever is done first keeps his, the other one is the same.
+  const first=store.tx(()=>{const k=store.setting('app.before',null);if(k?.mark===mark&&existsSync(join(dir,k.name)))return k.name;renameSync(tmp,join(dir,name));store.setSetting('app.before',{mark,name});return ''})
+  if(first){rmSync(tmp,{force:true});return first}
+  log?.info('backup',{name,reason:'pre-upgrade',version})
+  return name
+ }catch(e){for(const f of [tmp,tmp+'-journal'])try{rmSync(f,{force:true})}catch{};log?.error('backup-failed',e,{reason:'pre-upgrade'});try{store.setSetting('app.version',null)}catch{};return null}   // no room for it: the work goes on, and the next start tries again
+}
+export function settled({store,version}){
+ const last=store.setting('backup.last',null)
+ store.setSetting('app.version',version);if(last&&last.edition!==EDITION)store.setSetting('backup.last',{...last,edition:EDITION})
+}
 export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
  const dir=join(store.folder,'backups')
  const extraDir=()=>store.setting('backup.extraDir','')
- let running=null
+ let running=null,reading=''
  const scan=folder=>{
   try{return readdirSync(folder).map(parseBackup).filter(Boolean).map(b=>({...b,size:statSync(join(folder,b.name)).size}))}catch{return []}
  }
@@ -67,11 +97,12 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
   for(const folder of [dir,extraDir()].filter(Boolean))if(existsSync(join(folder,name)))return join(folder,name)
   throw Error('找不到这份备份')
  }
+ // spare: a copy that is about to be read goes on living even when its days are over.
  function prune(){
   let removed=0
   for(const folder of [dir,extraDir()].filter(Boolean)){
    const items=scan(folder),keep=retain(items,now())
-   for(const b of items)if(!keep.has(b.name)){rmSync(join(folder,b.name),{force:true});removed++}
+   for(const b of items)if(!keep.has(b.name)&&b.name!==reading){rmSync(join(folder,b.name),{force:true});removed++}
   }
   return removed
  }
@@ -101,14 +132,14 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
     prune()
     const item={name,reason,at:new Date(parseBackup(name).at).toISOString(),size:statSync(join(dir,name)).size,files:check.files,mirrored,...(check.warn?{warn:check.warn}:{})}
     // extraOk: whether the second copy arrived, for the page (an unplugged disk, a moved folder).
-    store.setSetting('backup.last',{name,at:item.at,ok:true,...(extra?{extraOk:mirrored}:{}),...(check.warn?{warn:check.warn}:{})})
+    store.setSetting('backup.last',{edition:EDITION,name,at:item.at,ok:true,...(extra?{extraOk:mirrored}:{}),...(check.warn?{warn:check.warn}:{})})
     log?.info('backup',{name,reason,size:item.size,mirrored})
     return item
    }catch(e){
-    for(const f of [tmp,tmp+'-wal',tmp+'-shm'])rmSync(f,{force:true})
+    for(const f of [tmp,tmp+'-journal',tmp+'-wal',tmp+'-shm'])rmSync(f,{force:true})
     // Keep when the last good one was made (at, name), but say plainly that the latest attempt failed.
     const prev=store.setting('backup.last')||{}
-    store.setSetting('backup.last',{...(prev.at?{name:prev.name,at:prev.at}:{}),ok:false,failedAt:new Date(now()).toISOString(),why:String(e?.message||'').slice(0,160)})
+    store.setSetting('backup.last',{edition:EDITION,...(prev.at?{name:prev.name,at:prev.at}:{}),ok:false,failedAt:new Date(now()).toISOString(),why:String(e?.message||'').slice(0,160)})
     log?.error('backup-failed',e,{reason})
     throw Error('备份没有完成，原数据没有改动')
    }
@@ -122,12 +153,13 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
  // Restores the business tables from a verified backup. Sessions, devices, settings and the
  // journal stay. A safety backup of the current data is taken first.
  async function restore(name){
-  const file=locate(name)
+  const file=locate(name);let src
+  reading=name
+  try{
   integrity(file)
   const safety=await create('pre-restore')
-  const src=new DatabaseSync(file,{readOnly:true})
+  src=new DatabaseSync(file,{readOnly:true})
   store.busy='正在恢复备份，请稍等几秒再保存'
-  try{
    const revs={}
    store.tx(()=>{
     for(const t of store.tables.filter(t=>t.kind==='content')){
@@ -153,15 +185,23 @@ export function createBackups({store,log,now=()=>Date.now(),onRestore=()=>{}}){
     if(src.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'").get())for(const k of ['brand','desk.prefs','brain.packs']){
      const r=src.prepare('SELECT value FROM settings WHERE key=?').get(k),here=store.setting(k,null)
      if(!r||here!==null&&k==='brain.packs')continue
-     let value=r.value
-     if(here!==null){let old;try{old=JSON.parse(r.value)}catch{continue};value=JSON.stringify({...old,...Object.fromEntries(Object.entries(here).filter(([,v])=>v!==''&&v!==null))})}
+     let old;try{old=JSON.parse(r.value)}catch{continue}
+     // How much is done without asking is said on this computer itself, not brought along by a file.
+     if(k==='desk.prefs')delete old?.trust
+     const value=JSON.stringify(here===null?old:{...old,...Object.fromEntries(Object.entries(here).filter(([,v])=>v!==''&&v!==null))})
      store.db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run(k,value)
+    }
+    // Which talks of 1.8 are here already goes with the talks: a copy that has them brings its own list and times, or none.
+    const has=n=>src.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(n)
+    if(has('brain_turns')){
+     if(!has('brain_earlier'))store.db.exec('DELETE FROM brain_earlier')
+     for(const k of ['earlier.talks.private','earlier.talks.demo','earlier.drawings'])store.setSetting(k,JSON.parse(src.prepare('SELECT value FROM settings WHERE key=?').get(k)?.value??'null'))
     }
     onRestore(store.db)
    })
    log?.info('restore',{name,safety:safety.name})
    return {restored:name,safety:safety.name,revs}
-  }finally{store.busy='';src.close()}
+  }finally{store.busy='';reading='';src?.close()}
  }
  // Imports a state previously downloaded with 「导出」 into one space. Attachments are not part of
  // that file: references to files missing here are kept and counted so the owner knows.

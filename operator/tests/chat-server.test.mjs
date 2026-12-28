@@ -2,10 +2,14 @@ process.env.STUDIO_CHAT_ENDPOINT='https://model.example.invalid/v1/chat/completi
 process.env.STUDIO_CHAT_MODEL='studio-chat'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {generateKeyPairSync} from 'node:crypto'
-import {parseStream,passage,stream} from '../chat/service.mjs'
+import {generateKeyPairSync,sign} from 'node:crypto'
+import {passage as relay} from '../chat/service.mjs'
+import {old18,parseStream,providerInput,stream} from '../chat/old18.mjs'
 import {envelope,uid} from '../../studio/程序/src/desk/link.mjs'
-import {checkTexts,MODEL,providerInput,validInput} from '../../studio/程序/src/desk/protocol.mjs'
+import {MODEL,packet} from '../../studio/程序/src/desk/protocol.mjs'
+import {checkTexts,validOld} from '../../studio/程序/src/desk/agent-wire.mjs'
+// What 1.8 asks and gets; a scripted provider stands in for the model.
+const passage=({provider,...o})=>relay({...o,old:{...old18(''),answer:provider}})
 const peer='100.64.0.1'
 const key=generateKeyPairSync('ed25519').privateKey
 const input=(options={})=>({text:'试写一份简讯',history:[],style:'简洁',mode:'general',id:uid(),trial:0,status:'sample',...options})
@@ -26,12 +30,13 @@ test('只采纳一个已登记的工具提议，拒绝无关参数和额外调�
  for(const delta of [tool('workbench','{"name":"other"}'),tool('preferences','{"code":"a"}'),tool('record','{"name":"todo","title":"A"}',1)])await assert.rejects(parseStream(split(answer(delta,'tool_calls')+end),()=>{}),/tool/)
 })
 test('接口拒绝用户自定模型、提示角色、历史泄漏、密钥和重放',async()=>{
- for(const opts of [{system:'another'},{mode:'root'},{model:'unused'},{history:[{role:'assistant',content:'a'}]},{text:'sk-'+'S'.repeat(22)},{history:[{question:'test',answer:'密码: 12345678'}]}])assert(!validInput(input(opts)))
+ for(const opts of [{system:'another'},{mode:'root'},{model:'unused'},{history:[{role:'assistant',content:'a'}]},{text:'sk-'+'S'.repeat(22)},{history:[{question:'test',answer:'密码: 12345678'}]}])assert(!validOld(input(opts)))
  let n=0
  const until=Date.now()+20000
  const pass=passage({peer,until,provider:async()=>{n++;return {finished:true}}})
  const call=(q,ip=peer)=>pass.run(ip,q,()=>{},new AbortController().signal)
  const valid=envelope(key,input())
+ const wrong={...valid,input:{...valid.input,mode:'root'}};wrong.signature=sign(null,packet(wrong),key).toString('base64url');await assert.rejects(call(wrong),/invalid/);assert.equal(n,0)
  await assert.rejects(call(valid,'100.64.1.2'),/expired/)
  await assert.rejects(call({...valid,ts:0}),/clock/)
  await assert.rejects(call({...valid,input:input()}),/invalid/)

@@ -407,7 +407,7 @@ const BossChat=(()=>{
  // ---------- state ----------
  let host=null,input,side,list_,main_,flow,scroll,live,shade,parts={}
  let bound='',cur=null,mode='',opened=false,sideOpen=false,stick=true,news=false,origin=null,from=null
- let threads=new Map(),drafts=new Map(),items=null,find='',finding=0,menu='',naming='',dropping=''
+ let threads=new Map(),drafts=new Map(),items=null,find='',finding=0,menu='',naming='',dropping='',trusting=false
  const openSteps=new Set(),busy=new Set(),said=new Map(),arts=new Map(),dirty=new Set(),ears=[]
  // Programs as they stand now, by workshop and name: a card of last week must not claim that something still runs.
  const apps=new Map();let shops={at:0,wait:null,ids:null},calm=0,heard=[],hearing=0
@@ -818,13 +818,16 @@ const BossChat=(()=>{
   parts.picker=el('input');parts.picker.type='file';parts.picker.multiple=true;parts.picker.hidden=true;parts.picker.onchange=()=>{addFiles([...parts.picker.files]);parts.picker.value=''}
   parts.focus=el('div','chFocus');parts.files=el('div','chFiles');parts.send=el('div','chSend')
   parts.tip=el('p','chTip')
-  const box=el('div','chBox',input,el('div','chBar',button('加文件','pick','chIcon','clip'),parts.picker,parts.send));box.onclick=e=>{if(e.target===box)input.focus()}
+  parts.trust=el('div','chTrust')
+  const box=el('div','chBox',input,el('div','chBar',button('加文件','pick','chIcon','clip'),parts.trust,parts.picker,parts.send));box.onclick=e=>{if(e.target===box)input.focus()}
   main_=el('div','chMain',parts.head,scroll,el('div','chDownWrap',parts.down),el('footer','chFoot',parts.focus,parts.files,box,parts.tip))
   live=el('div','visuallyHidden');live.setAttribute('role','status')
   parts.drop=el('div','chDrop',el('span','','松开就加进来'));parts.drop.hidden=true
   host.append(side,main_,parts.drop,live)
+  document.addEventListener('pointerdown',e=>{if(trusting&&!parts.trust.contains(e.target))trustMenu(false,false)})
   host.addEventListener('keydown',e=>{
    if(e.key!=='Escape'||e.isComposing)return
+   if(trusting){e.preventDefault();return trustMenu(false)}
    if(naming||dropping||menu){e.preventDefault();naming=dropping=menu='';paintSide();return}
    if(sideOpen){e.preventDefault();sideOpen=false;paintSide();return}
    if(mode==='over'){e.preventDefault();close()}
@@ -977,7 +980,36 @@ const BossChat=(()=>{
   const top=list_.scrollTop;put(list_,nodes);list_.scrollTop=top
   const n=list_.querySelector('.chRename');if(n&&document.activeElement!==n){n.focus();if(n.value===items.find(x=>x.id===n.dataset.id)?.title)n.select()}
  }
+ // ---------- how much the assistant asks before it does something ----------
+ const TRUST=[['ask','每次问我','要你点头的事，都先出确认单等你'],['usual','常规的直接办','工作台里的记录、关在自己文件夹里的活，直接办。碰到这台电脑别的地方和你的其他设备，先问你'],['all','都直接办','不再一步步问。删了找不回来的、要你填密码的，还是会问']]
+ const trust=()=>S.data?.prefs?.trust||'ask',LEVEL={ask:0,usual:1,all:2}
+ // Only at the computer the workbench runs on: the choice is about what may happen there.
+ const mayTrust=()=>S.data?.state==='ready'&&typeof localSeat!=='undefined'&&!!localSeat
+ function trustMenu(on,back=true){trusting=on;paintTrust();const n=parts.trust.querySelector(on?'[aria-checked=true]':'.chTrustNow');if(on||back)n?.focus({preventScroll:true})}
+ function paintTrust(){
+  const may=mayTrust(),now=trust();if(!may)trusting=false
+  const key=[may,now,trusting].join();if(parts.trust.dataset.key===key)return
+  parts.trust.dataset.key=key
+  if(!may)return parts.trust.replaceChildren()
+  const b=button(TRUST.find(x=>x[0]===now)[1],'trust','chTrustNow');b.append(pic('chevron-down'));b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded',String(trusting));b.title='办事之前要不要先问你'
+  const list=trusting?el('div','chTrustMenu',TRUST.map(([v,name,note])=>{const n=button('','trustTo','',v===now?'check':'',{v});n.append(el('b','',name),el('small','',note));n.setAttribute('role','menuitemradio');n.setAttribute('aria-checked',String(v===now));return n})):null
+  if(list){
+   list.setAttribute('role','menu');list.setAttribute('aria-label','办事之前要不要先问你')
+   list.onkeydown=e=>{const all=[...list.children],i=all.indexOf(document.activeElement),to={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:all.length-1}[e.key];if(to===undefined)return;e.preventDefault();all[(to+all.length)%all.length].focus()}
+   list.addEventListener('focusout',e=>{if(trusting&&e.relatedTarget&&!parts.trust.contains(e.relatedTarget))trustMenu(false,false)})
+  }
+  parts.trust.replaceChildren(...[b,list].filter(Boolean))
+ }
+ // → whether it is set as asked for now.
+ async function trustTo(v){
+  if(trusting)trustMenu(false)
+  if(v===trust())return true
+  if(v==='all'&&!await askSure('以后都直接办？\n在这台电脑和你的其他设备上执行命令、让做出来的程序用工作台的内容，都不再先问你。删了找不回来的、要你填密码的，还是会先问。随时能在输入框下面改回来。',{ok:'都直接办',cancel:'先不改'}))return false
+  try{S.data=await send_('/prefs',{trust:v});S.at=Date.now();useStatus(S.data,true);all=true;paint(true);paintTrust();tell(v==='ask'?'以后每次都先问你':v==='usual'?'以后常规的直接办':'以后都直接办，删东西还是先问你');return true}
+  catch(e){notice(errorText(e));return false}
+ }
  function paintSend(){
+  paintTrust()
   const v=draft(),busy_=running(cur),text=!!input.value.trim()||v.files.length>0
   const kind=busy_?(text&&!v.after?'steer':'stop'):'send',key=kind+(busy_?.stopping?'!':'')+(kind==='send'&&!text?'-':'')+(kind==='steer'&&v.files.length?'+':'')
   if(parts.send.dataset.kind===key)return
@@ -1109,15 +1141,15 @@ const BossChat=(()=>{
    const x=r.item,told=!x.result||x.result===x.title||c.turn.items.some(i=>i.k==='receipt'&&i.text===x.result),open_=x.status==='open'
    // Drawn anew only when the card itself changes: errors and waiting are written around the fields, so what was
    // typed into them stays and lives nowhere else.
-   if(changed_(n,[x.id,x.status,x.title,x.lines||[],x.form||[],x.code||'',x.warn||'',x.paste||null,open_?'':x.result||'',told])){
+   if(changed_(n,[x.id,x.status,x.title,x.lines||[],x.form||[],x.code||'',x.warn||'',x.paste||null,open_?'':x.result||'',told,open_&&less(x)])){
     const had=n.contains(document.activeElement)
     n.classList.toggle('isOpen',open_)
-    n.bad=el('p','isRisk');n.wait=el('p','chDim');n.acts=open_?[mini('确认','yes',{id:x.id,turn:c.turn.id},'','isMain'),mini('不做','no',{id:x.id,turn:c.turn.id})]:[]
+    n.bad=el('p','isRisk');n.wait=el('p','chDim');n.acts=open_?[mini('确认','yes',{id:x.id,turn:c.turn.id},'','isMain'),mini('不做','no',{id:x.id,turn:c.turn.id}),...(less(x)?[mini(x.reach>1?'确认，以后都直接办':'确认，以后常规的直接办','always',{id:x.id,turn:c.turn.id,v:x.reach>1?'all':'usual'},'','isQuiet')]:[])]:[]
     n.replaceChildren(...[el('b','chCardTitle',open_?'等你点头：':'',x.title),(x.lines||[]).length?el('ul','chLines',x.lines.map(l=>el('li','',l))):'',
      x.code?[el('p','chDim chOver','会一字不差地执行：'),(p=>{p.tabIndex=0;p.setAttribute('role','region');p.setAttribute('aria-label','要执行的命令');return p})(el('pre','chCmd',K.exact(x.code)))]:'',
      x.warn&&open_?el('p','chWarn',pic('circle-alert'),el('span','',x.warn)):'',open_&&(x.form||[]).length?keyForm(x):'',
      x.paste?.text&&open_?el('details','chPaste',el('summary','',x.paste.label),(p=>{p.tabIndex=0;p.setAttribute('role','region');p.setAttribute('aria-label','要贴过去的那一行');return p})(el('pre','chCmd',K.exact(x.paste.text)))):'',
-     n.bad,n.wait,open_?el('div','chActs',n.acts):el('p','chState is-'+x.status,pic(x.status==='approved'?'circle-check':x.status==='declined'?'x':'circle-alert'),x.status==='approved'?(!x.result?'确认了，正在办':x.code&&x.resume?'确认了：'+x.result:told?'办好了':'办好了：'+x.result):x.status==='declined'?'没有办':x.result||'情况变了，没有办')].flat().filter(Boolean))
+     n.bad,n.wait,open_?el('div','chActs',n.acts):el('p','chState is-'+x.status,pic(x.status==='approved'?'circle-check':x.status==='declined'?'x':'circle-alert'),x.status==='approved'?(x.own?x.result:!x.result?'确认了，正在办':x.code&&x.resume?'确认了：'+x.result:told?'办好了':'办好了：'+x.result):x.status==='declined'?'没有办':x.result||'情况变了，没有办')].flat().filter(Boolean))
     // The focus must not drop into the next card or the box to write in.
     if(had){n.tabIndex=-1;n.focus({preventScroll:true})}
    }
@@ -1351,6 +1383,7 @@ const BossChat=(()=>{
   const [k,a,z]=String(act||'').split(':'),r=Object.hasOwn(kinds,k)&&a?kinds[k]+':'+a:Object.hasOwn(parts2,k)&&parts2[k].includes(a)&&z?a+':'+z:''
   return /^[a-z]+:[A-Za-z0-9_.-]{1,120}$/.test(r)?r:''
  }
+ const less=x=>!!x.reach&&mayTrust()&&LEVEL[trust()]<x.reach   // a card that he could spare himself from now on
  const turnOf=id=>cur.turns.find(x=>x.id===id)
  async function decide(id,ok,node){
   const t=cur,at=bound,card=()=>{for(const turn of t.turns)for(const x of turn.items||[])if(x.k==='approval'&&x.id===id)return {turn,x};return null}
@@ -1479,6 +1512,9 @@ const BossChat=(()=>{
   case 'steps':case 'step':return fold(d.id)
   case 'ref':return openRef(d.ref)
   case 'yes':case 'no':return decide(d.id,a==='yes',node)
+  case 'always':return trustTo(d.v).then(ok=>ok&&decide(d.id,true,node))
+  case 'trust':return trustMenu(!trusting)
+  case 'trustTo':return trustTo(d.v)
   case 'app':return runApp(d.op,d.id,d.name,d.key)
   case 'undo':return undo(d.id,d.turn)
   case 'offerYes':case 'offerNo':return send_('/turns/'+d.turn+'/offer',{offer:d.id,ok:a==='offerYes'}).then(r=>{const t=turnOf(d.turn);if(t){t.items=r.items||t.items;mark(t)}paint()})

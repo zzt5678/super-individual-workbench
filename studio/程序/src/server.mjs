@@ -5,7 +5,7 @@ import {createReceiver} from './receipt-host.mjs'
 import {service} from './practice-api.mjs'
 import {openStore,SPACES} from './store.mjs'
 import {createAccess,installKey,SESSION_COOKIE,DEVICE_COOKIE,SESSION_DAYS,DEVICE_DAYS,deviceName} from './access.mjs'
-import {createBackups} from './backup.mjs'
+import {beforeUpgrade,settled,createBackups} from './backup.mjs'
 import {createLogger} from './logger.mjs'
 import {defaultDataDir,legacyDirs,migrateLegacy,migrationInfo,migrationFailed,bringEarlier,diskTrouble,rescue,rescued,soundRecords} from './datadir.mjs'
 import {sweep,inUse} from './attachments.mjs'
@@ -15,7 +15,8 @@ import {router,respond,readJSON,readBody,saveBody,cookies,cookie,etagOf,fail,pri
 import {Dispatch} from './dispatch.mjs'
 import {createServer} from 'node:http'
 import {randomUUID,createHash} from 'node:crypto'
-import {readFileSync,statSync,rmSync,existsSync} from 'node:fs'
+import {readFileSync,readdirSync,statSync,rmSync,existsSync,createReadStream} from 'node:fs'
+import {pipeline} from 'node:stream/promises'
 import {networkInterfaces,homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -58,13 +59,19 @@ export function buildId(dir=root){
  const m=f=>{try{return statSync(join(dir,f)).mtimeMs}catch{return 0}}
  return createHash('sha256').update([resolve(dir),VERSION,m('src/server.mjs'),m('index.html')].join('\n')).digest('hex').slice(0,16)
 }
+// What the program is made of, wherever it lies: moved to another folder it is still the same edition.
+let made=''
+function edition(){
+ if(!made)try{const all=createHash('sha256');for(const f of ['index.html',...readdirSync(join(root,'src'),{recursive:true}).filter(f=>/\.m?js$/.test(f)).sort().map(f=>join('src',f))])all.update(f+'\n').update(readFileSync(join(root,f)));made=VERSION+' '+all.digest('hex').slice(0,16)}catch{made=VERSION}
+ return made
+}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function plainPage(title,body,script=''){
  return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>body{font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;color:#1a1b1c;margin:0}main{max-width:420px;margin:12vh auto;padding:0 24px}h1{font-size:22px;font-weight:600}label{display:block;margin:18px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:1px solid #85888c;border-radius:6px}button{margin-top:20px;width:100%;padding:12px;font:inherit;font-size:17px;font-weight:500;border:0;border-radius:6px;background:#1f2123;color:#fff}#msg{min-height:1.6em}</style></head><body><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(script?'<script>'+script+'</script>':'')+'</body></html>'
 }
 const pairScript="document.getElementById('f').onsubmit=async e=>{e.preventDefault();const v=new FormData(e.target),m=document.getElementById('msg');m.textContent='正在连接…';try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v.get('code'),name:v.get('name')})}),j=await r.json();if(r.ok){m.textContent='连好了，正在打开工作台…';location.replace('/')}else m.textContent=j.error}catch{m.textContent='连不上电脑，请确认手机和电脑连的是同一个网络'}}"
 const pairBody='<p>在电脑上打开工作台的设置，到「手机访问」点「生成数字」，把显示的 8 位数字填在下面。连好以后这台手机就不用再填了。</p><form id="f"><label for="c">配对码</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required><label for="n">这台手机叫什么（可不填）</label><input id="n" name="name" maxlength="40" placeholder="比如：老板的手机"><button>连接</button><p id="msg" role="status"></p></form>'
-export function app({folder,key,publicOrigin='',models=[],transport=callProvider,review=null,localSeat=false,instance='',build='',staffPort=null,staffOrigin='',lanPort=null,interfaces=lanAddresses,log=null,maintenance=true,home=undefined,desktop=false,windows=null,brainOptions=undefined}){
+export function app({folder,key,publicOrigin='',models=[],transport=callProvider,review=null,localSeat=false,instance='',build='',program=edition(),staffPort=null,staffOrigin='',lanPort=null,interfaces=lanAddresses,log=null,maintenance=true,home=undefined,desktop=false,windows=null,brainOptions=undefined}){
  // An update keeps the owner signed in: the app with one window (desktop.mjs) has always used this cookie.
  // How the owner gets in: the Mac app sits in the menu bar, the folder edition is a file to double-click.
  const howIn=windows?'请点屏幕顶上菜单栏里的「老板工作台」，再点「打开工作台」':'请双击「打开老板工作台」'
@@ -92,6 +99,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
    return openRecords(false)
   }
  })(),db=store.db,get=store.get
+ const aside=beforeUpgrade({store,version:program,log:logger})
  const access=createAccess({store,key})
  const engine=service({db,get,models,transport,review})
  const field=staffPort!==null?createReceiver({store,engine,port:staffPort,origin:staffOrigin,log:logger}):null
@@ -281,6 +289,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
   ensure(typeof v?.name==='string','请选择要恢复的备份')
   for(const s of SPACES)ensure(!engine.lock.has(s),'模型正在处理，请稍后再恢复')
   const r=await backups.restore(v.name)
+  bringEarlier({store,log:logger})
   // Turns and conversations now belong to another day; the assistant must not go on with the old ones.
   await brain.restored()
   ctx.send(200,{...r,check:selfCheck('restore')})
@@ -292,7 +301,9 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  })
  A('GET','/api/v1/ops/backups/:name',ctx=>{
   const file=backups.locate(ctx.params.name)
-  ctx.send(200,readFileSync(file),{mime:'application/vnd.sqlite3',headers:{'Content-Disposition':'attachment; filename="'+ctx.params.name+'"'}})
+  // Piece by piece: with the drawings of a few years in it a backup is larger than what can be read in one go.
+  ctx.res.writeHead(200,{'Content-Type':'application/vnd.sqlite3','Content-Disposition':'attachment; filename="'+ctx.params.name+'"','Content-Length':statSync(file).size})
+  return pipeline(createReadStream(file),ctx.res).catch(()=>{})
  })
  A('POST','/api/v1/ops/backups/settings',async ctx=>{
   const v=await ctx.json(4096)
@@ -489,6 +500,7 @@ export function app({folder,key,publicOrigin='',models=[],transport=callProvider
  // ---------- background work ----------
  const timers=[]
  server.on('listening',()=>{
+  if(aside!==null)settled({store,version:program})
   logger.info('start',{version:VERSION,port:server.address().port,mode:localSeat?'local':'workstation'})
   selfCheck('startup')
   if(field)field.start()

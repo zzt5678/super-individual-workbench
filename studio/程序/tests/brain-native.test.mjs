@@ -4,10 +4,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import https from 'node:https'
 import {createServer} from 'node:http'
-import {createServer as plug} from 'node:net'
+import {createServer as plug,connect} from 'node:net'
 import {syncBuiltinESMExports} from 'node:module'
 import {execFileSync} from 'node:child_process'
-import {createHash,createPublicKey,createPrivateKey,generateKeyPairSync} from 'node:crypto'
+import {createHash,createPublicKey,createPrivateKey,generateKeyPairSync,sign} from 'node:crypto'
 import {mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync,chmodSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -15,8 +15,9 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {createModel,check,fromUpstream,assembler,argumentsOf,encodeActivation,fitted,told,thinkingWhole,tokensOf} from '../src/brain/model.mjs'
 import {hide,guarded,nativeInput} from '../src/brain/link.mjs'
 import {envelope,uid,conversationLink} from '../src/desk/link.mjs'
-import {validInput,providerInput,nativeRequest} from '../src/desk/protocol.mjs'
-import {passage,native,stream,serve,publicFacts,halt} from '../../../operator/chat/service.mjs'
+import {validNative,packet} from '../src/desk/protocol.mjs'
+import {passage,native,passable,outgoing,serve,publicFacts,halt} from '../../../operator/chat/service.mjs'
+import {old18,providerInput} from '../../../operator/chat/old18.mjs'
 import {facts,complete} from '../../../operator/provider.mjs'
 import {classify} from '../../../operator/brain/classify.mjs'
 import {openSessions} from '../src/brain/session.mjs'
@@ -49,7 +50,7 @@ async function vendor(t,steps){
 function service(v,{older=false,options}={}){
  const key=generateKeyPairSync('ed25519').privateKey,device=createHash('sha256').update(createPublicKey(key).export({format:'der',type:'spki'})).digest('hex'),known=new Set(),logs=[],asked=[]
  const remember=(...ids)=>{const two=ids.slice(0,2);if(two.some(i=>known.has(i)))return false;two.forEach(i=>known.add(i));return true}
- const line=passage({peer:PEER,until:CONFIG.until,device,remember,log:l=>logs.push(l),provider:(i,emit,signal)=>options?native('key-of-the-operator',i,emit,signal,v.fetch,options):stream('key-of-the-operator',i,emit,signal,v.fetch)})
+ const line=passage({peer:PEER,until:CONFIG.until,device,remember,log:l=>logs.push(l),provider:(i,emit,signal)=>native('key-of-the-operator',i,emit,signal,v.fetch,options),old:old18('key-of-the-operator',v.fetch)})
  const state={older}
  const connect=()=>({send:async(input,delta,signal)=>{
   asked.push(input.mode);if(state.older&&['native','facts'].includes(input.mode))throw Error('invalid')
@@ -120,7 +121,7 @@ test('厂商说了什么就报什么：太长、没钱、参数不对、限流�
   if(code!=='busy')assert.equal(x.v.seen.length,times,code);assert.equal(JSON.stringify(x.logs).includes('secret'),false);if(typeof step==='function'&&step.toString().includes('写到一'))assert.ok(reset>=3)
  }
  // The service tells a wrong native request from one it does not know.
- const v=await vendor(t,['好']),s=service(v),bad=envelope(s.key,nativeInput({messages:[user('x')]}));bad.input={...bad.input,model:'other'}
+ const v=await vendor(t,['好']),s=service(v),bad=envelope(s.key,nativeInput({messages:[user('x')]}));bad.input={...bad.input,tools:[{type:'web_search'}]}
  await assert.rejects(s.line.run(PEER,bad,()=>{},new AbortController().signal),/^Error: request$/);assert.equal(v.seen.length,0)
 })
 test('服务先说自己能装多少、看不看得见图；看得见才发图，重启以后还记得',async t=>{
@@ -133,12 +134,31 @@ test('服务先说自己能装多少、看不看得见图；看得见才发图�
  assert.equal(readFileSync(join(x.dir,'brain-facts.json'),'utf8').includes('activation-for-test'),false)
  assert.deepEqual(publicFacts(),{native:true,context:500000,maxOutput:64000,vision:true,atOnce:8,label:'店里的助手'});process.env.STUDIO_CHAT_EXTRA='[1]';try{assert.throws(()=>facts(),/STUDIO_CHAT_EXTRA/)}finally{delete process.env.STUDIO_CHAT_EXTRA}
 })
-test('格式只收认识的：别的角色、别的工具、外网图片、多出来的字段都不收；老的格式照旧，思考开关还是老样子',async()=>{
- const ok=(o={})=>({id:uid(),mode:'native',messages:[user('x')],tools:TOOLS,tool_choice:'auto',...o});assert.ok(validInput(ok()));assert.ok(validInput(ok({effort:'low',tools:[]})));assert.ok(validInput({id:uid(),mode:'facts'}))
- for(const o of [{model:'x'},{messages:[]},{messages:[{role:'developer',content:'x'}]},{messages:[{role:'user',content:null}]},{messages:[user([{type:'image_url',image_url:{url:'https://a.b/c.png'}}])]},{tools:[{type:'web_search'}]},{tool_choice:'required'},{effort:'x'},{id:'x'},{messages:[{role:'assistant',content:null,tool_calls:[{id:'a',type:'function',function:{name:'f',arguments:{}}}]}]},{messages:[{...user('x'),name:'y'}]}])assert.equal(validInput(ok(o)),false,JSON.stringify(o))
+test('工作台签名之前先查自己要发的：别的角色、别的工具、外网图片、多出来的字段都不发；1.8 的格式另有一套',()=>{
+ const ok=(o={})=>({id:uid(),mode:'native',messages:[user('x')],tools:TOOLS,tool_choice:'auto',...o});assert.ok(validNative(ok()));assert.ok(validNative(ok({effort:'low',tools:[]})));assert.ok(validNative({id:uid(),mode:'facts'}))
+ for(const o of [{model:'x'},{messages:[]},{messages:[{role:'developer',content:'x'}]},{messages:[{role:'user',content:null}]},{messages:[user([{type:'image_url',image_url:{url:'https://a.b/c.png'}}])]},{tools:[{type:'web_search'}]},{tool_choice:'required'},{effort:'x'},{id:'x'},{messages:[{role:'assistant',content:null,tool_calls:[{id:'a',type:'function',function:{name:'f',arguments:{}}}]}]},{messages:[{...user('x'),name:'y'}]}]){assert.equal(validNative(ok(o)),false,JSON.stringify(o));assert.throws(()=>envelope(generateKeyPairSync('ed25519').privateKey,ok(o)),/invalid/)}
  assert.throws(()=>providerInput(ok()),/invalid/)
- assert.equal(nativeRequest(ok({effort:'low'}),{extra:{reasoning_effort:'high'}}).reasoning_effort,'low');assert.equal('reasoning_effort' in nativeRequest(ok({effort:'low'})),false);assert.equal('temperature' in nativeRequest(ok()),false)
- const out=[];await complete((u,o)=>out.push(JSON.parse(o.body)),'k',{thinking:{type:'disabled'},a:1});await complete((u,o)=>out.push(JSON.parse(o.body)),'k',{thinking:{type:'enabled'},a:1},undefined,{native:true});assert.deepEqual(out,[{a:1,model:'vendor-large'},{thinking:{type:'enabled'},a:1,model:'vendor-large'}])
+})
+test('服务只管放行和转发：以后的工作台多带什么，不用改服务也原样到厂商；换模型、另外计费的不放',async t=>{
+ env(t,{STUDIO_CHAT_EXTRA:'{"reasoning_effort":"high","model":"x","messages":[],"stream":false}',STUDIO_CHAT_MAX_OUTPUT:'5000'})
+ const v=await vendor(t,[[piece({role:'assistant',content:null}),piece({content:'好',audio_note:{a:1}}),piece({refusal:null},'stop'),END]]),s=service(v),lines=[]
+ // As a workbench of later might send it: signed with the same key, not checked by this one.
+ const send=input=>{const q={id:uid(),mode:'native',...input},e=envelope(s.key,{id:uid(),mode:'facts'}),v={key:e.key,nonce:uid(),ts:Date.now(),input:q};return s.line.run(PEER,{...v,signature:sign(null,packet(v),s.key).toString('base64url')},l=>lines.push(l),new AbortController().signal)}
+ const later={messages:[{role:'developer',content:'岗位'},{role:'user',name:'boss',content:[{type:'text',text:'看'},{type:'file',file:{filename:'a.pdf',file_data:'x'}},{type:'image_url',image_url:{url:'https://a.b/c.png'}}]}],tools:[...TOOLS,{type:'custom',custom:{name:'shell'}}],tool_choice:'required',response_format:{type:'json_object'},temperature:0.2,parallel_tool_calls:false}
+ await send({...later,effort:'none',max_tokens:300});assert.deepEqual(v.seen[0].body,{...later,model:'vendor-large',stream:true,stream_options:{include_usage:true},max_tokens:300,reasoning_effort:'none'})
+ assert.deepEqual(lines.filter(l=>l.d||l.f),[{d:{content:'好',audio_note:{a:1}}},{f:'stop'}])
+ // Another model, several answers, a search at the vendor and the operator's own fields never get there.
+ await send({messages:[user('x')],model:'dearest',models:['a'],n:9,web_search_options:{},service_tier:'priority',store:true,stream:false,max_tokens:9e9,max_completion_tokens:9e9});assert.deepEqual(v.seen[1].body,{model:'vendor-large',messages:[user('x')],stream:true,stream_options:{include_usage:true},max_tokens:5000,reasoning_effort:'high'})
+ for(const o of [{messages:[]},{messages:'x'},{},{messages:[user('x')],tools:[{type:'web_search'}]},{messages:[user('x')],tools:[...TOOLS,{type:'builtin_function',function:{name:'$web_search'}}]},{messages:[user('x')],tools:{}},{messages:[user('x')],id:'x'}])await assert.rejects(send(o),/^Error: request$/,JSON.stringify(o));assert.equal(v.seen.length,2)
+ // How hard to think is said only where the operator uses the word.
+ const plain={maxOutput:10,tokenParam:'max_completion_tokens',extra:{}},q={id:uid(),mode:'native',messages:[user('x')],tools:[],tool_choice:'none',effort:'low'};assert.ok(passable(q));assert.deepEqual(outgoing(q,plain),{messages:q.messages,stream:true,stream_options:{include_usage:true},max_completion_tokens:10})
+ const out=[];await complete((u,o)=>out.push(JSON.parse(o.body)),'k',{model:'dearest',a:1});assert.deepEqual(out,[{model:'vendor-large',a:1}])
+})
+test('1.8 的那一套是另外插上去的：拿掉以后，新的照常，旧的说不认识',async t=>{
+ const v=await vendor(t,['好。']),key=generateKeyPairSync('ed25519').privateKey,logs=[],line=o=>passage({peer:PEER,until:CONFIG.until,log:l=>logs.push(l),provider:(i,emit,signal)=>native('k',i,emit,signal,v.fetch),...o}),go=(p,i)=>p.run(PEER,envelope(key,i),()=>{},new AbortController().signal)
+ const old=()=>({id:uid(),text:'在吗',history:[],mode:'general',style:'简洁',status:'unknown',trial:0}),today=()=>nativeInput({messages:[user('在吗')]}),both=line({old:old18('k',v.fetch)}),one=line({})
+ assert.equal((await go(both,old())).end.finished,true);assert.equal((await go(both,today())).end.finished,true);assert.equal('thinking' in v.seen[0].body,false);assert.deepEqual(logs.map(l=>l.form),['old','native'])
+ await assert.rejects(go(one,old()),/^Error: invalid$/);assert.equal((await go(one,today())).end.finished,true);assert.equal(v.seen.length,3)
 })
 // The whole way over TLS on this computer. Null: there is no openssl to make a certificate with.
 async function wire(t,steps,o={}){
@@ -147,7 +167,7 @@ async function wire(t,steps,o={}){
  const v=await vendor(t,steps),cert=readFileSync(C,'utf8')
  const run={now:null},pass={run:(...a)=>run.now(...a),...(o.now?{now:o.now}:{})},server=serve({key:readFileSync(K),cert},'127.0.0.1',pass);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>{server.closeAllConnections();server.close()})
  const at={port:server.address().port},real=https.request;https.request=(o,cb)=>{assert.equal(o.hostname,'100.100.1.1');return real({...o,hostname:'127.0.0.1',port:at.port,checkServerIdentity:(h,c)=>assert.match(c.subjectaltname,/100\.100\.1\.1/)&&undefined},cb)};syncBuiltinESMExports();t.after(()=>{https.request=real;syncBuiltinESMExports()})
- const until=Date.now()+36e5,line=passage({peer:'127.0.0.1',until,provider:(i,emit,signal)=>stream('k',i,emit,signal,v.fetch),...(o.now?{now:o.now}:{})});run.now=line.run
+ const until=Date.now()+36e5,line=passage({peer:'127.0.0.1',until,provider:(i,emit,signal)=>native('k',i,emit,signal,v.fetch),old:old18('k',v.fetch),...(o.now?{now:o.now}:{})});run.now=line.run
  const file=join(dir,'conversation.local.json'),config={...CONFIG,cert,until};writeFileSync(file,JSON.stringify(config));const model=createModel({folder:dir,device:dir,env:{STUDIO_LINK:file},backoff:1})
  return {v,dir,server,run,until,config,model,at}
 }
@@ -176,7 +196,7 @@ test('服务前面还有一层时：那一层说服务没起来，就等一下�
  const w=await wire(t,['好']);if(!w)return
  const back=w.at.port,codes=[],front=https.createServer({key:readFileSync(join(w.dir,'k.pem')),cert:w.config.cert},async(q,r)=>{for await(const b of q);r.writeHead(codes.shift()||502,{'Content-Type':'text/html'});r.end('<html>');if(!codes.length)w.at.port=back});await new Promise(ok=>front.listen(0,'127.0.0.1',ok));t.after(()=>{front.closeAllConnections();front.close()})
  const ask=(...list)=>{codes.push(...list);w.at.port=front.address().port;return w.model.chat({messages:[user('在吗')]})}
- assert.equal((await ask(502,503)).text,'好');await assert.rejects(ask(413),e=>e.code==='context');await assert.rejects(ask(403),e=>e.code==='device')
+ assert.equal((await ask(502,503,408)).text,'好');await assert.rejects(ask(413),e=>e.code==='context');await assert.rejects(ask(403),e=>e.code==='device')
 })
 test('服务重启时不让新来的话干等：快写完的写完，剩下的断开，工作台自己重发',async t=>{
  const w=await wire(t,[async(b,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});while(!res.destroyed){res.write(piece({content:'字'}));await wait(20)}}]);if(!w)return
@@ -193,6 +213,28 @@ test('厂商的怪脾气：最后把全文再发一遍不会变成两份，用�
  const many=[...Array.from({length:70},(_,i)=>piece({tool_calls:[{index:i,id:'c'+i,type:'function',function:{name:'find',arguments:'{"q":"'+i+'"}'}}]})),piece({},'tool_calls'),END],half=[piece({tool_calls:[{index:0,id:'a',type:'function',function:{name:'find',arguments:'{"q":"王总"'}}]}),END]
  const x=await setup(t,[whole,many,half,(b,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.end('{"base_resp":{"status_code":1008,"status_msg":"insufficient balance"}}')}]),ask=()=>x.model.chat({messages:[user('在吗')],tools:TOOLS})
  assert.equal((await ask()).text,'你好，王总。');assert.equal((await ask()).calls.length,70);assert.deepEqual((await ask()).calls.map(c=>c.bad),[true]);await assert.rejects(ask(),e=>e.code==='quota');assert.equal(x.v.seen.length,4)
+})
+test('传得慢、想得久都不算断线：图片一直在往上传就等着，1.8 的格式想的时候不吭声也等着；传到一半不动了才断',async t=>{
+ const w=await wire(t,[async(b,res)=>{if(w.v.slow)await wait(1500);res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(piece({content:'好'},'stop')+END)}]);if(!w)return
+ const {dir,config,at,server}=w,ask=(o,input)=>new Promise((ok,no)=>{let s='';conversationLink(dir,config,o).send(input,l=>{s+=l.text??l.d?.content??(typeof l==='string'?l:'')},new AbortController().signal).then(()=>ok(s),no)})
+ server.timeout=500;w.v.slow=true   // on the service: how long nothing may move while a request is coming in
+ assert.equal(await ask({},{id:uid(),text:'在吗',history:[],mode:'general',style:'简洁',status:'unknown',trial:0}),'好');assert.equal(await ask({},nativeInput({messages:[user('在吗')]})),'好');w.v.slow=false
+ // A narrow line: 64KB every 40 ms. It takes far longer than `silent`, and never stands still.
+ const real=at.port,big=nativeInput({messages:[user('x'.repeat(5e6))]});let stop=Infinity;const pipes=[],thin=plug(a=>{const b=connect(real,'127.0.0.1');pipes.push(a,b);let n=0;b.pipe(a);a.on('data',d=>{n+=d.length;a.pause();b.write(d);if(n<stop)setTimeout(()=>a.resume(),40)});for(const x of [a,b])x.on('error',()=>{}).on('close',()=>{a.destroy();b.destroy()})})
+ await new Promise(ok=>thin.listen(0,'127.0.0.1',ok));t.after(()=>{pipes.forEach(x=>x.destroy());thin.close()});at.port=thin.address().port
+ let t0=Date.now();assert.equal(await ask({silent:1600},big),'好');assert.ok(Date.now()-t0>2000,'比「多久没动静」长得多')
+ stop=5e5;server.timeout=60000;t0=Date.now();await assert.rejects(ask({silent:700},big),/^Error: offline$/);assert.ok(Date.now()-t0<20000)
+})
+test('厂商答完了就把线一扔：答案收下，不清掉重问；没答完就断的才算断',async t=>{
+ const slam=(...rows)=>async(b,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});for(const r of rows)res.write(r);await wait(30);res.destroy()}
+ const x=await setup(t,[slam(piece({content:'还剩 320 袋。'}),piece({},'stop'),USED,END),slam(piece({content:'还剩 320 袋。'}),piece({},'stop'),USED),slam(piece({content:'还剩 3'})),'还剩 320 袋。']),ask=()=>x.model.chat({messages:[user('糯米还剩多少')]})
+ for(const asked of [1,2,4]){const a=await ask();assert.equal(a.text,'还剩 320 袋。');assert.equal(a.usage.output,50);assert.equal(x.v.seen.length,asked)}
+ assert.deepEqual(x.logs.map(l=>l.status),['reply','reply','failed','reply'])
+ // Something more after the end, cut in the middle of the line: the answer is there, in both formats.
+ for(const rest of [['data: [DO','NE]\n\n'],[USED.slice(0,40),USED.slice(40)]])for(const old of [false,true]){
+  const y=await setup(t,[async(b,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.write(piece({content:'好。'})+piece({},'stop')+END+rest[0]);await wait(30);res.end(rest[1])}])
+  const r=await y.line.run(PEER,envelope(y.key,old?{id:uid(),text:'在吗',history:[],mode:'general',style:'简洁',status:'unknown',trial:0}:nativeInput({messages:[user('在吗')]})),()=>{},new AbortController().signal);assert.equal(r.end.finished,true)
+ }
 })
 test('调用编号每一步都从头数的厂商：写成记录时不会把后面那一步的结果拿走，也不会把别的结果当成程序代码',()=>{
  const step=(name,args,result,think)=>[{role:'assistant',content:null,...(think?{reasoning_content:think}:{}),tool_calls:[{id:'call_0',type:'function',function:{name,arguments:args}}]},{role:'tool',tool_call_id:'call_0',content:result}],list=[user('一'),...step('find','{"q":"1"}','结果1'),user('二'),...step('find','{"q":"2"}','结果2','想')]

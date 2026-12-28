@@ -64,7 +64,7 @@ test('等对方的预览、催一下的话、收到了以后验收',()=>{
  s=act(s,{type:'inbox-accept',id:mate.id});s=act(s,{type:'inbox-accept',id:ext.id})
  const [w2,w1]=D.state(s).work
  assert.equal(D.nudge(s,w1,d),'蓝雀，你答应的「灯具清单」，原定12月18日，现在进展怎么样？')
- assert.equal(D.nudge(s,w2,d),'甲女士，你答应的「户型图」，原定12月22日给我，现在进展怎么样？')
+ assert.equal(D.nudge(s,w2,d),'甲女士，你答应的「户型图」，原定12月21日给我，现在进展怎么样？')
  // Overdue: on the home cards like any work past its date, with state 等对方, and not twice in 派出去的活.
  const hm=D.home(s,d)
  assert(hm.sections.blocked.some(i=>i.work===w1.id&&i.state==='等对方'))
@@ -171,4 +171,10 @@ test('离线单文件版也带着「等对方」',async()=>{
  const {build}=await import('../build.mjs')
  const html=build(false)
  assert(html.includes("'d-wait'")&&html.includes('等对方'))
+})
+
+test('对方答应的事：话里说了哪天就记哪天；没说过日子的，催的时候不说「原定」',()=>{
+ const d='2026-12-28',take=(who,quote)=>{let s=change(demoData(d),{type:'inbox-add',items:[{kind:'waiting',payload:{who,body:quote},source:{kind:'chat',name:'群',ref:'chat:w#1'},confidence:0.8,quote,speaker:who,when:d+' 09:00'}]},d,'w1');s=change(s,{type:'inbox-accept',id:s.inbox[0].id},d,'w2');return {s,x:D.state(s).work[0]}}
+ const a=take('马总','1月8号前把合同寄过来');assert.equal(a.x.due,'2027-01-08');assert.match(D.nudge(a.s,a.x,d),/原定1月8日给我/)
+ const b=take('马总','把合同寄过来');assert.equal(b.x.guess,true);assert.doesNotMatch(D.nudge(b.s,b.x,d),/原定/);assert.doesNotMatch(D.nudge(b.s,b.x,'2027-01-02'),/原定/)
 })

@@ -12,7 +12,8 @@ import {readFileSync,existsSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {conversationLink,uid} from '../desk/link.mjs'
-import {sensitive,validInput,isNative} from '../desk/protocol.mjs'
+import {validNative,isNative} from '../desk/protocol.mjs'
+import {sensitive,validOld} from '../desk/agent-wire.mjs'
 import {defaultDataDir} from '../datadir.mjs'
 export const LINK_FILE='conversation.local.json'
 // Characters in one question, all together. Measured on 2026-12-27: a million came back right, in five seconds.
@@ -201,7 +202,7 @@ const native1=m=>{
 // The request as it is signed and sent. Null when something in it has a shape the service would refuse.
 export function nativeInput({messages,tools=[],toolChoice='auto',effort}){
  const v=JSON.parse(JSON.stringify({id:uid(),mode:'native',messages:messages.map(native1),tools,tool_choice:toolChoice==='none'?'none':'auto',...(effort?{effort}:{})},(k,x)=>typeof x==='string'?x.toWellFormed():x))
- return validInput(v)?v:null
+ return validNative(v)?v:null
 }
 export const factsInput=()=>({id:uid(),mode:'facts'})
 // One line of a native answer as the vendor's own piece, for the one assembler in brain/model.mjs.
@@ -405,7 +406,7 @@ export function pack({messages,tools=[],toolChoice='auto',again=false,room=ROOM}
  const input={id:uid(),text:words,history:agent.history,mode:'agent',style:'简洁',status:'unknown',trial:0,agent:agent.agent}
  // After a card there is always something to do, and that is where it happened most. Anywhere else a plain answer may be right.
  const hint=!act?'':!live.length&&words.startsWith('（系统：老板已经点了确认')?GO:again>1?SMALL:again?ON:'';if(hint||told)input.text+=told+hint
- return validInput(input)?{input}:{input:null,reason:sensitive(JSON.stringify(input))?'sensitive':'shape'}
+ return validOld(input)?{input}:{input:null,reason:sensitive(JSON.stringify(input))?'sensitive':'shape'}
 }
 // ---------- service answer → the kernel's answer ----------
 const plainObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
